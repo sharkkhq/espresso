@@ -6291,14 +6291,12 @@ function _dense_arr_push(vm: *core.VmState, arr: *core.JsObject, val: u64): bool
 			local mark = core.gc_root_mark(vm)
 			core.gc_root_push_obj(vm, arr)
 			core.gc_root_push(vm, val)
-			local np = core.raw_realloc(vm, arr.elems as *u8, (arr.elem_cap as u64) * 8, (ncap as u64) * 8) as *u64
-			core.gc_root_restore(vm, mark)
-			if (np as u64) == 0 then return false end
 			local old_cap = arr.elem_cap
-			arr.elems = np
-			arr.elem_cap = ncap
+			local ok = core.obj_elems_grow(vm, arr, ncap)
+			core.gc_root_restore(vm, mark)
+			if not ok then return false end
 			for hi in (old_cap as u64) ..< (ncap as u64) do
-				np[hi] = core.VAL_HOLE
+				arr.elems[hi] = core.VAL_HOLE
 			end
 		end
 		arr.elems[idx as u64] = val
@@ -6351,13 +6349,10 @@ function _exec_obj_spread_op(vm: *core.VmState, fr: *core.JsCallFrame, pr: *core
 						if need > (arr.elem_cap as u64) then
 							local ncap = need as u32
 							if ncap < 8 then ncap = 8 end
-							local np = core.raw_realloc(vm, arr.elems as *u8, (arr.elem_cap as u64) * 8, (ncap as u64) * 8) as *u64
-							if (np as u64) ~= 0 then
-								local old_cap = arr.elem_cap
-								arr.elems = np
-								arr.elem_cap = ncap
+							local old_cap = arr.elem_cap
+							if core.obj_elems_grow(vm, arr, ncap) then
 								for hi in (old_cap as u64) ..< (ncap as u64) do
-									np[hi] = core.VAL_HOLE
+									arr.elems[hi] = core.VAL_HOLE
 								end
 							end
 						end
@@ -6382,13 +6377,10 @@ function _exec_obj_spread_op(vm: *core.VmState, fr: *core.JsCallFrame, pr: *core
 						if need > (arr.elem_cap as u64) then
 							local ncap = need as u32
 							if ncap < 8 then ncap = 8 end
-							local np = core.raw_realloc(vm, arr.elems as *u8, (arr.elem_cap as u64) * 8, (ncap as u64) * 8) as *u64
-							if (np as u64) ~= 0 then
-								local old_cap = arr.elem_cap
-								arr.elems = np
-								arr.elem_cap = ncap
+							local old_cap = arr.elem_cap
+							if core.obj_elems_grow(vm, arr, ncap) then
 								for hi in (old_cap as u64) ..< (ncap as u64) do
-									np[hi] = core.VAL_HOLE
+									arr.elems[hi] = core.VAL_HOLE
 								end
 							end
 						end
@@ -6612,10 +6604,16 @@ function _karr_push_elem(vm: *core.VmState, karr: *core.JsObject, val: u64): boo
 	if karr.elem_len >= karr.elem_cap then
 		local ncap: u32 = 8
 		if karr.elem_cap > 0 then ncap = karr.elem_cap * 2 end
-		local np = core.raw_realloc(vm, karr.elems as *u8, (karr.elem_cap as u64) * 8, (ncap as u64) * 8)
-		if (np as u64) == 0 then return false end
-		karr.elems = np as *u64
-		karr.elem_cap = ncap
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_obj(vm, karr)
+		core.gc_root_push(vm, val)
+		local old_cap = karr.elem_cap
+		local ok = core.obj_elems_grow(vm, karr, ncap)
+		core.gc_root_restore(vm, mark)
+		if not ok then return false end
+		for hi in (old_cap as u64) ..< (ncap as u64) do
+			karr.elems[hi] = core.VAL_HOLE
+		end
 	end
 	karr.elems[karr.elem_len as u64] = val
 	core.gc_barrier_val(vm, karr as *core.GcHeader, val)
@@ -7158,14 +7156,12 @@ function _exec_dense_arr_set_fast(vm: *core.VmState, o: *core.JsObject, iv: i32,
 			local mark = core.gc_root_mark(vm)
 			core.gc_root_push_obj(vm, o)
 			core.gc_root_push(vm, val)
-			local np = core.raw_realloc(vm, o.elems as *u8, (o.elem_cap as u64) * 8, (ncap as u64) * 8) as *u64
-			core.gc_root_restore(vm, mark)
-			if (np as u64) == 0 then return false end
 			local old_cap = o.elem_cap
-			o.elems = np
-			o.elem_cap = ncap
+			local ok = core.obj_elems_grow(vm, o, ncap)
+			core.gc_root_restore(vm, mark)
+			if not ok then return false end
 			for hi in (old_cap as u64) ..< (ncap as u64) do
-				np[hi] = core.VAL_HOLE
+				o.elems[hi] = core.VAL_HOLE
 			end
 		end
 		o.elems[uiv as u64] = val

@@ -901,16 +901,14 @@ function _arr_push_elem(vm: *core.VmState, arr: *core.JsObject, idx: u32, val: u
 			local mark = core.gc_root_mark(vm)
 			core.gc_root_push_obj(vm, arr)
 			core.gc_root_push(vm, val)
-			local np = core.raw_realloc(vm, arr.elems as *u8, (arr.elem_cap as u64) * 8, (ncap as u64) * 8) as *u64
+			local old_cap = arr.elem_cap
+			local ok = core.obj_elems_grow(vm, arr, ncap)
 			core.gc_root_restore(vm, mark)
-			if (np as u64) == 0 then
+			if not ok then
 				return false
 			end
-			local old_cap = arr.elem_cap
-			arr.elems = np
-			arr.elem_cap = ncap
 			for hi in (old_cap as u64) ..< (ncap as u64) do
-				np[hi] = core.VAL_HOLE
+				arr.elems[hi] = core.VAL_HOLE
 			end
 		end
 		arr.elems[idx as u64] = val
@@ -4347,18 +4345,17 @@ function _jp_parse_value_inner(jp: *JsonParser): u64
 					if ncap < 8 then
 						ncap = 8
 					end
-					local ne = core.raw_realloc(vm, arr.elems as *u8, (arr.elem_cap as u64) * 8, (ncap as u64) * 8) as *u64
+					local old_cap = arr.elem_cap
+					local ok = core.obj_elems_grow(vm, arr, ncap)
 					vm.root_len = vmark
-					if (ne as u64) == 0 then
+					if not ok then
 						jp.err = 1
 						vm.root_len = mark
 						return core.VAL_UNDEFINED
 					end
-					for j in (arr.elem_cap as u64) ..< (ncap as u64) do
-						ne[j] = core.VAL_HOLE
+					for j in (old_cap as u64) ..< (ncap as u64) do
+						arr.elems[j] = core.VAL_HOLE
 					end
-					arr.elems = ne
-					arr.elem_cap = ncap
 				end
 				arr.elems[idx as u64] = val
 				core.gc_barrier_val(vm, arr as *core.GcHeader, val)

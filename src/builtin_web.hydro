@@ -1236,13 +1236,14 @@ function _usp_push_pair(vm: *core.VmState, list: *core.JsObject, k: *core.JsStri
 		local ncap = list.elem_cap * 2
 		if ncap < 16 then ncap = 16 end
 		while ncap < n + 2 do ncap *= 2 end
-		local ne = core.raw_realloc(vm, list.elems as *u8, (list.elem_cap as u64) * 8, (ncap as u64) * 8) as *u64
-		if (ne as u64) == 0 then
+		local old_cap = list.elem_cap
+		if not core.obj_elems_grow(vm, list, ncap) then
 			core.gc_root_restore(vm, mark)
 			return false
 		end
-		list.elems = ne
-		list.elem_cap = ncap
+		for hi in (old_cap as u64) ..< (ncap as u64) do
+			list.elems[hi] = core.VAL_HOLE
+		end
 	end
 	list.elems[n as u64] = core.val_from_str(k)
 	list.elems[(n + 1) as u64] = core.val_from_str(v)

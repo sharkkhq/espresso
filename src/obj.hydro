@@ -63,6 +63,16 @@ export function obj_new(vm: *core.VmState, proto: *core.JsObject): *core.JsObjec
 end
 
 export function arr_new(vm: *core.VmState, init_len: u32): *core.JsObject
+	if init_len <= core.INLINE_ELEMS then
+		local arr = core.obj_alloc_inline_arr(vm, vm.arr_proto, init_len)
+		if (arr as u64) == 0 then
+			return arr
+		end
+		for i in 0 ..< (init_len as u64) do
+			arr.elems[i] = core.VAL_HOLE
+		end
+		return arr
+	end
 	local arr = core.obj_alloc(vm, vm.arr_proto, core.CLS_ARRAY, core.OBJ_FLAG_IS_ARRAY)
 	if (arr as u64) == 0 then
 		return arr
@@ -896,16 +906,15 @@ function _elem_ensure(vm: *core.VmState, obj: *core.JsObject, idx: u32): bool
 	while ncap <= idx do
 		ncap *= 2
 	end
-	local np = core.raw_realloc(vm, obj.elems as *u8, (obj.elem_cap as u64) * 8, (ncap as u64) * 8) as *u64
+	local old_cap = obj.elem_cap
+	local ok = core.obj_elems_grow(vm, obj, ncap)
 	core.gc_root_restore(vm, mark)
-	if (np as u64) == 0 then
+	if not ok then
 		return false
 	end
-	for i in (obj.elem_cap as u64) ..< (ncap as u64) do
-		np[i] = core.VAL_HOLE
+	for i in (old_cap as u64) ..< (ncap as u64) do
+		obj.elems[i] = core.VAL_HOLE
 	end
-	obj.elems = np
-	obj.elem_cap = ncap
 	return true
 end
 
@@ -4939,13 +4948,10 @@ export function jit_arr_spread(vm: *core.VmState, dst_v: u64, src_v: u64): u64
 			local ncap = dst.elem_cap * 2
 			if ncap < 8 then ncap = 8 end
 			while (ncap as u64) < need do ncap = ncap * 2 end
-			local np = core.raw_realloc(vm, dst.elems as *u8, (dst.elem_cap as u64) * 8, (ncap as u64) * 8) as *u64
-			if (np as u64) == 0 then return 0 end
 			local old_cap = dst.elem_cap
-			dst.elems = np
-			dst.elem_cap = ncap
+			if not core.obj_elems_grow(vm, dst, ncap) then return 0 end
 			for hi in (old_cap as u64) ..< (ncap as u64) do
-				np[hi] = core.VAL_HOLE
+				dst.elems[hi] = core.VAL_HOLE
 			end
 		end
 		local out_i = dst.elem_len as u64
@@ -5035,15 +5041,12 @@ export function jit_arr_spread(vm: *core.VmState, dst_v: u64, src_v: u64): u64
 		local ncap = dst.elem_cap * 2
 		if ncap < 8 then ncap = 8 end
 		while (ncap as u64) < need do ncap = ncap * 2 end
-		local np = core.raw_realloc(vm, dst.elems as *u8, (dst.elem_cap as u64) * 8, (ncap as u64) * 8) as *u64
-		if (np as u64) == 0 then
+		local old_cap = dst.elem_cap
+		if not core.obj_elems_grow(vm, dst, ncap) then
 			return 0
 		end
-		local old_cap = dst.elem_cap
-		dst.elems = np
-		dst.elem_cap = ncap
 		for hi in (old_cap as u64) ..< (ncap as u64) do
-			np[hi] = core.VAL_HOLE
+			dst.elems[hi] = core.VAL_HOLE
 		end
 	end
 	local out_i = dst.elem_len as u64
@@ -5075,35 +5078,42 @@ export function jit_get_rest_params(vm: *core.VmState, fr: *core.JsCallFrame, st
 	if cnt > DENSE_MAX_LEN then
 		return 0
 	end
+	if cnt <= core.INLINE_ELEMS then
+		local rarr = core.obj_alloc_inline_arr(vm, vm.arr_proto, cnt)
+		if (rarr as u64) == 0 then
+			return 0
+		end
+		local base = (fr.arg_base as u64) + (start_i as u64)
+		for i in 0 ..< (cnt as u64) do
+			rarr.elems[i] = vm.stack[base + i]
+		end
+		core.gc_barrier(vm, rarr as *core.GcHeader)
+		return core.val_from_obj(rarr)
+	end
 	local rarr = core.obj_alloc(vm, vm.arr_proto, core.CLS_ARRAY, core.OBJ_FLAG_IS_ARRAY)
 	if (rarr as u64) == 0 then
 		return 0
 	end
 	rarr.array_length = cnt
-	if cnt == 0 then
-		return core.val_from_obj(rarr)
-	end
 	local cap = cnt
 	if cap < 4 then
 		cap = 4
 	end
 	local mark = core.gc_root_mark(vm)
 	core.gc_root_push_obj(vm, rarr)
-	local el = core.raw_alloc(vm, (cap as u64) * 8) as *u64
-	core.gc_root_restore(vm, mark)
-	if (el as u64) == 0 then
+	if not core.obj_elems_grow(vm, rarr, cap) then
+		core.gc_root_restore(vm, mark)
 		return 0
 	end
+	core.gc_root_restore(vm, mark)
 	local base = (fr.arg_base as u64) + (start_i as u64)
 	for i in 0 ..< (cnt as u64) do
-		el[i] = vm.stack[base + i]
+		rarr.elems[i] = vm.stack[base + i]
 	end
 	for i in (cnt as u64) ..< (cap as u64) do
-		el[i] = core.VAL_HOLE
+		rarr.elems[i] = core.VAL_HOLE
 	end
-	rarr.elems = el
 	rarr.elem_len = cnt
-	rarr.elem_cap = cap
 	core.gc_barrier(vm, rarr as *core.GcHeader)
 	return core.val_from_obj(rarr)
 end

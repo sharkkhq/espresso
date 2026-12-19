@@ -115,12 +115,14 @@ export const OBJ_FLAG_TA_AUTO_LEN:    u16 = 512
 export const OBJ_FLAG_IMMUTABLE_PROTO: u16 = 1024
 export const OBJ_FLAG_IS_HTMLDDA:     u16 = 2048
 export const OBJ_FLAG_DEFER_NS:       u16 = 4096
+export const OBJ_FLAG_INLINE_ELEMS:   u16 = 8192
 
 // ---- ArrayBuffer Flags (GcHeader.flags) ----
 export const AB_FLAG_RESIZABLE:       u16 = 1
 export const AB_FLAG_IMMUTABLE:       u16 = 2
 
 export const INLINE_SLOTS: u32 = 8
+export const INLINE_ELEMS: u32 = 8
 export const PIC_SLOT_INLINE: u16 = 0x4000
 export const PIC_SLOT_TRANS:  u16 = 0x8000
 
@@ -3240,7 +3242,7 @@ function _gc_free_obj(vm: *VmState, hdr: *GcHeader)
 			end
 			raw_free(vm, ph as *u8)
 		end
-		if (o.elems as u64) ~= 0 then
+		if (o.gc.flags & OBJ_FLAG_INLINE_ELEMS) == 0 and (o.elems as u64) ~= 0 then
 			raw_free(vm, o.elems as *u8)
 		end
 	elseif kind == GC_ENV then
@@ -3969,6 +3971,11 @@ function _gc_sweep_young_and_promote(vm: *VmState)
 				if cur.aux == CLS_ORDINARY then
 					local o = cur as *JsObject
 					if ((o.props as u64) | (o.elems as u64)) == 0 then
+						fast_freed = true
+					end
+				elseif cur.aux == CLS_ARRAY then
+					local o = cur as *JsObject
+					if (cur.flags & OBJ_FLAG_INLINE_ELEMS) ~= 0 and ((o.props as u64) | (o.aux_ptr as u64)) == 0 then
 						fast_freed = true
 					end
 				end
@@ -5092,6 +5099,81 @@ export function obj_alloc_ordinary(vm: *VmState, proto: *JsObject): *JsObject
 		end
 	end
 	return obj
+end
+
+export function obj_alloc_inline_arr(vm: *VmState, proto: *JsObject, init_len: u32): *JsObject
+	local sz = (sizeof(JsObject) as u64) + ((INLINE_ELEMS as u64) * 8)
+	local obj: *JsObject
+	if vm.bytes_used + sz < vm.gc_threshold and ((proto as u64) == 0 or (proto.gc.flags & OBJ_FLAG_IS_PROTO) ~= 0) then
+		obj = _gc_alloc_raw(vm, sz, GC_OBJECT, OBJ_FLAG_EXTENSIBLE | OBJ_FLAG_IS_ARRAY | OBJ_FLAG_INLINE_ELEMS, CLS_ARRAY) as *JsObject
+	else
+		local mark = gc_root_mark(vm)
+		gc_root_push_obj(vm, proto)
+		obj = _gc_alloc_raw(vm, sz, GC_OBJECT, OBJ_FLAG_EXTENSIBLE | OBJ_FLAG_IS_ARRAY | OBJ_FLAG_INLINE_ELEMS, CLS_ARRAY) as *JsObject
+		gc_root_restore(vm, mark)
+	end
+	if (obj as u64) == 0 then
+		return obj
+	end
+	obj.proto = proto
+	obj.props = 0 as *PropEntry
+	obj.elems = ((obj as u64) + (sizeof(JsObject) as u64)) as *u64
+	obj.aux_ptr = 0 as *u8
+	obj.aux_val = VAL_UNDEFINED
+	obj.prop_len = 0
+	obj.elem_len = init_len
+	obj.elem_cap = INLINE_ELEMS
+	obj.array_length = init_len
+	obj.shape_id = 0
+	obj.priv_aux = 0
+	for i in 0 ..< (INLINE_ELEMS as u64) do
+		obj.elems[i] = VAL_HOLE
+	end
+	if (proto as u64) ~= 0 and (proto.gc.flags & OBJ_FLAG_IS_PROTO) == 0 then
+		if (proto.gc.flags & OBJ_FLAG_INLINE_SLOTS) ~= 0 then
+			obj_spill_inline_to_props(vm, proto)
+		end
+		proto.gc.flags = proto.gc.flags | OBJ_FLAG_IS_PROTO
+		proto.shape_id = 0
+	end
+	if proto == vm.arr_proto then
+		local rl = vm.cur_realm
+		if (rl as u64) ~= 0 then obj.shape_id = rl.empty_arr_shape else obj.shape_id = SHAPE_EMPTY_ARR end
+	end
+	return obj
+end
+
+export function obj_elems_grow(vm: *VmState, o: *JsObject, ncap: u32): bool
+	local mark = gc_root_mark(vm)
+	gc_root_push_obj(vm, o)
+	if (o.gc.flags & OBJ_FLAG_INLINE_ELEMS) ~= 0 then
+		local np = raw_alloc(vm, (ncap as u64) * 8) as *u64
+		if (np as u64) == 0 then
+			gc_root_restore(vm, mark)
+			return false
+		end
+		local old_cap = o.elem_cap
+		if o.elem_len > 0 then
+			smem.copy(np as *u8, o.elems as *const u8, ((o.elem_len as u64) * 8) as usize)
+		end
+		for i in (o.elem_len as u64) ..< (old_cap as u64) do
+			np[i] = VAL_HOLE
+		end
+		o.gc.flags = o.gc.flags & (~OBJ_FLAG_INLINE_ELEMS)
+		o.elems = np
+		o.elem_cap = ncap
+		gc_root_restore(vm, mark)
+		return true
+	end
+	local np = raw_realloc(vm, o.elems as *u8, (o.elem_cap as u64) * 8, (ncap as u64) * 8) as *u64
+	if (np as u64) == 0 then
+		gc_root_restore(vm, mark)
+		return false
+	end
+	o.elems = np
+	o.elem_cap = ncap
+	gc_root_restore(vm, mark)
+	return true
 end
 
 export function obj_alloc_inline_aux(vm: *VmState, proto: *JsObject, class_id: u32, extra_flags: u16, extra_bytes: u64): *JsObject

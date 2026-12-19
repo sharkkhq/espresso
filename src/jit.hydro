@@ -132,6 +132,12 @@ const TS_FASTBIN_BYTES:  i32 = 776
 const TS_SET_ITER_CLEAN_EPOCH: i32 = 796
 const TS_ITER_CLEAN_FLAGS:     i32 = 839
 
+const OBJ_FLAG_INLINE_ELEMS: u16 = 8192 // matches core.OBJ_FLAG_INLINE_ELEMS (0x2000)
+const SR_MAX_LOCS:           u32 = 4
+const SR_MAX_FIELDS:         u32 = 4
+const SR_MAX_CALLS:          u32 = 16
+const SR_SENTINEL_BASE:      u64 = 0xFFF9000000000008
+
 const JIT_FRAME_LIMIT:   i32 = 32
 const JIT_MIN_FRAME_TOP: i32 = 36
 
@@ -407,6 +413,23 @@ struct JitBuf
 	has_cold:       u8
 	in_cold:        u8
 	_pad_cold:      u16
+	sr_count:       u32
+	sr_frame_bytes: u32
+	sr_rsp_bias:    i32
+	sr_target_idx:  i32
+	sr_target_hit:  u8
+	sr_call_cnt:    u8
+	_pad_sr:        u16
+	sr_loc:         [4]u32
+	sr_init_pc:     [4]u32
+	sr_shape:       [4]u32
+	sr_nfields:     [4]u8
+	sr_proto:       [4]*core.JsObject
+	sr_call_pc:     [16]u32
+	sr_call_this:   [16]i8
+	sr_call_arg:    [64]i8
+	inl_this_sr:    i32
+	inl_arg_sr:     [4]i32
 end
 
 // Shared fast-constructor shape/slot metadata (used by _try_emit_fast_ctor_x64 & I3 pure-self OP_NEW)
@@ -9139,15 +9162,15 @@ end
 
 function _emit_new_arr_x64(b: *JitBuf, init_len: u32, pc: u32)
 	_guard_sp_avail(b, pc)
-	if init_len == 0 then
-		// Fastbin pop for empty CLS_ARRAY JsObject (96B class = fastbins[4], ZERO C calls!)
+	if init_len <= 8 then
+		// Fastbin pop for inline-8-element CLS_ARRAY JsObject (160B class = TS_FASTBIN_160, ZERO C calls!)
 		_mov_rm64(b, X_RAX, X_RBX, VM_BYTES_USED)
 		_cmp_rm64(b, X_RAX, X_RBX, VM_GC_THRESHOLD)
 		local p_na_s1 = _jcc_rel32_stub(b, CC_AE)
 		_mov_rm64(b, X_RDX, X_RBX, VM_TIMER_ST)
 		_test_rr64(b, X_RDX, X_RDX)
 		local p_na_s2 = _jcc_rel32_stub(b, CC_E)
-		_mov_rm64(b, X_RCX, X_RDX, TS_FASTBIN_96)
+		_mov_rm64(b, X_RCX, X_RDX, TS_FASTBIN_160)
 		_test_rr64(b, X_RCX, X_RCX)
 		local p_na_s3 = _jcc_rel32_stub(b, CC_E)
 		_mov_rm64(b, X_R9, X_RBX, VM_CUR_REALM)
@@ -9159,28 +9182,41 @@ function _emit_new_arr_x64(b: *JitBuf, init_len: u32, pc: u32)
 		_mov_rm64(b, X_R8, X_RBX, VM_ARR_PROTO)
 		_lea_rm(b, X_RCX, X_RCX, 16) // rcx = obj
 		_mov_rm64(b, X_RSI, X_RCX, 0)
-		_mov_mr64(b, X_RDX, TS_FASTBIN_96, X_RSI)
+		_mov_mr64(b, X_RDX, TS_FASTBIN_160, X_RSI)
 		_mov_rm64(b, X_RSI, X_RDX, TS_FASTBIN_BYTES)
-		_alu_ri64(b, 5, X_RSI, 96)
+		_alu_ri64(b, 5, X_RSI, 160)
 		_mov_mr64(b, X_RDX, TS_FASTBIN_BYTES, X_RSI)
-		_alu_ri64(b, 0, X_RAX, 96)
+		_alu_ri64(b, 0, X_RAX, 160)
 		_mov_mr64(b, X_RBX, VM_BYTES_USED, X_RAX)
-		// Init all 80B of empty CLS_ARRAY JsObject identically to arr_new(vm, 0)
+		// Init 144B inline-8-elem CLS_ARRAY JsObject identically to arr_new(vm, init_len)
 		_mov_rm64(b, X_RAX, X_RBX, VM_GC_OBJECTS)
 		_mov_mr64(b, X_RCX, 0, X_RAX)
 		_mov_mr64(b, X_RBX, VM_GC_OBJECTS, X_RCX)
-		_mov_ri64(b, X_RAX, 0x0000000100030004) // kind=GC_OBJECT(4), mark=0, flags=EXT|IS_ARRAY(3), aux=CLS_ARRAY(1)
+		_mov_ri64(b, X_RAX, 0x0000000120030004) // kind=GC_OBJECT(4), mark=0, flags=EXT|IS_ARRAY|INLINE_ELEMS(0x2003), aux=CLS_ARRAY(1)
 		_mov_mr64(b, X_RCX, 8, X_RAX)
 		_mov_mr64(b, X_RCX, 16, X_R8) // proto = vm.arr_proto
 		_alu_rr32(b, 0x31, X_RAX, X_RAX)
 		_mov_mr64(b, X_RCX, 24, X_RAX) // props = 0
-		_mov_mr64(b, X_RCX, 32, X_RAX) // elems = 0
 		_mov_mr64(b, X_RCX, 40, X_RAX) // aux_ptr = 0
-		_mov_mr64(b, X_RCX, 56, X_RAX) // prop_len = 0, elem_len = 0
-		_mov_mr64(b, X_RCX, 64, X_RAX) // elem_cap = 0, array_length = 0
+		if init_len == 0 then
+			_mov_mr64(b, X_RCX, 56, X_RAX) // prop_len = 0, elem_len = 0
+			_mov_ri32(b, X_RAX, 8)
+			_mov_mr64(b, X_RCX, 64, X_RAX) // elem_cap = 8, array_length = 0
+		else
+			_mov_ri64(b, X_RAX, (init_len as u64) << 32)
+			_mov_mr64(b, X_RCX, 56, X_RAX) // prop_len = 0, elem_len = init_len
+			_mov_ri64(b, X_RAX, ((init_len as u64) << 32) | 8)
+			_mov_mr64(b, X_RCX, 64, X_RAX) // elem_cap = 8, array_length = init_len
+		end
+		_lea_rm(b, X_RAX, X_RCX, 80)
+		_mov_mr64(b, X_RCX, 32, X_RAX) // elems = obj + 80
 		_mov_mr64(b, X_RCX, 72, X_R10) // shape_id = sid, priv_aux = 0
 		_mov_ri64(b, X_RAX, core.VAL_UNDEFINED)
 		_mov_mr64(b, X_RCX, 48, X_RAX) // aux_val = VAL_UNDEFINED
+		_mov_ri64(b, X_RAX, core.VAL_HOLE)
+		for i in 0 ..< 8 do
+			_mov_mr64(b, X_RCX, 80 + ((i as i32) * 8), X_RAX)
+		end
 		_mov_ri64(b, X_RAX, core.TAG_OBJECT)
 		_alu_rr64(b, 0x09, X_RAX, X_RCX)
 		local p_na_done = _jmp_rel32_stub(b)
@@ -9196,7 +9232,7 @@ function _emit_new_arr_x64(b: *JitBuf, init_len: u32, pc: u32)
 		_shift_ri64(b, 5, X_R8, 3)
 		_mov_mr32(b, X_RBX, VM_STACK_TOP, X_R8)
 		_mov_rr64(b, X_RDI, X_RBX)
-		_mov_ri32(b, X_RSI, 0)
+		_mov_ri32(b, X_RSI, init_len)
 		_mov_ri64(b, X_RAX, obj.jit_new_arr as u64)
 		_call_r64(b, X_RAX)
 		_test_rr64(b, X_RAX, X_RAX)
@@ -9553,13 +9589,13 @@ function _emit_return_val_x64(b: *JitBuf, pr: *core.JsProto, pc: u32, from_rax: 
 	_mov_rm32(b, X_RCX, X_R12, FR_LOCAL_BASE)
 	_lea_idx8(b, X_R15, X_R9, X_RCX, 0)
 	_mov_ri32(b, X_RDX, 0) // status = 0 (JIT_RET_OK)
-	_alu_ri64(b, 0, X_RSP, 8)
+	_alu_ri64(b, 0, X_RSP, 8 + (b.sr_frame_bytes as i32))
 	_b1(b, 0xC3)
 	// Root JIT return: sync vm.stack_top = call_base, return (rval, 0) to jit_enter
 	_patch_here(b, p_root)
 	_mov_mr32(b, X_RBX, VM_STACK_TOP, X_RCX)
 	_mov_ri32(b, X_RDX, 0)
-	_alu_ri64(b, 0, X_RSP, 8)
+	_alu_ri64(b, 0, X_RSP, 8 + (b.sr_frame_bytes as i32))
 	_b1(b, 0xC3)
 end
 
@@ -15246,6 +15282,671 @@ function _jit_alloc_fast_ctor_obj(vm: *core.VmState, proto: *core.JsObject, shap
 	return o
 end
 
+// Lossless deopt materializer for a single scalar-replaced local.
+// meta = loc | (nfields << 16) | (si << 24)
+function _jit_sr_materialize_one(vm: *core.VmState, fr_idx: u32, meta: u32, proto: *core.JsObject, shape_id: u32, sr_vals: *u64)
+	if fr_idx >= vm.frame_top then
+		return
+	end
+	local fr = &vm.frames[fr_idx as u64]
+	local loc = meta & 0xFFFF
+	local nfields = (meta >> 16) & 0xFF
+	local si = (meta >> 24) & 0xFF
+	local sentinel = SR_SENTINEL_BASE + (si as u64)
+	local loc_idx = (fr.local_base + loc) as u64
+	if vm.stack[loc_idx] ~= sentinel then
+		return
+	end
+	local o = core.obj_alloc_ordinary(vm, proto)
+	local obj_val: u64 = core.VAL_UNDEFINED
+	if (o as u64) ~= 0 then
+		o.shape_id = shape_id
+		local slots = (((o as u64) + 80) as *u64)
+		for fi in 0 ..< (nfields as u64) do
+			slots[fi] = sr_vals[fi]
+		end
+		obj_val = core.TAG_OBJECT | ((o as u64) & core.PTR_MASK)
+	end
+	vm.stack[loc_idx] = obj_val
+	// Also replace any operand-stack sentinel copies belonging to THIS frame (re-read fr after GC!)
+	fr = &vm.frames[fr_idx as u64]
+	local stk_end = vm.stack_top
+	if fr_idx + 1 < vm.frame_top then
+		stk_end = vm.frames[(fr_idx + 1) as u64].call_base
+	end
+	for k in (fr.stack_base as u64) ..< (stk_end as u64) do
+		if vm.stack[k] == sentinel then
+			vm.stack[k] = obj_val
+		end
+	end
+end
+
+function _sr_find_loc(b: *JitBuf, slot: u32): i32
+	for i in 0 ..< (b.sr_count as u64) do
+		if b.sr_loc[i] == slot then return i as i32 end
+	end
+	return -1
+end
+
+function _sr_find_call(b: *JitBuf, pc: u32): i32
+	for i in 0 ..< (b.sr_call_cnt as u64) do
+		if b.sr_call_pc[i] == pc then return i as i32 end
+	end
+	return -1
+end
+
+function _sr_check_fast_ctor(vm: *core.VmState, caller_pr: *core.JsProto, fn_obj: *core.JsObject, out_fc: *FastCtorInfo, out_nf: *u8): bool
+	if not _analyze_fast_ctor(vm, caller_pr, fn_obj, out_fc) then return false end
+	local nf: u32 = 0
+	for i in 0 ..< (SR_MAX_FIELDS as u64) do
+		if (out_fc.assigned_mask & ((1 as u32) << (i as u32))) ~= 0 then
+			nf += 1
+		else
+			break
+		end
+	end
+	if nf == 0 or out_fc.assigned_mask ~= (((1 as u32) << nf) - 1) then return false end
+	for i in 0 ..< (nf as u64) do
+		if out_fc.slot_kind[i] == 2 and out_fc.slot_val[i] >= core.TAG_STRING then
+			return false
+		end
+	end
+	if not _proto_root_val(vm, caller_pr, out_fc.inst_proto_val) then return false end
+	out_nf[0] = nf as u8
+	return true
+end
+
+function _sr_check_producer_method(vm: *core.VmState, caller_pr: *core.JsProto, fn_obj: *core.JsObject, argc: u32, out_fc: *FastCtorInfo, out_nf: *u8): bool
+	local fd = fn_obj.aux_ptr as *core.JsFuncData
+	if (fd as u64) == 0 then return false end
+	local cpr = fd.proto
+	if (cpr as u64) == 0 or cpr.code_len < 7 or cpr.code_len > 256 or (cpr.code as u64) == 0 then return false end
+	if (cpr.ic_slots as u64) == 0 or cpr.ic_len == 0 then return false end
+	if not _inline_is_shape_pure(cpr) then return false end
+	local code = cpr.code
+	local clen = cpr.code_len
+	if code[(clen - 1) as u64] ~= comp.OP_RETURN then return false end
+	local ret_pc: u32 = clen - 1
+	if clen >= 9 and code[(clen - 2) as u64] == comp.OP_UNDEF and code[(clen - 3) as u64] == comp.OP_RETURN then
+		ret_pc = clen - 3
+	end
+	if ret_pc < 5 then return false end
+	local new_pc = ret_pc - 5
+	if code[new_pc as u64] ~= comp.OP_NEW then return false end
+	local sub_tgt: [256]u8
+	local sub_ic: [256]u16
+	smem.zero(&sub_tgt[0], clen as usize)
+	local spc: u32 = 0
+	local saw_new = false
+	while spc < clen do
+		local op = code[spc as u64]
+		local olen = comp.opcode_len(op)
+		if olen == 0 or spc + olen > clen then return false end
+		if op == comp.OP_RETURN and spc ~= ret_pc and spc ~= clen - 1 then return false end
+		if spc == new_pc and op == comp.OP_NEW then saw_new = true end
+		if op == comp.OP_JMP or op == comp.OP_JMP_FALSE or op == comp.OP_JMP_TRUE or op == comp.OP_JMP_NULLISH or op == comp.OP_JMP_NOT_NULLISH then
+			local rel = _rd_u32(code, spc + 1) as i32
+			local tgt = ((spc + 5) as i64 + (rel as i64)) as u32
+			if tgt < clen then sub_tgt[tgt as u64] = 1 end
+		elseif op == comp.OP_LT_LOCAL_I32_JF or op == comp.OP_LE_LOCAL_I32_JF then
+			local rel = _rd_u32(code, spc + 9) as i32
+			local tgt = ((spc + 13) as i64 + (rel as i64)) as u32
+			if tgt < clen then sub_tgt[tgt as u64] = 1 end
+		end
+		spc += olen
+	end
+	if not saw_new or sub_tgt[ret_pc as u64] ~= 0 then return false end
+	// Ensure trailing implicit OP_UNDEF + OP_RETURN is unreachable (no branch jumps to clen - 2)
+	if ret_pc ~= clen - 1 and sub_tgt[(clen - 2) as u64] ~= 0 then return false end
+	_analyze_call_ics(vm, cpr, &sub_tgt[0], &sub_ic[0])
+	local tag_ic = sub_ic[new_pc as u64]
+	if tag_ic == 0xFFFF or tag_ic == 0x7FFE then return false end
+	local sic = (tag_ic & 0x7FFF) as u32
+	if sic >= cpr.ic_len then return false end
+	local s_argc = _rd_u32(code, new_pc + 1)
+	local smeta: u64 = (s_argc as u64) | ((1 as u64) << 32) | ((1 as u64) << 33)
+	local s_fn, _ = _inline_check_fn(vm, cpr, cpr.ic_slots[sic as u64].proto_val, smeta)
+	if (s_fn as u64) == 0 then return false end
+	return _sr_check_fast_ctor(vm, caller_pr, s_fn, out_fc, out_nf)
+end
+
+function _sr_check_callee_no_escape(cpr: *core.JsProto, shape_id: u32, nfields: u8, check_this: bool, arg_mask: u32): bool
+	if check_this and (cpr.flags & core.PROTO_ARROW) ~= 0 then return false end
+	local code = cpr.code
+	local clen = cpr.code_len
+	if clen == 0 or clen > 256 or (code as u64) == 0 then return false end
+	local sub_tgt: [256]u8
+	smem.zero(&sub_tgt[0], clen as usize)
+	local spc: u32 = 0
+	while spc < clen do
+		local op = code[spc as u64]
+		local olen = comp.opcode_len(op)
+		if olen == 0 or spc + olen > clen then return false end
+		if op == comp.OP_JMP or op == comp.OP_JMP_FALSE or op == comp.OP_JMP_TRUE or op == comp.OP_JMP_NULLISH or op == comp.OP_JMP_NOT_NULLISH then
+			local rel = _rd_u32(code, spc + 1) as i32
+			local tgt = ((spc + 5) as i64 + (rel as i64)) as u32
+			if tgt < clen then sub_tgt[tgt as u64] = 1 end
+		elseif op == comp.OP_LT_LOCAL_I32_JF or op == comp.OP_LE_LOCAL_I32_JF then
+			local rel = _rd_u32(code, spc + 9) as i32
+			local tgt = ((spc + 13) as i64 + (rel as i64)) as u32
+			if tgt < clen then sub_tgt[tgt as u64] = 1 end
+		end
+		spc += olen
+	end
+	local pc: u32 = 0
+	while pc < clen do
+		local op = code[pc as u64]
+		local olen = comp.opcode_len(op)
+		local next_pc = pc + olen
+		if check_this and op == comp.OP_THIS then
+			if next_pc + 7 > clen or sub_tgt[next_pc as u64] ~= 0 or code[next_pc as u64] ~= comp.OP_GET_PROP then
+				return false
+			end
+			local sh, sl = _ks_mono_inline_ic(cpr, _rd_u16(code, next_pc + 5))
+			if sh ~= shape_id or sl < 0 or sl >= (nfields as i32) then return false end
+		elseif op <= 3 or op == comp.OP_GET_LOCAL then
+			local slot: u32 = op as u32
+			if op == comp.OP_GET_LOCAL then slot = _rd_u32(code, pc + 1) end
+			if slot < 4 and (arg_mask & ((1 as u32) << slot)) ~= 0 then
+				if next_pc + 7 > clen or sub_tgt[next_pc as u64] ~= 0 or code[next_pc as u64] ~= comp.OP_GET_PROP then
+					return false
+				end
+				local sh, sl = _ks_mono_inline_ic(cpr, _rd_u16(code, next_pc + 5))
+				if sh ~= shape_id or sl < 0 or sl >= (nfields as i32) then return false end
+			end
+		elseif op == comp.OP_SET_LOCAL or op == comp.OP_INIT_LOCAL or op == comp.OP_INC_LOCAL or op == comp.OP_DEC_LOCAL or op == comp.OP_ADD_LOCAL_I32 or op == comp.OP_LT_LOCAL_I32_JF or op == comp.OP_LE_LOCAL_I32_JF then
+			local slot = _rd_u32(code, pc + 1)
+			if slot < 4 and (arg_mask & ((1 as u32) << slot)) ~= 0 then return false end
+		end
+		pc = next_pc
+	end
+	return true
+end
+
+function _analyze_sr_locals(vm: *core.VmState, pr: *core.JsProto, call_ic: *u16, is_target: *u8, b: *JitBuf)
+	local code = pr.code
+	local clen = pr.code_len
+	if clen == 0 or (code as u64) == 0 then return end
+	local max_loc = pr.local_count
+	if max_loc > 16 then max_loc = 16 end
+	if pr.param_count >= max_loc then return end
+
+	// Pass A: find local slots written EXACTLY ONCE via OP_INIT_LOCAL immediately after OP_NEW / OP_CALL
+	local write_cnt: [16]u32
+	local loc_init_pc: [16]u32
+	local loc_prod_pc: [16]u32
+	local loc_prod_new: [16]u8
+	local loc_prod_argc: [16]u32
+	smem.zero(&write_cnt[0] as *u8, 64)
+	smem.zero(&loc_init_pc[0] as *u8, 64)
+	smem.zero(&loc_prod_pc[0] as *u8, 64)
+	smem.zero(&loc_prod_new[0], 16)
+	smem.zero(&loc_prod_argc[0] as *u8, 64)
+
+	local pc: u32 = 0
+	local prev_pc: u32 = 0
+	local prev_op: u8 = 0xFF
+	local prev_argc: u32 = 0
+	while pc < clen do
+		local op = code[pc as u64]
+		local olen = comp.opcode_len(op)
+		if olen == 0 or pc + olen > clen then return end
+		if op == comp.OP_SET_LOCAL or op == comp.OP_INC_LOCAL or op == comp.OP_DEC_LOCAL then
+			local sl = _rd_u32(code, pc + 1)
+			if sl < 16 then write_cnt[sl as u64] += 2 end
+		elseif op == comp.OP_INIT_LOCAL then
+			local sl = _rd_u32(code, pc + 1)
+			if sl < 16 then
+				write_cnt[sl as u64] += 1
+				if write_cnt[sl as u64] == 1 and sl >= pr.param_count and is_target[pc as u64] == 0 and (prev_op == comp.OP_NEW or prev_op == comp.OP_CALL or prev_op == comp.OP_TAIL_CALL) then
+					loc_init_pc[sl as u64] = pc
+					loc_prod_pc[sl as u64] = prev_pc
+					if prev_op == comp.OP_NEW then loc_prod_new[sl as u64] = 1 end
+					loc_prod_argc[sl as u64] = prev_argc
+				end
+			end
+		end
+		prev_pc = pc
+		prev_op = op
+		if op == comp.OP_NEW or op == comp.OP_CALL or op == comp.OP_TAIL_CALL then
+			prev_argc = _rd_u32(code, pc + 1)
+		else
+			prev_argc = 0
+		end
+		pc += olen
+	end
+
+	// Pass B: validate candidate producers (direct fast-ctor or shape-pure fast-ctor-returning leaf method)
+	local cand_cnt: u32 = 0
+	local cand_loc: [4]u32
+	local cand_init_pc: [4]u32
+	local cand_shape: [4]u32
+	local cand_proto: [4]*core.JsObject
+	local cand_nf: [4]u8
+	local cand_ok: [4]u8
+	local cand_budget: [4]u32
+	local loc_to_cand: [16]i8
+	for i in 0 ..< 16 do loc_to_cand[i] = -1 end
+
+	for s in (pr.param_count as u64) ..< (max_loc as u64) do
+		if cand_cnt >= SR_MAX_LOCS then break end
+		if write_cnt[s] ~= 1 or loc_init_pc[s] == 0 then continue end
+		// Prove loc_init_pc[s] dominates all subsequent instructions:
+		// no jump in [0 ..< loc_init_pc[s]) may jump past loc_init_pc[s], no OP_SWITCH before it,
+		// and no OP_UNINIT_LOCAL on slot s after loc_init_pc[s]!
+		local dom_ok = true
+		local dpc: u32 = 0
+		local ipc = loc_init_pc[s]
+		while dpc < clen do
+			local dop = code[dpc as u64]
+			local dolen = comp.opcode_len(dop)
+			if dolen == 0 or dpc + dolen > clen then dom_ok = false; break end
+			if dpc < ipc then
+				if dop == comp.OP_JMP or dop == comp.OP_JMP_FALSE or dop == comp.OP_JMP_TRUE or dop == comp.OP_JMP_NULLISH or dop == comp.OP_JMP_NOT_NULLISH then
+					local drel = _rd_u32(code, dpc + 1) as i32
+					local dtgt = ((dpc + 5) as i64 + (drel as i64)) as u32
+					if dtgt > ipc then dom_ok = false; break end
+				elseif dop == comp.OP_LT_LOCAL_I32_JF or dop == comp.OP_LE_LOCAL_I32_JF then
+					local drel = _rd_u32(code, dpc + 9) as i32
+					local dtgt = ((dpc + 13) as i64 + (drel as i64)) as u32
+					if dtgt > ipc then dom_ok = false; break end
+				elseif dop == comp.OP_SWITCH_I32 or dop == comp.OP_JMP_FINALLY then
+					dom_ok = false; break
+				end
+			elseif dop == comp.OP_UNINIT_LOCAL then
+				if _rd_u32(code, dpc + 1) == (s as u32) then dom_ok = false; break end
+			end
+			dpc += dolen
+		end
+		if not dom_ok then continue end
+		local ppc = loc_prod_pc[s]
+		local raw_ic = call_ic[ppc as u64]
+		if raw_ic == 0xFFFF or raw_ic == 0x7FFE then continue end
+		local cic = (raw_ic & 0x7FFF) as u32
+		if cic >= pr.ic_len then continue end
+		local icp = &pr.ic_slots[cic as u64]
+		local is_n = (loc_prod_new[s] ~= 0)
+		if not is_n then
+			local is_mono = ((raw_ic & 0x8000) ~= 0) or (icp.shapes[0] ~= 0 and icp.shapes[1] == 0 and icp.slots[0] == 0xFFFF)
+			if not is_mono then continue end
+		end
+		local cmeta: u64 = loc_prod_argc[s] as u64
+		if is_n then cmeta |= (1 as u64) << 32 end
+		local c_fn, _ = _inline_check_fn(vm, pr, icp.proto_val, cmeta)
+		if (c_fn as u64) == 0 then continue end
+		local fc: FastCtorInfo
+		local nf: u8 = 0
+		local prod_ok = false
+		if is_n then
+			prod_ok = _sr_check_fast_ctor(vm, pr, c_fn, &fc, &nf)
+		else
+			prod_ok = _sr_check_producer_method(vm, pr, c_fn, loc_prod_argc[s], &fc, &nf)
+		end
+		if prod_ok then
+			local ci = cand_cnt as u64
+			cand_loc[ci] = s as u32
+			cand_init_pc[ci] = loc_init_pc[s]
+			cand_shape[ci] = fc.cur_shape
+			cand_proto[ci] = fc.inst_proto
+			cand_nf[ci] = nf
+			cand_ok[ci] = 1
+			cand_budget[ci] = (c_fn.aux_ptr as *core.JsFuncData).proto.code_len
+			loc_to_cand[s] = cand_cnt as i8
+			cand_cnt += 1
+		end
+	end
+	if cand_cnt == 0 then return end
+
+	// Pass C: sound abstract-stack escape analysis
+	local stk: [64]i8
+	local jp_pc: [16]u32
+	local jp_sp: [16]u32
+	local jp_n: u32 = 0
+	local cs_pc: [16]u32
+	local cs_this: [16]i8
+	local cs_arg: [64]i8
+	local cs_budget: [16]u32
+	local cs_cnt: u32 = 0
+	local sp: u32 = 0
+	pc = 0
+	while pc < clen do
+		if is_target[pc as u64] ~= 0 then
+			for k in 0 ..< (sp as u64) do
+				if stk[k] >= 0 then cand_ok[stk[k] as u64] = 0 end
+			end
+			local matched = false
+			for ji in 0 ..< (jp_n as u64) do
+				if jp_pc[ji] == pc then
+					sp = jp_sp[ji]
+					if sp > 64 then sp = 0 end
+					matched = true
+					break
+				end
+			end
+			if not matched then sp = 0 end
+			for k in 0 ..< (sp as u64) do stk[k] = -1 end
+		end
+		local op = code[pc as u64]
+		local olen = comp.opcode_len(op)
+		if olen == 0 or pc + olen > clen then return end
+		local next_pc = pc + olen
+
+		if op <= 3 or op == comp.OP_GET_LOCAL then
+			local slot: u32 = op as u32
+			if op == comp.OP_GET_LOCAL then slot = _rd_u32(code, pc + 1) end
+			local ci: i8 = -1
+			if slot < 16 then ci = loc_to_cand[slot as u64] end
+			if ci >= 0 and cand_ok[ci as u64] ~= 0 then
+				if cand_init_pc[ci as u64] >= pc then
+					cand_ok[ci as u64] = 0
+					if sp < 64 then stk[sp as u64] = -1; sp += 1 else return end
+				elseif next_pc + 7 <= clen and is_target[next_pc as u64] == 0 and code[next_pc as u64] == comp.OP_GET_PROP then
+					// Direct field read: s.x
+					local sh, sl = _ks_mono_inline_ic(pr, _rd_u16(code, next_pc + 5))
+					if sh == cand_shape[ci as u64] and sl >= 0 and sl < (cand_nf[ci as u64] as i32) then
+						if sp < 64 then stk[sp as u64] = -1; sp += 1 else return end
+						next_pc += 7
+					else
+						cand_ok[ci as u64] = 0
+						if sp < 64 then stk[sp as u64] = -1; sp += 1 else return end
+					end
+				elseif next_pc + 8 <= clen and is_target[next_pc as u64] == 0 and code[next_pc as u64] == comp.OP_DUP and is_target[(next_pc + 1) as u64] == 0 and code[(next_pc + 1) as u64] == comp.OP_GET_PROP then
+					// Method lookup on SR local: s.method(...)
+					local mic = _rd_u16(code, next_pc + 6)
+					local m_ok = false
+					if (mic as u32) < pr.ic_len then
+						local icp = &pr.ic_slots[mic as u64]
+						if icp.shapes[0] == cand_shape[ci as u64] and icp.shapes[1] == 0 and icp.slots[0] == 0xFFFF and icp.proto_epoch == vm.proto_epoch and icp.proto_val ~= core.VAL_UNDEFINED then
+							if _proto_root_val(vm, pr, icp.proto_val) then
+								m_ok = true
+							end
+						end
+					end
+					if m_ok and sp + 2 <= 64 then
+						stk[sp as u64] = ci
+						stk[(sp + 1) as u64] = -1
+						sp += 2
+						next_pc += 8
+					else
+						cand_ok[ci as u64] = 0
+						if sp < 64 then stk[sp as u64] = -1; sp += 1 else return end
+					end
+				else
+					// Passed as argument to an inlined method call
+					if sp < 64 then stk[sp as u64] = ci; sp += 1 else return end
+				end
+			else
+				if sp < 64 then stk[sp as u64] = -1; sp += 1 else return end
+			end
+		elseif op == comp.OP_CALL or op == comp.OP_TAIL_CALL then
+			local argc = _rd_u32(code, pc + 1)
+			if sp >= argc + 2 then
+				local t_sr = stk[(sp - argc - 2) as u64]
+				local c_sr = stk[(sp - argc - 1) as u64]
+				if c_sr >= 0 then cand_ok[c_sr as u64] = 0 end
+				local a_sr: [4]i8
+				for k in 0 ..< 4 do a_sr[k] = -1 end
+				local any_sr = (t_sr >= 0 and cand_ok[t_sr as u64] ~= 0)
+				for k in 0 ..< (argc as u64) do
+					local v = stk[(sp - argc + (k as u32)) as u64]
+					if k < 4 then
+						a_sr[k] = v
+						if v >= 0 and cand_ok[v as u64] ~= 0 then any_sr = true end
+					elseif v >= 0 then
+						cand_ok[v as u64] = 0
+					end
+				end
+				if any_sr then
+					local call_ok = false
+					local c_len: u32 = 0
+					if argc <= 4 and cs_cnt < SR_MAX_CALLS then
+						local raw_ic = call_ic[pc as u64]
+						if raw_ic ~= 0xFFFF and raw_ic ~= 0x7FFE then
+							local cic = (raw_ic & 0x7FFF) as u32
+							if cic < pr.ic_len then
+								local icp = &pr.ic_slots[cic as u64]
+								local is_mono = ((raw_ic & 0x8000) ~= 0) or (icp.shapes[0] ~= 0 and icp.shapes[1] == 0 and icp.slots[0] == 0xFFFF)
+								if is_mono then
+									local cmeta: u64 = argc as u64
+									local c_fn, _ = _inline_check_fn(vm, pr, icp.proto_val, cmeta)
+									if (c_fn as u64) ~= 0 then
+										local cpr = (c_fn.aux_ptr as *core.JsFuncData).proto
+										if _inline_is_shape_pure(cpr) and cpr.code_len <= 256 then
+											c_len = cpr.code_len
+											call_ok = true
+											for ci in 0 ..< (cand_cnt as u64) do
+												if cand_ok[ci] == 0 then continue end
+												local chk_t = (t_sr == (ci as i8))
+												local amask: u32 = 0
+												for k in 0 ..< (argc as u64) do
+													if k < 4 and a_sr[k] == (ci as i8) then
+														amask |= (1 as u32) << (k as u32)
+													end
+												end
+												if chk_t or amask ~= 0 then
+													if not _sr_check_callee_no_escape(cpr, cand_shape[ci], cand_nf[ci], chk_t, amask) then
+														cand_ok[ci] = 0
+													end
+												end
+											end
+										end
+									end
+								end
+							end
+						end
+					end
+					if call_ok then
+						local idx = cs_cnt as u64
+						cs_pc[idx] = pc
+						cs_this[idx] = t_sr
+						for k in 0 ..< 4 do cs_arg[idx * 4 + k] = a_sr[k] end
+						cs_budget[idx] = c_len
+						cs_cnt += 1
+					else
+						if t_sr >= 0 then cand_ok[t_sr as u64] = 0 end
+						for k in 0 ..< 4 do
+							if a_sr[k] >= 0 then cand_ok[a_sr[k] as u64] = 0 end
+						end
+					end
+				end
+				sp = sp - argc - 1
+				stk[(sp - 1) as u64] = -1
+			else
+				for k in 0 ..< (sp as u64) do
+					if stk[k] >= 0 then cand_ok[stk[k] as u64] = 0 end
+				end
+				sp = 0
+			end
+		elseif op == comp.OP_NEW then
+			local argc = _rd_u32(code, pc + 1)
+			if sp >= argc + 1 then
+				for k in 0 ..< ((argc + 1) as u64) do
+					local v = stk[(sp - argc - 1 + (k as u32)) as u64]
+					if v >= 0 then cand_ok[v as u64] = 0 end
+				end
+				sp = sp - argc
+				stk[(sp - 1) as u64] = -1
+			else
+				for k in 0 ..< (sp as u64) do
+					if stk[k] >= 0 then cand_ok[stk[k] as u64] = 0 end
+				end
+				sp = 0
+			end
+		elseif op == comp.OP_I32 or op == comp.OP_CONST or op == comp.OP_UNDEF or op == comp.OP_NULL or op == comp.OP_TRUE or op == comp.OP_FALSE or op == comp.OP_HOLE or op == comp.OP_THIS or op == comp.OP_GET_VAR or op == comp.OP_NEW_OBJ or op == comp.OP_NEW_ARR then
+			if sp < 64 then stk[sp as u64] = -1; sp += 1 else return end
+		elseif op == comp.OP_ADD_LOCAL_I32 then
+			local sl = _rd_u32(code, pc + 1)
+			if sl < 16 and loc_to_cand[sl as u64] >= 0 then cand_ok[loc_to_cand[sl as u64] as u64] = 0 end
+			if sp < 64 then stk[sp as u64] = -1; sp += 1 else return end
+		elseif op == comp.OP_DUP then
+			if sp >= 1 and sp < 64 then
+				if stk[(sp - 1) as u64] >= 0 then cand_ok[stk[(sp - 1) as u64] as u64] = 0 end
+				stk[sp as u64] = -1
+				sp += 1
+			else
+				return
+			end
+		elseif op == comp.OP_SWAP then
+			if sp >= 2 then
+				if stk[(sp - 1) as u64] >= 0 then cand_ok[stk[(sp - 1) as u64] as u64] = 0 end
+				if stk[(sp - 2) as u64] >= 0 then cand_ok[stk[(sp - 2) as u64] as u64] = 0 end
+				stk[(sp - 1) as u64] = -1
+				stk[(sp - 2) as u64] = -1
+			else
+				sp = 0
+			end
+		elseif op == comp.OP_POP or op == comp.OP_INIT_LOCAL then
+			if sp >= 1 then
+				if stk[(sp - 1) as u64] >= 0 then cand_ok[stk[(sp - 1) as u64] as u64] = 0 end
+				sp -= 1
+			end
+		elseif op == comp.OP_GET_PROP or op == comp.OP_SET_LOCAL or op == comp.OP_SET_VAR or op == comp.OP_NEG or op == comp.OP_POS or op == comp.OP_BITNOT or op == comp.OP_NOT or op == comp.OP_TYPEOF or op == comp.OP_VOID or op == comp.OP_INC or op == comp.OP_DEC or op == comp.OP_TO_NUMERIC or op == comp.OP_TO_STRING then
+			if sp >= 1 then
+				if stk[(sp - 1) as u64] >= 0 then cand_ok[stk[(sp - 1) as u64] as u64] = 0 end
+				stk[(sp - 1) as u64] = -1
+			else
+				sp = 0
+			end
+		elseif op == comp.OP_NOP or op == comp.OP_INC_LOCAL or op == comp.OP_DEC_LOCAL or op == comp.OP_INIT_FIELDS or op == comp.OP_UNINIT_LOCAL or op == comp.OP_CHECK_NOT_NULLISH or op == comp.OP_TO_PROP_KEY then
+			// sp unchanged
+		elseif op == comp.OP_ADD or op == comp.OP_SUB or op == comp.OP_MUL or op == comp.OP_DIV or op == comp.OP_MOD or op == comp.OP_POW or op == comp.OP_BITAND or op == comp.OP_BITOR or op == comp.OP_BITXOR or op == comp.OP_SHL or op == comp.OP_SHR or op == comp.OP_USHR or op == comp.OP_LT or op == comp.OP_LE or op == comp.OP_GT or op == comp.OP_GE or op == comp.OP_EQ or op == comp.OP_NE or op == comp.OP_SEQ or op == comp.OP_SNE or op == comp.OP_IN or op == comp.OP_INSTANCEOF or op == comp.OP_GET_ELEM or op == comp.OP_SET_PROP or op == comp.OP_ARR_PUSH or op == comp.OP_OBJ_DEF_PROP_IC or op == comp.OP_PRIV_GET then
+			if sp >= 2 then
+				if stk[(sp - 1) as u64] >= 0 then cand_ok[stk[(sp - 1) as u64] as u64] = 0 end
+				if stk[(sp - 2) as u64] >= 0 then cand_ok[stk[(sp - 2) as u64] as u64] = 0 end
+				sp -= 1
+				stk[(sp - 1) as u64] = -1
+			else
+				sp = 0
+			end
+		elseif op == comp.OP_SET_ELEM or op == comp.OP_PRIV_SET then
+			if sp >= 3 then
+				if stk[(sp - 1) as u64] >= 0 then cand_ok[stk[(sp - 1) as u64] as u64] = 0 end
+				if stk[(sp - 2) as u64] >= 0 then cand_ok[stk[(sp - 2) as u64] as u64] = 0 end
+				if stk[(sp - 3) as u64] >= 0 then cand_ok[stk[(sp - 3) as u64] as u64] = 0 end
+				sp -= 2
+				stk[(sp - 1) as u64] = -1
+			else
+				sp = 0
+			end
+		elseif op == comp.OP_JMP then
+			local rel = _rd_u32(code, pc + 1) as i32
+			local tgt64 = (pc + 5) as i64 + (rel as i64)
+			for k in 0 ..< (sp as u64) do
+				if stk[k] >= 0 then cand_ok[stk[k] as u64] = 0 end
+			end
+			if rel > 0 and tgt64 < (clen as i64) and jp_n < 16 then
+				jp_pc[jp_n as u64] = tgt64 as u32
+				jp_sp[jp_n as u64] = sp
+				jp_n += 1
+			end
+			sp = 0
+		elseif op == comp.OP_JMP_FALSE or op == comp.OP_JMP_TRUE then
+			if sp >= 1 then
+				if stk[(sp - 1) as u64] >= 0 then cand_ok[stk[(sp - 1) as u64] as u64] = 0 end
+				sp -= 1
+			end
+			for k in 0 ..< (sp as u64) do
+				if stk[k] >= 0 then cand_ok[stk[k] as u64] = 0 end
+			end
+			local rel = _rd_u32(code, pc + 1) as i32
+			local tgt64 = (pc + 5) as i64 + (rel as i64)
+			if rel > 0 and tgt64 < (clen as i64) and jp_n < 16 then
+				jp_pc[jp_n as u64] = tgt64 as u32
+				jp_sp[jp_n as u64] = sp
+				jp_n += 1
+			end
+		elseif op == comp.OP_JMP_NULLISH or op == comp.OP_JMP_NOT_NULLISH then
+			for k in 0 ..< (sp as u64) do
+				if stk[k] >= 0 then cand_ok[stk[k] as u64] = 0 end
+			end
+			local rel = _rd_u32(code, pc + 1) as i32
+			local tgt64 = (pc + 5) as i64 + (rel as i64)
+			if rel > 0 and tgt64 < (clen as i64) and jp_n < 16 then
+				jp_pc[jp_n as u64] = tgt64 as u32
+				jp_sp[jp_n as u64] = sp
+				jp_n += 1
+			end
+		elseif op == comp.OP_LT_LOCAL_I32_JF or op == comp.OP_LE_LOCAL_I32_JF then
+			local sl = _rd_u32(code, pc + 1)
+			if sl < 16 and loc_to_cand[sl as u64] >= 0 then cand_ok[loc_to_cand[sl as u64] as u64] = 0 end
+			for k in 0 ..< (sp as u64) do
+				if stk[k] >= 0 then cand_ok[stk[k] as u64] = 0 end
+			end
+			local rel = _rd_u32(code, pc + 9) as i32
+			local tgt64 = (pc + 13) as i64 + (rel as i64)
+			if rel > 0 and tgt64 < (clen as i64) and jp_n < 16 then
+				jp_pc[jp_n as u64] = tgt64 as u32
+				jp_sp[jp_n as u64] = sp
+				jp_n += 1
+			end
+		else
+			// Any other op (OP_RETURN, OP_THROW, etc.): reject any SR local on stack
+			for k in 0 ..< (sp as u64) do
+				if stk[k] >= 0 then cand_ok[stk[k] as u64] = 0 end
+			end
+			sp = 0
+		end
+		pc = next_pc
+	end
+
+	// Pass D: check total inline budget and commit surviving SR locals & call sites to JitBuf
+	local remap: [4]i8
+	local total_b: u32 = 0
+	local out_n: u32 = 0
+	for ci in 0 ..< (cand_cnt as u64) do
+		if cand_ok[ci] ~= 0 then
+			remap[ci] = out_n as i8
+			total_b += cand_budget[ci]
+			out_n += 1
+		else
+			remap[ci] = -1
+		end
+	end
+	if out_n == 0 then return end
+	for i in 0 ..< (cs_cnt as u64) do
+		local used = false
+		if cs_this[i] >= 0 and remap[cs_this[i] as u64] >= 0 then used = true end
+		for k in 0 ..< 4 do
+			if cs_arg[i * 4 + k] >= 0 and remap[cs_arg[i * 4 + k] as u64] >= 0 then used = true end
+		end
+		if used then total_b += cs_budget[i] end
+	end
+	if total_b > 1400 then return end
+
+	for ci in 0 ..< (cand_cnt as u64) do
+		if remap[ci] >= 0 then
+			local si = remap[ci] as u64
+			b.sr_loc[si] = cand_loc[ci]
+			b.sr_init_pc[si] = cand_init_pc[ci]
+			b.sr_shape[si] = cand_shape[ci]
+			b.sr_nfields[si] = cand_nf[ci]
+			b.sr_proto[si] = cand_proto[ci]
+		end
+	end
+	b.sr_count = out_n
+	b.sr_frame_bytes = out_n * 32 + 16
+
+	local out_cs: u32 = 0
+	for i in 0 ..< (cs_cnt as u64) do
+		local nt: i8 = -1
+		if cs_this[i] >= 0 then nt = remap[cs_this[i] as u64] end
+		local na: [4]i8
+		local any_u = (nt >= 0)
+		for k in 0 ..< 4 do
+			local v = cs_arg[i * 4 + k]
+			if v >= 0 then na[k] = remap[v as u64] else na[k] = -1 end
+			if na[k] >= 0 then any_u = true end
+		end
+		if any_u and out_cs < SR_MAX_CALLS then
+			b.sr_call_pc[out_cs as u64] = cs_pc[i]
+			b.sr_call_this[out_cs as u64] = nt
+			for k in 0 ..< 4 do b.sr_call_arg[(out_cs as u64) * 4 + k] = na[k] end
+			out_cs += 1
+		end
+	end
+	b.sr_call_cnt = out_cs as u8
+end
+
 function _try_emit_fast_ctor_x64(b: *JitBuf, fn_obj: *core.JsObject, argc: u32, depth: u32, pc: u32): bool
 	local vm = b.vm
 	if (fn_obj.gc.flags & core.OBJ_FLAG_LAZY_FN_PROPS) ~= 0 or (fn_obj.props as u64) == 0 then return false end
@@ -15416,6 +16117,48 @@ function _try_emit_fast_ctor_x64(b: *JitBuf, fn_obj: *core.JsObject, argc: u32, 
 	entry_fbs[n_efb as u64] = _jcc_rel32_stub(b, CC_NE); n_efb += 1
 	_test_mi32(b, X_RDI, pe_off + 24, bad_attrs)
 	entry_fbs[n_efb as u64] = _jcc_rel32_stub(b, CC_NE); n_efb += 1
+
+	// Scalar-replacement virtual construction: ZERO heap allocation, store primitive fields directly to [rsp + sr_off]!
+	if b.sr_target_idx >= 0 then
+		local si = b.sr_target_idx
+		local sr_nf = b.sr_nfields[si as u64] as u32
+		if cur_shape == b.sr_shape[si as u64] and sr_nf >= 1 and sr_nf <= SR_MAX_FIELDS and assigned_mask == (((1 as u32) << sr_nf) - 1) then
+			_mov_ri64(b, X_RDX, core.TAG_STRING)
+			for fi in 0 ..< (sr_nf as u64) do
+				local dst_disp = b.sr_rsp_bias + (si * 32) + ((fi as i32) * 8)
+				if slot_kind[fi] == 1 then
+					local arg_disp = -(((argc as i32) - (slot_arg[fi] as i32)) * 8)
+					_mov_rm64(b, X_RCX, X_R14, arg_disp)
+					_alu_rr64(b, 0x39, X_RCX, X_RDX) // cmp rcx, TAG_STRING
+					entry_fbs[n_efb as u64] = _jcc_rel32_stub(b, CC_AE); n_efb += 1
+					_mov_mr64(b, X_RSP, dst_disp, X_RCX)
+				else
+					if slot_val[fi] >= core.TAG_STRING then
+						entry_fbs[n_efb as u64] = _jmp_rel32_stub(b); n_efb += 1
+					else
+						_mov_ri64(b, X_RCX, slot_val[fi])
+						_mov_mr64(b, X_RSP, dst_disp, X_RCX)
+					end
+				end
+			end
+			_mov_ri64(b, X_RSI, SR_SENTINEL_BASE + (si as u64))
+			_mov_mr64(b, X_R14, callee_disp, X_RSI)
+			if argc > 0 then
+				_alu_ri64(b, 5, X_R14, (argc as i32) * 8)
+			end
+			local p_sr_done = _jmp_rel32_stub(b)
+			for ei in 0 ..< (n_efb as u64) do
+				_patch_here(b, entry_fbs[ei])
+			end
+			_jmp_deopt(b, pc)
+			_patch_here(b, p_sr_done)
+			b.sr_target_idx = -1
+			b.sr_target_hit = 1
+			b.inl_shape_pure = 1
+			b.inl_ret_shape = cur_shape
+			return true
+		end
+	end
 
 	_mov_rm64(b, X_RAX, X_RBX, VM_BYTES_USED)
 	_cmp_rm64(b, X_RAX, X_RBX, VM_GC_THRESHOLD)
@@ -15654,7 +16397,7 @@ function _emit_inlined_x64(b: *JitBuf, caller_pr: *core.JsProto, fn_obj: *core.J
 	elseif (cpr.flags & core.PROTO_ARROW) ~= 0 then
 		_mov_ri64(b, X_RAX, fd as u64)
 		_mov_rm64(b, X_RSI, X_RAX, FD_BOUND_THIS)
-	elseif (cpr.flags & core.PROTO_STRICT) ~= 0 or (not uses_this) then
+	elseif (cpr.flags & core.PROTO_STRICT) ~= 0 or (not uses_this) or b.inl_this_sr >= 0 then
 		_mov_rm64(b, X_RSI, X_R14, -(((argc + 2) as i32) * 8))
 	else
 		_mov_rm64(b, X_RSI, X_R14, -(((argc + 2) as i32) * 8))
@@ -15701,6 +16444,11 @@ function _emit_inlined_x64(b: *JitBuf, caller_pr: *core.JsProto, fn_obj: *core.J
 	local saved_fix_len = b.fix_len
 	local saved_inl = b.inlining
 	local saved_env = b.inl_env
+	local saved_sr_bias = b.sr_rsp_bias
+	local saved_sr_target = b.sr_target_idx
+	local has_sr_call = (saved_sr_target >= 0) or (b.inl_this_sr >= 0) or (b.inl_arg_sr[0] >= 0) or (b.inl_arg_sr[1] >= 0) or (b.inl_arg_sr[2] >= 0) or (b.inl_arg_sr[3] >= 0)
+	b.sr_rsp_bias = saved_sr_bias + 16
+	b.sr_target_idx = -1
 	local saved_this_ks = b.ks_this_shape
 	local saved_loc_ks: [16]u32
 	local saved_has_ks = (saved_this_ks ~= 0)
@@ -15742,6 +16490,15 @@ function _emit_inlined_x64(b: *JitBuf, caller_pr: *core.JsProto, fn_obj: *core.J
 			if next_cpc + 7 <= clen and sub_tgt[next_cpc as u64] == 0 and code[next_cpc as u64] == comp.OP_GET_PROP then
 				local sh, sl = _ks_mono_inline_ic(cpr, _rd_u16(code, next_cpc + 5))
 				if sh ~= 0 then
+					if slot < 4 and b.inl_arg_sr[slot as u64] >= 0 and sh == b.sr_shape[b.inl_arg_sr[slot as u64] as u64] and sl >= 0 and sl < (b.sr_nfields[b.inl_arg_sr[slot as u64] as u64] as i32) then
+						local asi = b.inl_arg_sr[slot as u64]
+						_guard_sp_avail(b, cpc)
+						_mov_rm64(b, X_RAX, X_RSP, b.sr_rsp_bias + (asi * 32) + (sl * 8))
+						_mov_mr64(b, X_R14, 0, X_RAX)
+						_alu_ri64(b, 0, X_R14, 8)
+						next_cpc += 7
+						fused_gp = true
+					else
 					_guard_sp_avail(b, cpc)
 					_mov_rm64(b, X_RAX, X_R15, (slot as i32) * 8)
 					if slot < 16 and b.ks_loc_shape[slot as u64] == sh then
@@ -15762,6 +16519,7 @@ function _emit_inlined_x64(b: *JitBuf, caller_pr: *core.JsProto, fn_obj: *core.J
 					_alu_ri64(b, 0, X_R14, 8)
 					next_cpc += 7
 					fused_gp = true
+					end
 				end
 			end
 			if not fused_gp then
@@ -15830,6 +16588,15 @@ function _emit_inlined_x64(b: *JitBuf, caller_pr: *core.JsProto, fn_obj: *core.J
 			if next_cpc + 7 <= clen and sub_tgt[next_cpc as u64] == 0 and code[next_cpc as u64] == comp.OP_GET_PROP then
 				local sh, sl = _ks_mono_inline_ic(cpr, _rd_u16(code, next_cpc + 5))
 				if sh ~= 0 then
+					if b.inl_this_sr >= 0 and sh == b.sr_shape[b.inl_this_sr as u64] and sl >= 0 and sl < (b.sr_nfields[b.inl_this_sr as u64] as i32) then
+						local tsi = b.inl_this_sr
+						_guard_sp_avail(b, cpc)
+						_mov_rm64(b, X_RAX, X_RSP, b.sr_rsp_bias + (tsi * 32) + (sl * 8))
+						_mov_mr64(b, X_R14, 0, X_RAX)
+						_alu_ri64(b, 0, X_R14, 8)
+						next_cpc += 7
+						fused_tgp = true
+					else
 					_guard_sp_avail(b, cpc)
 					_mov_rm64(b, X_RAX, X_R15, -8)
 					if b.ks_this_shape == sh then
@@ -15850,6 +16617,7 @@ function _emit_inlined_x64(b: *JitBuf, caller_pr: *core.JsProto, fn_obj: *core.J
 					_alu_ri64(b, 0, X_R14, 8)
 					next_cpc += 7
 					fused_tgp = true
+					end
 				end
 			end
 			if not fused_tgp then
@@ -16039,7 +16807,20 @@ function _emit_inlined_x64(b: *JitBuf, caller_pr: *core.JsProto, fn_obj: *core.J
 					local s_fn, s_ut = _inline_check_fn(b.vm, cpr, cpr.ic_slots[sic as u64].proto_val, smeta)
 					if (s_fn as u64) ~= 0 then
 						if s_ut then smeta |= (1 as u64) << 34 end
+						local sv_this_sr = b.inl_this_sr
+						local sv_arg_sr: [4]i32
+						for sk in 0 ..< 4 do sv_arg_sr[sk] = b.inl_arg_sr[sk]; b.inl_arg_sr[sk] = -1 end
+						b.inl_this_sr = -1
+						local is_tail_ret = (next_cpc + 1 == clen) or (next_cpc + 3 == clen and code[(next_cpc + 1) as u64] == comp.OP_UNDEF and code[(next_cpc + 2) as u64] == comp.OP_RETURN and sub_tgt[(next_cpc + 1) as u64] == 0)
+						if s_new and saved_sr_target >= 0 and is_tail_ret and code[next_cpc as u64] == comp.OP_RETURN and sub_tgt[next_cpc as u64] == 0 and ret_cnt == 0 then
+							b.sr_target_idx = saved_sr_target
+						else
+							b.sr_target_idx = -1
+						end
 						emitted_sub = _emit_inlined_x64(b, cpr, s_fn, smeta, cpc)
+						b.sr_target_idx = -1
+						b.inl_this_sr = sv_this_sr
+						for sk in 0 ..< 4 do b.inl_arg_sr[sk] = sv_arg_sr[sk] end
 						if emitted_sub then
 							if b.inl_shape_pure == 0 then
 								body_pure = false
@@ -16107,6 +16888,8 @@ function _emit_inlined_x64(b: *JitBuf, caller_pr: *core.JsProto, fn_obj: *core.J
 
 	b.inlining = saved_inl
 	b.inl_env = saved_env
+	b.sr_rsp_bias = saved_sr_bias
+	b.sr_target_idx = -1
 	_ks_clear(b)
 
 	// Resolve callee-internal forward jump fixups
@@ -16155,8 +16938,8 @@ function _emit_inlined_x64(b: *JitBuf, caller_pr: *core.JsProto, fn_obj: *core.J
 		final_ret_shape = body_ret_shape
 	end
 	if depth == 0 then
-		if body_pure and (saved_has_ks or final_ret_shape ~= 0) then
-			// Zero merge-back from fallback -> caller ks_* & final_ret_shape remain 100% sound!
+		if has_sr_call or (body_pure and (saved_has_ks or final_ret_shape ~= 0)) then
+			// Zero merge-back from fallback -> caller ks_* & final_ret_shape & SR remain 100% sound!
 			_jmp_deopt(b, pc)
 		else
 			if is_new then
@@ -16597,6 +17380,9 @@ export function jit_compile_x64(vm: *core.VmState, pr: *core.JsProto): bool
 	jb.vm = vm
 	jb.inl_root = pr
 	jb.has_cold = 1
+	jb.sr_target_idx = -1
+	jb.inl_this_sr = -1
+	for sk in 0 ..< 4 do jb.inl_arg_sr[sk] = -1 end
 	if has_fp_cue then jb.fp_first = 1 end
 	local init_cap64 = (clen as u64) * 24 + 1024
 	if init_cap64 > 0x10000000 then init_cap64 = 0x10000000 end
@@ -16606,6 +17392,14 @@ export function jit_compile_x64(vm: *core.VmState, pr: *core.JsProto): bool
 		jb.cap = init_cap64 as u32
 	end
 
+	// Detect eligible Tier-2 unboxed numeric/TypedArray loops (uncapped dynamic list)
+	local t2_loops, t2_cnt = _t2_find_loops(vm, pr, is_target)
+
+	// J16: Scalar replacement of non-escaping fast-ctor locals (zero heap alloc + lossless deopt!)
+	if pr.handler_len == 0 and (pr.flags & (core.PROTO_GENERATOR | core.PROTO_ASYNC | core.PROTO_NEEDS_ENV)) == 0 and pr.deopt_count < 8 and osr_count == 0 and t2_cnt == 0 and (call_ic as u64) ~= 0 and (pr.ic_slots as u64) ~= 0 and pr.ic_len > 0 then
+		_analyze_sr_locals(vm, pr, call_ic, is_target, &jb)
+	end
+
 	// Dual-entry +8 prologue:
 	//   +0 (Call Entry): sub rsp, 8 (4B) + jmp short +10 -> +16 (2B) + nop; nop (2B)
 	_b4(&jb, 0x08EC8348)
@@ -16613,6 +17407,13 @@ export function jit_compile_x64(vm: *core.VmState, pr: *core.JsProto): bool
 	//   +8 (OSR Entry):  sub rsp, 8 (4B) + jmp rdi (2B) + nop; nop (2B)
 	_b4(&jb, 0x08EC8348)
 	_b4(&jb, 0x9090E7FF)
+
+	if jb.sr_frame_bytes > 0 then
+		_alu_ri64(&jb, 5, X_RSP, jb.sr_frame_bytes as i32)
+		_mov_rm32(&jb, X_RAX, X_RBX, VM_FRAME_TOP)
+		_dec_r32(&jb, X_RAX)
+		_mov_mr32(&jb, X_RSP, (jb.sr_count as i32) * 32, X_RAX) // save fr_idx (safe across vm.frames realloc!)
+	end
 
 	// Tier-1 hotness counter -> one-shot Tier-2 recompilation at 128 calls
 	if (pr.flags & (core.PROTO_JIT_TIER2 | core.PROTO_JIT_SKIP)) == 0 then
@@ -16631,9 +17432,6 @@ export function jit_compile_x64(vm: *core.VmState, pr: *core.JsProto): bool
 		_call_r64(&jb, X_RAX)
 		_patch_here(&jb, p_t1_go)
 	end
-
-	// Detect eligible Tier-2 unboxed numeric/TypedArray loops (uncapped dynamic list)
-	local t2_loops, t2_cnt = _t2_find_loops(vm, pr, is_target)
 
 	// Pass 2: Emit x86_64 native template for every bytecode instruction (with Tier-2 loops & J4 intra-block fusions)
 	local pc: u32 = 0
@@ -16686,7 +17484,32 @@ export function jit_compile_x64(vm: *core.VmState, pr: *core.JsProto): bool
 			end
 			local fused = false
 			local pc1 = next_pc
-			if cur_t2 < 0 and pc1 < clen and is_target[pc1 as u64] == 0 then
+			// J16: Scalar-replaced local method-lookup fusion: GET_LOCAL s0 + OP_DUP + OP_GET_PROP m, ic
+			if jb.sr_count > 0 and cur_t2 < 0 and pc1 + 8 <= clen and is_target[pc1 as u64] == 0 and code[pc1 as u64] == comp.OP_DUP and is_target[(pc1 + 1) as u64] == 0 and code[(pc1 + 1) as u64] == comp.OP_GET_PROP then
+				local s_sr = _sr_find_loc(&jb, s0)
+				if s_sr >= 0 then
+					local mic = _rd_u16(code, pc1 + 6)
+					if (mic as u32) < pr.ic_len and (pr.ic_slots as u64) ~= 0 then
+						local icp = &pr.ic_slots[mic as u64]
+						if icp.shapes[0] == jb.sr_shape[s_sr as u64] and icp.shapes[1] == 0 and icp.slots[0] == 0xFFFF and icp.proto_val ~= core.VAL_UNDEFINED then
+							_cmp_mi32(&jb, X_RBX, VM_PROTO_EPOCH, icp.proto_epoch as i32)
+							_jcc_deopt(&jb, CC_NE, pc)
+							_lea_rm(&jb, X_RAX, X_R14, 16)
+							_alu_rr64(&jb, 0x39, X_RAX, X_RBP)
+							_jcc_deopt(&jb, CC_A, pc)
+							_mov_ri64(&jb, X_RAX, SR_SENTINEL_BASE + (s_sr as u64))
+							_mov_mr64(&jb, X_R14, 0, X_RAX)
+							_mov_ri64(&jb, X_RAX, icp.proto_val)
+							_mov_mr64(&jb, X_R14, 8, X_RAX)
+							_alu_ri64(&jb, 0, X_R14, 16)
+							next_pc = pc1 + 8
+							fused = true
+							ks_keep = true
+						end
+					end
+				end
+			end
+			if not fused and cur_t2 < 0 and pc1 < clen and is_target[pc1 as u64] == 0 then
 				local s1, pc2 = _match_get_local(code, pc1, clen)
 				if s1 >= 0 then
 					// Fusion 1A: GET_LOCAL s0 + GET_LOCAL s1 + OP_I32 k + OP_BIT* + OP_ADD [+ SINK_LOCAL dst]
@@ -16824,7 +17647,23 @@ export function jit_compile_x64(vm: *core.VmState, pr: *core.JsProto): bool
 							dst_tdz = ((pc_end - pc_after) == 6) and _slot_needs_tdz(dst_u, uninit_mask, has_high_uninit)
 						end
 						local sh, sl = _ks_mono_inline_ic(pr, ic_idx)
-						if sh ~= 0 and s0 < 16 and jb.ks_loc_shape[s0 as u64] == sh then
+						local s_sr: i32 = -1
+						if jb.sr_count > 0 then s_sr = _sr_find_loc(&jb, s0) end
+						if s_sr >= 0 and sh == jb.sr_shape[s_sr as u64] and sl >= 0 and sl < (jb.sr_nfields[s_sr as u64] as i32) then
+							if not has_add and not sink then _guard_sp_avail(&jb, pc) end
+							_mov_rm64(&jb, X_RAX, X_RSP, (s_sr * 32) + (sl * 8))
+							if not has_add and not sink then
+								_mov_mr64(&jb, X_R14, 0, X_RAX)
+								_alu_ri64(&jb, 0, X_R14, 8)
+								ks_keep = true
+							else
+								_emit_val_epilogue_x64(&jb, _pack_ep(has_add, sink, dst_u, dst_tdz), pc)
+								if not has_add then
+									if sink and dst_u < 16 then jb.ks_loc_shape[dst_u as u64] = 0 end
+									ks_keep = true
+								end
+							end
+						elseif sh ~= 0 and s0 < 16 and jb.ks_loc_shape[s0 as u64] == sh then
 							if not has_add and not sink then _guard_sp_avail(&jb, pc) end
 							_mov_rm64(&jb, X_RAX, X_R15, (s0 as i32) * 8)
 							_mov_ri64(&jb, X_RCX, core.PTR_MASK)
@@ -17633,7 +18472,20 @@ export function jit_compile_x64(vm: *core.VmState, pr: *core.JsProto): bool
 		elseif op == comp.OP_CALL or op == comp.OP_TAIL_CALL then
 			local argc = _rd_u32(code, pc + 1)
 			local inlined = false
-			if inl_budget > 0 and (call_ic as u64) ~= 0 and call_ic[pc as u64] ~= 0xFFFF and call_ic[pc as u64] ~= 0x7FFE then
+			local sr_ci: i32 = -1
+			local sr_ti: i32 = -1
+			if jb.sr_count > 0 then
+				sr_ci = _sr_find_call(&jb, pc)
+				if next_pc + 5 <= clen and is_target[next_pc as u64] == 0 and code[next_pc as u64] == comp.OP_INIT_LOCAL then
+					local islot = _rd_u32(code, next_pc + 1)
+					local cand_si = _sr_find_loc(&jb, islot)
+					if cand_si >= 0 and jb.sr_init_pc[cand_si as u64] == next_pc then
+						sr_ti = cand_si
+					end
+				end
+			end
+			local is_sr_op = (sr_ci >= 0 or sr_ti >= 0)
+			if (inl_budget > 0 or is_sr_op) and (call_ic as u64) ~= 0 and call_ic[pc as u64] ~= 0xFFFF and call_ic[pc as u64] ~= 0x7FFE then
 				local raw_ic = call_ic[pc as u64]
 				local cic = (raw_ic & 0x7FFF) as u32
 				if cic < pr.ic_len and (pr.ic_slots as u64) ~= 0 then
@@ -17644,11 +18496,23 @@ export function jit_compile_x64(vm: *core.VmState, pr: *core.JsProto): bool
 						local c_fn, c_ut = _inline_check_fn(vm, pr, icp.proto_val, cmeta)
 						if (c_fn as u64) ~= 0 then
 							local c_len = (c_fn.aux_ptr as *core.JsFuncData).proto.code_len
-							if c_len <= inl_budget then
+							if c_len <= inl_budget or is_sr_op then
 								if c_ut then cmeta |= (1 as u64) << 34 end
+								if sr_ci >= 0 then
+									jb.inl_this_sr = jb.sr_call_this[sr_ci as u64] as i32
+									for sk in 0 ..< 4 do jb.inl_arg_sr[sk] = jb.sr_call_arg[(sr_ci as u64) * 4 + sk] as i32 end
+								end
+								if sr_ti >= 0 then
+									jb.sr_target_idx = sr_ti
+									jb.sr_target_hit = 0
+								end
 								inlined = _emit_inlined_x64(&jb, pr, c_fn, cmeta, pc)
+								jb.inl_this_sr = -1
+								for sk in 0 ..< 4 do jb.inl_arg_sr[sk] = -1 end
+								jb.sr_target_idx = -1
+								if sr_ti >= 0 and jb.sr_target_hit == 0 then jb.oom = 1 end
 								if inlined then
-									inl_budget -= c_len
+									if c_len <= inl_budget then inl_budget -= c_len else inl_budget = 0 end
 									if jb.inl_shape_pure ~= 0 then ks_keep = true end
 									prev_ret_shape = jb.inl_ret_shape
 								end
@@ -17657,24 +18521,39 @@ export function jit_compile_x64(vm: *core.VmState, pr: *core.JsProto): bool
 					end
 				end
 			end
+			if is_sr_op and not inlined then jb.oom = 1 end
 			if not inlined then
 				_emit_call(&jb, pr, argc, pc)
 			end
 		elseif op == comp.OP_NEW then
 			local argc = _rd_u32(code, pc + 1)
 			local inlined = false
-			if inl_budget > 0 and (call_ic as u64) ~= 0 and call_ic[pc as u64] ~= 0xFFFF and call_ic[pc as u64] ~= 0x7FFE then
+			local sr_ti: i32 = -1
+			if jb.sr_count > 0 and next_pc + 5 <= clen and is_target[next_pc as u64] == 0 and code[next_pc as u64] == comp.OP_INIT_LOCAL then
+				local islot = _rd_u32(code, next_pc + 1)
+				local cand_si = _sr_find_loc(&jb, islot)
+				if cand_si >= 0 and jb.sr_init_pc[cand_si as u64] == next_pc then
+					sr_ti = cand_si
+				end
+			end
+			if (inl_budget > 0 or sr_ti >= 0) and (call_ic as u64) ~= 0 and call_ic[pc as u64] ~= 0xFFFF and call_ic[pc as u64] ~= 0x7FFE then
 				local cic = (call_ic[pc as u64] & 0x7FFF) as u32
 				if cic < pr.ic_len and (pr.ic_slots as u64) ~= 0 then
 					local cmeta: u64 = (argc as u64) | ((1 as u64) << 32)
 					local c_fn, c_ut = _inline_check_fn(vm, pr, pr.ic_slots[cic as u64].proto_val, cmeta)
 					if (c_fn as u64) ~= 0 then
 						local c_len = (c_fn.aux_ptr as *core.JsFuncData).proto.code_len
-						if c_len <= inl_budget then
+						if c_len <= inl_budget or sr_ti >= 0 then
 							if c_ut then cmeta |= (1 as u64) << 34 end
+							if sr_ti >= 0 then
+								jb.sr_target_idx = sr_ti
+								jb.sr_target_hit = 0
+							end
 							inlined = _emit_inlined_x64(&jb, pr, c_fn, cmeta, pc)
+							jb.sr_target_idx = -1
+							if sr_ti >= 0 and jb.sr_target_hit == 0 then jb.oom = 1 end
 							if inlined then
-								inl_budget -= c_len
+								if c_len <= inl_budget then inl_budget -= c_len else inl_budget = 0 end
 								if jb.inl_shape_pure ~= 0 then ks_keep = true end
 								prev_ret_shape = jb.inl_ret_shape
 							end
@@ -17682,6 +18561,7 @@ export function jit_compile_x64(vm: *core.VmState, pr: *core.JsProto): bool
 					end
 				end
 			end
+			if sr_ti >= 0 and not inlined then jb.oom = 1 end
 			if not inlined then
 				_emit_new_x64(&jb, argc, pc)
 			end
@@ -17709,7 +18589,7 @@ export function jit_compile_x64(vm: *core.VmState, pr: *core.JsProto): bool
 				_jcc_deopt(&jb, CC_E, pc)
 				_alu_ri64(&jb, 5, X_R14, 8)
 			end
-		elseif op == comp.OP_CALL_SPREAD then
+		elseif op == comp.OP_CALL_SPREAD or op == comp.OP_TAIL_CALL_SPREAD then
 			_emit_call_spread_x64(&jb, pr, pc, pc + 1)
 		elseif op == comp.OP_GET_PARAM then
 			local idx = _rd_u32(code, pc + 1)
@@ -17767,7 +18647,7 @@ export function jit_compile_x64(vm: *core.VmState, pr: *core.JsProto): bool
 					if loc_len ~= 0 and slot < pr.local_count then
 						local p2 = p1 + loc_len
 						local p3 = p2 + 1
-						if p3 < clen and is_target[p2 as u64] == 0 and is_target[p3 as u64] == 0 and code[p2 as u64] == comp.OP_ARR_SPREAD and code[p3 as u64] == comp.OP_CALL_SPREAD then
+						if p3 < clen and is_target[p2 as u64] == 0 and is_target[p3 as u64] == 0 and code[p2 as u64] == comp.OP_ARR_SPREAD and (code[p3 as u64] == comp.OP_CALL_SPREAD or code[p3 as u64] == comp.OP_TAIL_CALL_SPREAD) then
 							local after_pc = p3 + 1
 							// Zero-allocation single-spread call fusion: fn(...arr)
 							_mov_rm64(&jb, X_RAX, X_R15, (slot as i32) * 8)
@@ -18265,7 +19145,7 @@ export function jit_compile_x64(vm: *core.VmState, pr: *core.JsProto): bool
 	end
 
 	// Shared .deopt_common footer:
-	//   Expects eax = bc_pc; syncs fr.pc & vm.stack_top, returns (0, 1)
+	//   Expects eax = bc_pc; syncs fr.pc & vm.stack_top, materializes any SR locals, returns (0, 1)
 	local deopt_common_off = jb.len
 	_mov_mr32(&jb, X_R12, FR_PC, X_RAX)
 	_mov_rr64(&jb, X_RCX, X_R14)
@@ -18273,14 +19153,49 @@ export function jit_compile_x64(vm: *core.VmState, pr: *core.JsProto): bool
 	_alu_rr64(&jb, 0x29, X_RCX, X_RDX) // r14 - vm.stack
 	_shift_ri64(&jb, 5, X_RCX, 3)    // >> 3
 	_mov_mr32(&jb, X_RBX, VM_STACK_TOP, X_RCX)
+	if jb.sr_count > 0 then
+		local fr_save_off = (jb.sr_count as i32) * 32
+		for si in 0 ..< (jb.sr_count as u64) do
+			local meta: u32 = jb.sr_loc[si] | ((jb.sr_nfields[si] as u32) << 16) | ((si as u32) << 24)
+			_mov_rr64(&jb, X_RDI, X_RBX)
+			_mov_rm32(&jb, X_RSI, X_RSP, fr_save_off) // fr_idx
+			_mov_ri32(&jb, X_RDX, meta)
+			_mov_ri64(&jb, X_RCX, jb.sr_proto[si] as u64)
+			_mov_ri32(&jb, X_R8, jb.sr_shape[si])
+			_lea_rm(&jb, X_R9, X_RSP, (si as i32) * 32)
+			_mov_ri64(&jb, X_RAX, _jit_sr_materialize_one as u64)
+			_call_r64(&jb, X_RAX)
+		end
+	end
 	_mov_ri32(&jb, X_RAX, 0)
 	_mov_ri32(&jb, X_RDX, 1)         // status = 1 (JIT_RET_DEOPT)
-	_alu_ri64(&jb, 0, X_RSP, 8)
+	_alu_ri64(&jb, 0, X_RSP, 8 + (jb.sr_frame_bytes as i32))
 	_b1(&jb, 0xC3)
 
 	// Shared .bailout_ret footer: unwinds caller C-stack without touching VM state
+	// (If edx == 1 [callee deopt] and sr_count > 0, materialize our frame's SR locals before returning!)
 	local bailout_ret_off = jb.len
-	_alu_ri64(&jb, 0, X_RSP, 8)
+	if jb.sr_count > 0 then
+		_alu_ri32(&jb, 7, X_RDX, 1) // cmp edx, 1
+		local p_bail_skip = _jcc_rel32_stub(&jb, CC_NE)
+		local fr_save_off = (jb.sr_count as i32) * 32
+		_mov_mr64(&jb, X_RSP, fr_save_off + 8, X_RAX)
+		for si in 0 ..< (jb.sr_count as u64) do
+			local meta: u32 = jb.sr_loc[si] | ((jb.sr_nfields[si] as u32) << 16) | ((si as u32) << 24)
+			_mov_rr64(&jb, X_RDI, X_RBX)
+			_mov_rm32(&jb, X_RSI, X_RSP, fr_save_off) // fr_idx
+			_mov_ri32(&jb, X_RDX, meta)
+			_mov_ri64(&jb, X_RCX, jb.sr_proto[si] as u64)
+			_mov_ri32(&jb, X_R8, jb.sr_shape[si])
+			_lea_rm(&jb, X_R9, X_RSP, (si as i32) * 32)
+			_mov_ri64(&jb, X_RAX, _jit_sr_materialize_one as u64)
+			_call_r64(&jb, X_RAX)
+		end
+		_mov_rm64(&jb, X_RAX, X_RSP, fr_save_off + 8)
+		_mov_ri32(&jb, X_RDX, 1)
+		_patch_here(&jb, p_bail_skip)
+	end
+	_alu_ri64(&jb, 0, X_RSP, 8 + (jb.sr_frame_bytes as i32))
 	_b1(&jb, 0xC3)
 
 	// Append out-of-line cold slow-path section after .deopt_common / .bailout_ret
@@ -25215,15 +26130,15 @@ end
 
 function _a64_emit_new_arr(b: *JitBuf, init_len: u32, pc: u32)
 	_a64_guard_sp_avail(b, pc)
-	if init_len == 0 then
-		// Fastbin pop for empty CLS_ARRAY JsObject (96B class = fastbins[4], ZERO C calls!)
+	if init_len <= 8 then
+		// Fastbin pop for inline-8-element CLS_ARRAY JsObject (160B class = TS_FASTBIN_160, ZERO C calls!)
 		_a64_ldr64(b, A_X2, A_VM, VM_BYTES_USED)
 		_a64_ldr64(b, A_X1, A_VM, VM_GC_THRESHOLD)
 		_a64_cmp_rr64(b, A_X2, A_X1)
 		local p_na_s1 = _a64_bcond_stub(b, A_HS)
 		_a64_ldr64(b, A_X3, A_VM, VM_TIMER_ST)
 		local p_na_s2 = _a64_cbz64_stub(b, A_X3)
-		_a64_ldr64(b, A_X4, A_X3, TS_FASTBIN_96)
+		_a64_ldr64(b, A_X4, A_X3, TS_FASTBIN_160)
 		local p_na_s3 = _a64_cbz64_stub(b, A_X4)
 		_a64_ldr64(b, A_X5, A_VM, VM_CUR_REALM)
 		local p_na_s4 = _a64_cbz64_stub(b, A_X5)
@@ -25232,27 +26147,40 @@ function _a64_emit_new_arr(b: *JitBuf, init_len: u32, pc: u32)
 		_a64_ldr64(b, A_X5, A_VM, VM_ARR_PROTO)
 		_a64_add_imm64(b, A_X4, A_X4, 16)
 		_a64_ldr64(b, A_X0, A_X4, 0)
-		_a64_str64(b, A_X0, A_X3, TS_FASTBIN_96)
+		_a64_str64(b, A_X0, A_X3, TS_FASTBIN_160)
 		_a64_ldr64(b, A_X0, A_X3, TS_FASTBIN_BYTES)
-		_a64_sub_imm64(b, A_X0, A_X0, 96)
+		_a64_sub_imm64(b, A_X0, A_X0, 160)
 		_a64_str64(b, A_X0, A_X3, TS_FASTBIN_BYTES)
-		_a64_add_imm64(b, A_X2, A_X2, 96)
+		_a64_add_imm64(b, A_X2, A_X2, 160)
 		_a64_str64(b, A_X2, A_VM, VM_BYTES_USED)
-		// Init all 80B of empty CLS_ARRAY JsObject identically to arr_new(vm, 0)
+		// Init 144B inline-8-elem CLS_ARRAY JsObject identically to arr_new(vm, init_len)
 		_a64_ldr64(b, A_X0, A_VM, VM_GC_OBJECTS)
 		_a64_str64(b, A_X0, A_X4, 0)
 		_a64_str64(b, A_X4, A_VM, VM_GC_OBJECTS)
-		_a64_mov_u64(b, A_X0, 0x0000000100030004)
+		_a64_mov_u64(b, A_X0, 0x0000000120030004)
 		_a64_str64(b, A_X0, A_X4, 8)
 		_a64_str64(b, A_X5, A_X4, 16)
 		_a64_str64(b, 31, A_X4, 24)
-		_a64_str64(b, 31, A_X4, 32)
+		_a64_add_imm64(b, A_X0, A_X4, 80)
+		_a64_str64(b, A_X0, A_X4, 32)
 		_a64_str64(b, 31, A_X4, 40)
-		_a64_str64(b, 31, A_X4, 56)
-		_a64_str64(b, 31, A_X4, 64)
+		if init_len == 0 then
+			_a64_str64(b, 31, A_X4, 56)
+			_a64_mov_u32(b, A_X0, 8)
+			_a64_str64(b, A_X0, A_X4, 64)
+		else
+			_a64_mov_u64(b, A_X0, (init_len as u64) << 32)
+			_a64_str64(b, A_X0, A_X4, 56)
+			_a64_mov_u64(b, A_X0, ((init_len as u64) << 32) | 8)
+			_a64_str64(b, A_X0, A_X4, 64)
+		end
 		_a64_str64(b, A_X6, A_X4, 72)
 		_a64_mov_u64(b, A_X0, core.VAL_UNDEFINED)
 		_a64_str64(b, A_X0, A_X4, 48)
+		_a64_mov_u64(b, A_X0, core.VAL_HOLE)
+		for i in 0 ..< 8 do
+			_a64_str64(b, A_X0, A_X4, 80 + ((i as i32) * 8))
+		end
 		_a64_mov_u64(b, A_X0, core.TAG_OBJECT)
 		_a64_orr_rr64(b, A_X0, A_X4, A_X0)
 		local p_na_done = _a64_b_stub(b)
@@ -25268,7 +26196,7 @@ function _a64_emit_new_arr(b: *JitBuf, init_len: u32, pc: u32)
 		_a64_lsr_imm64(b, A_X0, A_X0, 3)
 		_a64_str32(b, A_X0, A_VM, VM_STACK_TOP)
 		_a64_mov_rr64(b, A_X0, A_VM)
-		_a64_mov_u32(b, A_X1, 0)
+		_a64_mov_u32(b, A_X1, init_len)
 		_a64_mov_u64(b, A_X8, obj.jit_new_arr as u64)
 		_a64_blr(b, A_X8)
 		_a64_cbz64_deopt(b, A_X0, pc)
@@ -27714,7 +28642,7 @@ export function jit_compile_a64(vm: *core.VmState, pr: *core.JsProto): bool
 				_a64_cbz32_deopt(&jb, A_X0, pc)
 				_a64_sub_imm64(&jb, A_STK, A_STK, 8)
 			end
-		elseif op == comp.OP_CALL_SPREAD then
+		elseif op == comp.OP_CALL_SPREAD or op == comp.OP_TAIL_CALL_SPREAD then
 			_a64_emit_call_spread(&jb, (jb.vm.jit as *JitState).spread_call_fn, pc)
 		elseif op == comp.OP_GET_PARAM then
 			local idx = _rd_u32(code, pc + 1)

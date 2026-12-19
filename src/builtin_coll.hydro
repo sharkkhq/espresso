@@ -1610,12 +1610,9 @@ function _prom_combinator(vm: *core.VmState, this_val: u64, iterable: u64, mode:
 				if idx >= res_arr.elem_cap then
 					local ncap = res_arr.elem_cap * 2
 					if ncap < 8 then ncap = 8 end
-					local np = core.raw_realloc(vm, res_arr.elems as *u8, (res_arr.elem_cap as u64) * 8, (ncap as u64) * 8) as *u64
-					if (np as u64) ~= 0 then
-						local old_c = res_arr.elem_cap
-						res_arr.elems = np
-						res_arr.elem_cap = ncap
-						for hi in (old_c as u64) ..< (ncap as u64) do np[hi] = core.VAL_HOLE end
+					local old_c = res_arr.elem_cap
+					if core.obj_elems_grow(vm, res_arr, ncap) then
+						for hi in (old_c as u64) ..< (ncap as u64) do res_arr.elems[hi] = core.VAL_HOLE end
 					end
 				end
 				if idx < res_arr.elem_cap then
@@ -2118,16 +2115,15 @@ function _dense_buf_push(vm: *core.VmState, arr: *core.JsObject, val: u64): bool
 		while ncap <= u do
 			ncap *= 2
 		end
-		local np = core.raw_realloc(vm, arr.elems as *u8, (arr.elem_cap as u64) * 8, (ncap as u64) * 8) as *u64
+		local old_cap = arr.elem_cap
+		local ok = core.obj_elems_grow(vm, arr, ncap)
 		core.gc_root_restore(vm, mark)
-		if (np as u64) == 0 then
+		if not ok then
 			return false
 		end
-		for i in (arr.elem_cap as u64) ..< (ncap as u64) do
-			np[i] = core.VAL_HOLE
+		for i in (old_cap as u64) ..< (ncap as u64) do
+			arr.elems[i] = core.VAL_HOLE
 		end
-		arr.elems = np
-		arr.elem_cap = ncap
 	end
 	arr.elems[u as u64] = val
 	arr.elem_len = u + 1
@@ -3260,13 +3256,11 @@ function _disp_buf_push3(vm: *core.VmState, buf: *core.JsObject, v0: u64, v1: u6
 		core.gc_root_push_obj(vm, buf)
 		core.gc_root_push(vm, v0)
 		core.gc_root_push(vm, v1)
-		local ne = core.raw_realloc(vm, buf.elems as *u8, (buf.elem_cap as u64) * 8, (ncap as u64) * 8) as *u64
+		local ok = core.obj_elems_grow(vm, buf, ncap)
 		core.gc_root_restore(vm, mark)
-		if (ne as u64) == 0 then
+		if not ok then
 			return false
 		end
-		buf.elems = ne
-		buf.elem_cap = ncap
 	end
 	local i = buf.elem_len as u64
 	buf.elems[i] = v0

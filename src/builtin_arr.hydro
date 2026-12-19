@@ -391,16 +391,15 @@ function _buf_obj_push(vm: *core.VmState, bo: *core.JsObject, val: u64): bool
 		if bo.elem_cap > 0 then
 			ncap = bo.elem_cap * 2
 		end
-		local np = core.raw_realloc(vm, bo.elems as *u8, (bo.elem_cap as u64) * 8, (ncap as u64) * 8) as *u64
+		local old_cap = bo.elem_cap
+		local ok = core.obj_elems_grow(vm, bo, ncap)
 		core.gc_root_restore(vm, mark)
-		if (np as u64) == 0 then
+		if not ok then
 			return false
 		end
-		for i in (bo.elem_cap as u64) ..< (ncap as u64) do
-			np[i] = core.VAL_UNDEFINED
+		for i in (old_cap as u64) ..< (ncap as u64) do
+			bo.elems[i] = core.VAL_UNDEFINED
 		end
-		bo.elems = np
-		bo.elem_cap = ncap
 	end
 	bo.elems[bo.elem_len as u64] = val
 	bo.elem_len += 1
@@ -880,16 +879,15 @@ function _arr_p_push(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32): u
 				while ncap < nlen do
 					ncap *= 2
 				end
-				local np = core.raw_realloc(vm, ao.elems as *u8, (ao.elem_cap as u64) * 8, (ncap as u64) * 8) as *u64
+				local old_cap = ao.elem_cap
+				local ok = core.obj_elems_grow(vm, ao, ncap)
 				core.gc_root_restore(vm, fmark)
-				if (np as u64) == 0 then
+				if not ok then
 					return core.VAL_EXCEPTION
 				end
-				for i in (ao.elem_cap as u64) ..< (ncap as u64) do
-					np[i] = core.VAL_HOLE
+				for i in (old_cap as u64) ..< (ncap as u64) do
+					ao.elems[i] = core.VAL_HOLE
 				end
-				ao.elems = np
-				ao.elem_cap = ncap
 			end
 			for i in 0 ..< (argc as u64) do
 				ao.elems[(base as u64) + i] = argv[i]
@@ -2446,16 +2444,15 @@ function _arr_fast_set_dense(vm: *core.VmState, out: *core.JsObject, idx: i64, v
 		while ncap <= u do
 			ncap *= 2
 		end
-		local np = core.raw_realloc(vm, out.elems as *u8, (out.elem_cap as u64) * 8, (ncap as u64) * 8) as *u64
+		local old_cap = out.elem_cap
+		local ok = core.obj_elems_grow(vm, out, ncap)
 		vm.root_len = mark
-		if (np as u64) == 0 then
+		if not ok then
 			return false
 		end
-		for i in (out.elem_cap as u64) ..< (ncap as u64) do
-			np[i] = core.VAL_HOLE
+		for i in (old_cap as u64) ..< (ncap as u64) do
+			out.elems[i] = core.VAL_HOLE
 		end
-		out.elems = np
-		out.elem_cap = ncap
 	end
 	out.elems[u as u64] = val
 	if u >= out.elem_len then

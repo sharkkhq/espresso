@@ -78,9 +78,11 @@ OBJ_FLAG_TA_AUTO_LEN = 512
 OBJ_FLAG_IMMUTABLE_PROTO = 1024
 OBJ_FLAG_IS_HTMLDDA = 2048
 OBJ_FLAG_DEFER_NS = 4096
+OBJ_FLAG_INLINE_ELEMS = 8192
 AB_FLAG_RESIZABLE = 1
 AB_FLAG_IMMUTABLE = 2
 INLINE_SLOTS = 8
+INLINE_ELEMS = 8
 PIC_SLOT_INLINE = 16384
 PIC_SLOT_TRANS = 32768
 SHAPE_EMPTY_OBJ = 1
@@ -3155,6 +3157,20 @@ struct JsFinRegData, layout=c
 					clobbers  abi.volatile, flags
 					stack_net 0
 				end
+				// hydro: function obj_alloc_inline_arr(vm: *VmState, proto: *JsObject, init_len: u32): *JsObject
+				contract obj_alloc_inline_arr
+					inputs    abi.arg0, abi.arg1, abi.arg2
+					outputs   abi.ret0
+					clobbers  abi.volatile, flags
+					stack_net 0
+				end
+				// hydro: function obj_elems_grow(vm: *VmState, o: *JsObject, ncap: u32): bool
+				contract obj_elems_grow
+					inputs    abi.arg0, abi.arg1, abi.arg2
+					outputs   abi.ret0
+					clobbers  abi.volatile, flags
+					stack_net 0
+				end
 				// hydro: function obj_alloc_inline_aux(vm: *VmState, proto: *JsObject, class_id: u32, extra_flags: u16, extra_bytes: u64): *JsObject
 				if_abi win64_x64
 					contract obj_alloc_inline_aux
@@ -3772,8 +3788,8 @@ struct JsFinRegData, layout=c
 					stack_net 0
 				end
 				region text
-				// @hydro-local val_from_f64_bits bits u64 core.hydro 1291 2 0 0 8 7
-				// @loc core.hydro:1291
+				// @hydro-local val_from_f64_bits bits u64 core.hydro 1293 2 0 0 8 7
+				// @loc core.hydro:1293
 				align 4
 				val_from_f64_bits:
 					do
@@ -3781,25 +3797,25 @@ struct JsFinRegData, layout=c
 						let r0 @ abi.ret0, r1 @ abi.ret1
 						let t0 @ abi.t0, t1 @ abi.t1
 						let r_s5 @ abi.arg0
-						// @loc core.hydro:1294
+						// @loc core.hydro:1296
 						t0 := r_s5
 						movi @t1, 9223372036854775807
 						t0 &= t1
 						movi @t1, 9218868437227405312
 						if t0 >u t1 then
-							// @loc core.hydro:1295
+							// @loc core.hydro:1297
 							movi @t0, 9221120237041090560
 							r0 := t0
 							goto .L0
 						end
-						// @loc core.hydro:1297
+						// @loc core.hydro:1299
 						r0 := r_s5
 						.L0:
 						ret
 					end
 
-				// @hydro-local val_from_i32 x i32 core.hydro 1300 0 0 0 4 3
-				// @loc core.hydro:1300
+				// @hydro-local val_from_i32 x i32 core.hydro 1302 0 0 0 4 3
+				// @loc core.hydro:1302
 				align 4
 				val_from_i32:
 					do
@@ -3810,7 +3826,7 @@ struct JsFinRegData, layout=c
 							t0 := a0
 							t0 = sext32(t0)
 							mem64[stack + frame.l0] = t0
-							// @loc core.hydro:1301
+							// @loc core.hydro:1303
 							t0:32 := t0:32
 							movi @t1, 18445055223849287680
 							t0 |= t1
@@ -3820,8 +3836,8 @@ struct JsFinRegData, layout=c
 						ret
 					end
 
-				// @hydro-local val_from_i64 x i64 core.hydro 1304 0 0 8 8 3
-				// @loc core.hydro:1304
+				// @hydro-local val_from_i64 x i64 core.hydro 1306 0 0 8 8 3
+				// @loc core.hydro:1306
 				align 4
 				val_from_i64:
 					do
@@ -3830,7 +3846,7 @@ struct JsFinRegData, layout=c
 						let t0 @ abi.t0, t1 @ abi.t1
 						frame save abi.lr, locals(e0: u64, l0: u64), align 16
 							mem64[stack + frame.l0] = a0
-							// @loc core.hydro:1305
+							// @loc core.hydro:1307
 							t0 := a0
 							movi @t1, 18446744071562067968
 							if t0 <s t1 then
@@ -3841,7 +3857,7 @@ struct JsFinRegData, layout=c
 							if t0 >s t1 then
 								goto .L3
 							end
-							// @loc core.hydro:1306
+							// @loc core.hydro:1308
 							t0 = mem64[stack + frame.l0]
 							t0 = sext32(t0)
 							mem64[stack + frame.e0] = t0
@@ -3851,7 +3867,7 @@ struct JsFinRegData, layout=c
 							r0 := t0
 							goto .L2
 							.L3:
-							// @loc core.hydro:1308
+							// @loc core.hydro:1310
 							a0 = mem64[stack + frame.l0]
 							invoke rt.f64_from_i64
 							t0 := r0
@@ -3871,10 +3887,10 @@ struct JsFinRegData, layout=c
 						ret
 					end
 
-				// @hydro-local val_from_number_bits bits u64 core.hydro 1311 1 0 0 8 7
-				// @hydro-local val_from_number_bits canon u64 core.hydro 1312 1 0 0 8 6
-				// @hydro-local val_from_number_bits iv i64 core.hydro 1319 0 0 8 8 2
-				// @loc core.hydro:1311
+				// @hydro-local val_from_number_bits bits u64 core.hydro 1313 1 0 0 8 7
+				// @hydro-local val_from_number_bits canon u64 core.hydro 1314 1 0 0 8 6
+				// @hydro-local val_from_number_bits iv i64 core.hydro 1321 0 0 8 8 2
+				// @loc core.hydro:1313
 				align 4
 				val_from_number_bits:
 					do
@@ -3884,7 +3900,7 @@ struct JsFinRegData, layout=c
 						let r_s0 @ abi.s0
 						frame save abi.lr, abi.s0, locals(e0: u64, l2: u64), align 16
 							r_s0 := a0
-							// @loc core.hydro:1312
+							// @loc core.hydro:1314
 							t0 := r_s0
 							movi @t1, 9223372036854775807
 							t0 &= t1
@@ -3896,15 +3912,15 @@ struct JsFinRegData, layout=c
 							t0 := r_s0
 							.L6:
 							r_s0 := t0
-							// @loc core.hydro:1313
+							// @loc core.hydro:1315
 							movi @t0, 9223372036854775808
 							if r_s0 == t0 then
-								// @loc core.hydro:1314
+								// @loc core.hydro:1316
 								movi @t0, 9223372036854775808
 								r0 := t0
 								goto .L5
 							end
-							// @loc core.hydro:1316
+							// @loc core.hydro:1318
 							movi @t0, 9221120237041090560
 							if r_s0 == t0 then
 								goto .L8
@@ -3918,16 +3934,16 @@ struct JsFinRegData, layout=c
 								goto .L7
 							end
 							.L8:
-							// @loc core.hydro:1317
+							// @loc core.hydro:1319
 							r0 := r_s0
 							goto .L5
 							.L7:
-							// @loc core.hydro:1319
+							// @loc core.hydro:1321
 							a0 := r_s0
 							invoke rt.f64_to_i64
 							t0 := r0
 							mem64[stack + frame.l2] = t0
-							// @loc core.hydro:1320
+							// @loc core.hydro:1322
 							movi @t1, 18446744071562067968
 							if t0 <s t1 then
 								goto .L9
@@ -3937,12 +3953,12 @@ struct JsFinRegData, layout=c
 							if t0 >s t1 then
 								goto .L9
 							end
-							// @loc core.hydro:1321
+							// @loc core.hydro:1323
 							a0 = mem64[stack + frame.l2]
 							invoke rt.f64_from_i64
 							t0 := r0
 							if t0 == r_s0 then
-								// @loc core.hydro:1322
+								// @loc core.hydro:1324
 								t0 = mem64[stack + frame.l2]
 								t0 = sext32(t0)
 								t0:32 := t0:32
@@ -3952,15 +3968,15 @@ struct JsFinRegData, layout=c
 								goto .L5
 							end
 							.L9:
-							// @loc core.hydro:1325
+							// @loc core.hydro:1327
 							r0 := r_s0
 							.L5:
 						end
 						ret
 					end
 
-				// @hydro-local val_from_bool b bool core.hydro 1328 2 0 0 1 7
-				// @loc core.hydro:1328
+				// @hydro-local val_from_bool b bool core.hydro 1330 2 0 0 1 7
+				// @loc core.hydro:1330
 				align 4
 				val_from_bool:
 					do
@@ -3968,22 +3984,22 @@ struct JsFinRegData, layout=c
 						let r0 @ abi.ret0, r1 @ abi.ret1
 						let t0 @ abi.t0, t1 @ abi.t1
 						let r_s5 @ abi.arg0
-						// @loc core.hydro:1329
+						// @loc core.hydro:1331
 						if r_s5 ~= 0 then
-							// @loc core.hydro:1330
+							// @loc core.hydro:1332
 							movi @t0, 18444773748872577027
 							r0 := t0
 							goto .L10
 						end
-						// @loc core.hydro:1332
+						// @loc core.hydro:1334
 						movi @t0, 18444773748872577026
 						r0 := t0
 						.L10:
 						ret
 					end
 
-				// @hydro-local val_from_str s *JsString core.hydro 1335 2 0 0 8 7
-				// @loc core.hydro:1335
+				// @hydro-local val_from_str s *JsString core.hydro 1337 2 0 0 8 7
+				// @loc core.hydro:1337
 				align 4
 				val_from_str:
 					do
@@ -3991,15 +4007,15 @@ struct JsFinRegData, layout=c
 						let r0 @ abi.ret0, r1 @ abi.ret1
 						let t0 @ abi.t0, t1 @ abi.t1
 						let r_s5 @ abi.arg0
-						// @loc core.hydro:1336
+						// @loc core.hydro:1338
 						t0 := r_s5
 						if t0 == 0 then
-							// @loc core.hydro:1337
+							// @loc core.hydro:1339
 							movi @t0, 18444773748872577024
 							r0 := t0
 							goto .L11
 						end
-						// @loc core.hydro:1339
+						// @loc core.hydro:1341
 						t0 := r_s5
 						movi @t1, 281474976710655
 						t0 &= t1
@@ -4010,8 +4026,8 @@ struct JsFinRegData, layout=c
 						ret
 					end
 
-				// @hydro-local val_from_sym s *JsSymbol core.hydro 1342 2 0 0 8 7
-				// @loc core.hydro:1342
+				// @hydro-local val_from_sym s *JsSymbol core.hydro 1344 2 0 0 8 7
+				// @loc core.hydro:1344
 				align 4
 				val_from_sym:
 					do
@@ -4019,7 +4035,7 @@ struct JsFinRegData, layout=c
 						let r0 @ abi.ret0, r1 @ abi.ret1
 						let t0 @ abi.t0, t1 @ abi.t1
 						let r_s5 @ abi.arg0
-						// @loc core.hydro:1343
+						// @loc core.hydro:1345
 						t0 := r_s5
 						movi @t1, 281474976710655
 						t0 &= t1
@@ -4030,8 +4046,8 @@ struct JsFinRegData, layout=c
 						ret
 					end
 
-				// @hydro-local val_from_bigint b *JsBigInt core.hydro 1346 2 0 0 8 7
-				// @loc core.hydro:1346
+				// @hydro-local val_from_bigint b *JsBigInt core.hydro 1348 2 0 0 8 7
+				// @loc core.hydro:1348
 				align 4
 				val_from_bigint:
 					do
@@ -4039,7 +4055,7 @@ struct JsFinRegData, layout=c
 						let r0 @ abi.ret0, r1 @ abi.ret1
 						let t0 @ abi.t0, t1 @ abi.t1
 						let r_s5 @ abi.arg0
-						// @loc core.hydro:1347
+						// @loc core.hydro:1349
 						t0 := r_s5
 						movi @t1, 281474976710655
 						t0 &= t1
@@ -4050,8 +4066,8 @@ struct JsFinRegData, layout=c
 						ret
 					end
 
-				// @hydro-local val_from_obj o *JsObject core.hydro 1350 2 0 0 8 7
-				// @loc core.hydro:1350
+				// @hydro-local val_from_obj o *JsObject core.hydro 1352 2 0 0 8 7
+				// @loc core.hydro:1352
 				align 4
 				val_from_obj:
 					do
@@ -4059,7 +4075,7 @@ struct JsFinRegData, layout=c
 						let r0 @ abi.ret0, r1 @ abi.ret1
 						let t0 @ abi.t0, t1 @ abi.t1
 						let r_s5 @ abi.arg0
-						// @loc core.hydro:1351
+						// @loc core.hydro:1353
 						t0 := r_s5
 						movi @t1, 281474976710655
 						t0 &= t1
@@ -4070,8 +4086,8 @@ struct JsFinRegData, layout=c
 						ret
 					end
 
-				// @hydro-local val_is_f64 v u64 core.hydro 1354 2 0 0 8 7
-				// @loc core.hydro:1354
+				// @hydro-local val_is_f64 v u64 core.hydro 1356 2 0 0 8 7
+				// @loc core.hydro:1356
 				align 4
 				val_is_f64:
 					do
@@ -4079,7 +4095,7 @@ struct JsFinRegData, layout=c
 						let r0 @ abi.ret0, r1 @ abi.ret1
 						let t0 @ abi.t0, t1 @ abi.t1
 						let r_s5 @ abi.arg0
-						// @loc core.hydro:1355
+						// @loc core.hydro:1357
 						t0 := r_s5
 						movi @t1, 18444773748872577024
 						if_arch aarch64
@@ -4095,8 +4111,8 @@ struct JsFinRegData, layout=c
 						ret
 					end
 
-				// @hydro-local val_is_int32 v u64 core.hydro 1358 2 0 0 8 7
-				// @loc core.hydro:1358
+				// @hydro-local val_is_int32 v u64 core.hydro 1360 2 0 0 8 7
+				// @loc core.hydro:1360
 				align 4
 				val_is_int32:
 					do
@@ -4104,7 +4120,7 @@ struct JsFinRegData, layout=c
 						let r0 @ abi.ret0, r1 @ abi.ret1
 						let t0 @ abi.t0, t1 @ abi.t1
 						let r_s5 @ abi.arg0
-						// @loc core.hydro:1359
+						// @loc core.hydro:1361
 						t0 := r_s5
 						movi @t1, 18446462598732840960
 						t0 &= t1
@@ -4122,8 +4138,8 @@ struct JsFinRegData, layout=c
 						ret
 					end
 
-				// @hydro-local val_is_number v u64 core.hydro 1362 2 0 0 8 7
-				// @loc core.hydro:1362
+				// @hydro-local val_is_number v u64 core.hydro 1364 2 0 0 8 7
+				// @loc core.hydro:1364
 				align 4
 				val_is_number:
 					do
@@ -4131,7 +4147,7 @@ struct JsFinRegData, layout=c
 						let r0 @ abi.ret0, r1 @ abi.ret1
 						let t0 @ abi.t0, t1 @ abi.t1
 						let r_s5 @ abi.arg0
-						// @loc core.hydro:1363
+						// @loc core.hydro:1365
 						t0 := r_s5
 						movi @t1, 18444773748872577024
 						if_arch aarch64
@@ -4163,8 +4179,8 @@ struct JsFinRegData, layout=c
 						ret
 					end
 
-				// @hydro-local val_is_bool v u64 core.hydro 1366 2 0 0 8 7
-				// @loc core.hydro:1366
+				// @hydro-local val_is_bool v u64 core.hydro 1368 2 0 0 8 7
+				// @loc core.hydro:1368
 				align 4
 				val_is_bool:
 					do
@@ -4172,7 +4188,7 @@ struct JsFinRegData, layout=c
 						let r0 @ abi.ret0, r1 @ abi.ret1
 						let t0 @ abi.t0, t1 @ abi.t1
 						let r_s5 @ abi.arg0
-						// @loc core.hydro:1367
+						// @loc core.hydro:1369
 						t0 := r_s5
 						movi @t1, 18444773748872577026
 						if_arch aarch64
@@ -4202,8 +4218,8 @@ struct JsFinRegData, layout=c
 						ret
 					end
 
-				// @hydro-local val_is_str v u64 core.hydro 1370 2 0 0 8 7
-				// @loc core.hydro:1370
+				// @hydro-local val_is_str v u64 core.hydro 1372 2 0 0 8 7
+				// @loc core.hydro:1372
 				align 4
 				val_is_str:
 					do
@@ -4211,7 +4227,7 @@ struct JsFinRegData, layout=c
 						let r0 @ abi.ret0, r1 @ abi.ret1
 						let t0 @ abi.t0, t1 @ abi.t1
 						let r_s5 @ abi.arg0
-						// @loc core.hydro:1371
+						// @loc core.hydro:1373
 						t0 := r_s5
 						movi @t1, 18446462598732840960
 						t0 &= t1
@@ -4229,8 +4245,8 @@ struct JsFinRegData, layout=c
 						ret
 					end
 
-				// @hydro-local val_is_sym v u64 core.hydro 1374 2 0 0 8 7
-				// @loc core.hydro:1374
+				// @hydro-local val_is_sym v u64 core.hydro 1376 2 0 0 8 7
+				// @loc core.hydro:1376
 				align 4
 				val_is_sym:
 					do
@@ -4238,7 +4254,7 @@ struct JsFinRegData, layout=c
 						let r0 @ abi.ret0, r1 @ abi.ret1
 						let t0 @ abi.t0, t1 @ abi.t1
 						let r_s5 @ abi.arg0
-						// @loc core.hydro:1375
+						// @loc core.hydro:1377
 						t0 := r_s5
 						movi @t1, 18446462598732840960
 						t0 &= t1
@@ -4256,8 +4272,8 @@ struct JsFinRegData, layout=c
 						ret
 					end
 
-				// @hydro-local val_is_bigint v u64 core.hydro 1378 2 0 0 8 7
-				// @loc core.hydro:1378
+				// @hydro-local val_is_bigint v u64 core.hydro 1380 2 0 0 8 7
+				// @loc core.hydro:1380
 				align 4
 				val_is_bigint:
 					do
@@ -4265,7 +4281,7 @@ struct JsFinRegData, layout=c
 						let r0 @ abi.ret0, r1 @ abi.ret1
 						let t0 @ abi.t0, t1 @ abi.t1
 						let r_s5 @ abi.arg0
-						// @loc core.hydro:1379
+						// @loc core.hydro:1381
 						t0 := r_s5
 						movi @t1, 18446462598732840960
 						t0 &= t1
@@ -4283,8 +4299,8 @@ struct JsFinRegData, layout=c
 						ret
 					end
 
-				// @hydro-local val_is_obj v u64 core.hydro 1382 2 0 0 8 7
-				// @loc core.hydro:1382
+				// @hydro-local val_is_obj v u64 core.hydro 1384 2 0 0 8 7
+				// @loc core.hydro:1384
 				align 4
 				val_is_obj:
 					do
@@ -4292,7 +4308,7 @@ struct JsFinRegData, layout=c
 						let r0 @ abi.ret0, r1 @ abi.ret1
 						let t0 @ abi.t0, t1 @ abi.t1
 						let r_s5 @ abi.arg0
-						// @loc core.hydro:1383
+						// @loc core.hydro:1385
 						t0 := r_s5
 						movi @t1, 18446462598732840960
 						t0 &= t1
@@ -4310,8 +4326,8 @@ struct JsFinRegData, layout=c
 						ret
 					end
 
-				// @hydro-local val_is_gc_ptr v u64 core.hydro 1386 2 0 0 8 7
-				// @loc core.hydro:1386
+				// @hydro-local val_is_gc_ptr v u64 core.hydro 1388 2 0 0 8 7
+				// @loc core.hydro:1388
 				align 4
 				val_is_gc_ptr:
 					do
@@ -4319,7 +4335,7 @@ struct JsFinRegData, layout=c
 						let r0 @ abi.ret0, r1 @ abi.ret1
 						let t0 @ abi.t0, t1 @ abi.t1
 						let r_s5 @ abi.arg0
-						// @loc core.hydro:1387
+						// @loc core.hydro:1389
 						t0 := r_s5
 						movi @t1, 18445336698825998336
 						if_arch aarch64
@@ -4335,8 +4351,8 @@ struct JsFinRegData, layout=c
 						ret
 					end
 
-				// @hydro-local val_as_i32 v u64 core.hydro 1390 2 0 0 8 7
-				// @loc core.hydro:1390
+				// @hydro-local val_as_i32 v u64 core.hydro 1392 2 0 0 8 7
+				// @loc core.hydro:1392
 				align 4
 				val_as_i32:
 					do
@@ -4344,7 +4360,7 @@ struct JsFinRegData, layout=c
 						let r0 @ abi.ret0, r1 @ abi.ret1
 						let t0 @ abi.t0, t1 @ abi.t1
 						let r_s5 @ abi.arg0
-						// @loc core.hydro:1391
+						// @loc core.hydro:1393
 						t0:32 := r_s5:32
 						t0 = sext32(t0)
 						r0 := t0
@@ -4352,8 +4368,8 @@ struct JsFinRegData, layout=c
 						ret
 					end
 
-				// @hydro-local val_as_f64_bits v u64 core.hydro 1394 1 0 0 8 7
-				// @loc core.hydro:1394
+				// @hydro-local val_as_f64_bits v u64 core.hydro 1396 1 0 0 8 7
+				// @loc core.hydro:1396
 				align 4
 				val_as_f64_bits:
 					do
@@ -4363,28 +4379,28 @@ struct JsFinRegData, layout=c
 						let r_s0 @ abi.s0
 						frame save abi.lr, abi.s0, align 16
 							r_s0 := a0
-							// @loc core.hydro:1395
+							// @loc core.hydro:1397
 							t0 := r_s0
 							movi @t1, 18446462598732840960
 							t0 &= t1
 							movi @t1, 18445055223849287680
 							if t0 == t1 then
-								// @loc core.hydro:1396
+								// @loc core.hydro:1398
 								t0:32 := r_s0:32
 								t0 = sext32(t0)
 								a0 := t0
 								invoke rt.f64_from_i64
 								goto .L27
 							end
-							// @loc core.hydro:1398
+							// @loc core.hydro:1400
 							r0 := r_s0
 							.L27:
 						end
 						ret
 					end
 
-				// @hydro-local val_as_str v u64 core.hydro 1401 2 0 0 8 7
-				// @loc core.hydro:1401
+				// @hydro-local val_as_str v u64 core.hydro 1403 2 0 0 8 7
+				// @loc core.hydro:1403
 				align 4
 				val_as_str:
 					do
@@ -4392,7 +4408,7 @@ struct JsFinRegData, layout=c
 						let r0 @ abi.ret0, r1 @ abi.ret1
 						let t0 @ abi.t0, t1 @ abi.t1
 						let r_s5 @ abi.arg0
-						// @loc core.hydro:1402
+						// @loc core.hydro:1404
 						t0 := r_s5
 						movi @t1, 281474976710655
 						t0 &= t1
@@ -4401,8 +4417,8 @@ struct JsFinRegData, layout=c
 						ret
 					end
 
-				// @hydro-local val_as_sym v u64 core.hydro 1405 2 0 0 8 7
-				// @loc core.hydro:1405
+				// @hydro-local val_as_sym v u64 core.hydro 1407 2 0 0 8 7
+				// @loc core.hydro:1407
 				align 4
 				val_as_sym:
 					do
@@ -4410,7 +4426,7 @@ struct JsFinRegData, layout=c
 						let r0 @ abi.ret0, r1 @ abi.ret1
 						let t0 @ abi.t0, t1 @ abi.t1
 						let r_s5 @ abi.arg0
-						// @loc core.hydro:1406
+						// @loc core.hydro:1408
 						t0 := r_s5
 						movi @t1, 281474976710655
 						t0 &= t1
@@ -4419,8 +4435,8 @@ struct JsFinRegData, layout=c
 						ret
 					end
 
-				// @hydro-local val_as_bigint v u64 core.hydro 1409 2 0 0 8 7
-				// @loc core.hydro:1409
+				// @hydro-local val_as_bigint v u64 core.hydro 1411 2 0 0 8 7
+				// @loc core.hydro:1411
 				align 4
 				val_as_bigint:
 					do
@@ -4428,7 +4444,7 @@ struct JsFinRegData, layout=c
 						let r0 @ abi.ret0, r1 @ abi.ret1
 						let t0 @ abi.t0, t1 @ abi.t1
 						let r_s5 @ abi.arg0
-						// @loc core.hydro:1410
+						// @loc core.hydro:1412
 						t0 := r_s5
 						movi @t1, 281474976710655
 						t0 &= t1
@@ -4437,8 +4453,8 @@ struct JsFinRegData, layout=c
 						ret
 					end
 
-				// @hydro-local val_as_obj v u64 core.hydro 1413 2 0 0 8 7
-				// @loc core.hydro:1413
+				// @hydro-local val_as_obj v u64 core.hydro 1415 2 0 0 8 7
+				// @loc core.hydro:1415
 				align 4
 				val_as_obj:
 					do
@@ -4446,7 +4462,7 @@ struct JsFinRegData, layout=c
 						let r0 @ abi.ret0, r1 @ abi.ret1
 						let t0 @ abi.t0, t1 @ abi.t1
 						let r_s5 @ abi.arg0
-						// @loc core.hydro:1414
+						// @loc core.hydro:1416
 						t0 := r_s5
 						movi @t1, 281474976710655
 						t0 &= t1
@@ -4455,8 +4471,8 @@ struct JsFinRegData, layout=c
 						ret
 					end
 
-				// @hydro-local val_as_gc v u64 core.hydro 1417 2 0 0 8 7
-				// @loc core.hydro:1417
+				// @hydro-local val_as_gc v u64 core.hydro 1419 2 0 0 8 7
+				// @loc core.hydro:1419
 				align 4
 				val_as_gc:
 					do
@@ -4464,7 +4480,7 @@ struct JsFinRegData, layout=c
 						let r0 @ abi.ret0, r1 @ abi.ret1
 						let t0 @ abi.t0, t1 @ abi.t1
 						let r_s5 @ abi.arg0
-						// @loc core.hydro:1418
+						// @loc core.hydro:1420
 						t0 := r_s5
 						movi @t1, 281474976710655
 						t0 &= t1
@@ -4473,8 +4489,8 @@ struct JsFinRegData, layout=c
 						ret
 					end
 
-				// @hydro-local _align16 n u64 core.hydro 1425 2 0 0 8 7
-				// @loc core.hydro:1425
+				// @hydro-local _align16 n u64 core.hydro 1427 2 0 0 8 7
+				// @loc core.hydro:1427
 				align 4
 				_align16:
 					do
@@ -4482,7 +4498,7 @@ struct JsFinRegData, layout=c
 						let r0 @ abi.ret0, r1 @ abi.ret1
 						let t0 @ abi.t0, t1 @ abi.t1
 						let r_s5 @ abi.arg0
-						// @loc core.hydro:1426
+						// @loc core.hydro:1428
 						t0 := r_s5
 						t0 += 15
 						movi @t1, 18446744073709551600
@@ -4492,9 +4508,9 @@ struct JsFinRegData, layout=c
 						ret
 					end
 
-				// @hydro-local _bin_index size u64 core.hydro 1429 2 0 0 8 7
-				// @hydro-local _bin_index b u32 core.hydro 1435 2 3 0 4 6
-				// @loc core.hydro:1429
+				// @hydro-local _bin_index size u64 core.hydro 1431 2 0 0 8 7
+				// @hydro-local _bin_index b u32 core.hydro 1437 2 3 0 4 6
+				// @loc core.hydro:1431
 				align 4
 				_bin_index:
 					do
@@ -4502,9 +4518,9 @@ struct JsFinRegData, layout=c
 						let r0 @ abi.ret0, r1 @ abi.ret1
 						let t0 @ abi.t0, t1 @ abi.t1
 						let r_s5 @ abi.arg0, r_s8 @ abi.arg3
-						// @loc core.hydro:1430
+						// @loc core.hydro:1432
 						if r_s5 <=u 256 then
-							// @loc core.hydro:1432
+							// @loc core.hydro:1434
 							t0 := r_s5
 							t0 -= 32
 							t0 >>= 4
@@ -4512,7 +4528,7 @@ struct JsFinRegData, layout=c
 							r0 := t0
 							goto .L34
 						end
-						// @loc core.hydro:1435
+						// @loc core.hydro:1437
 						t0 := r_s5
 						t0 >>= 8
 						t0 = clz64(t0)
@@ -4521,21 +4537,21 @@ struct JsFinRegData, layout=c
 						t0 -= t1
 						t0:32 := t0:32
 						r_s8 := t0
-						// @loc core.hydro:1436
+						// @loc core.hydro:1438
 						if r_s8 >=u 32 then
-							// @loc core.hydro:1437
+							// @loc core.hydro:1439
 							r0 = 31
 							goto .L34
 						end
-						// @loc core.hydro:1439
+						// @loc core.hydro:1441
 						r0 := r_s8
 						.L34:
 						ret
 					end
 
-				// @hydro-local _blk_next hdr *BlockHeader core.hydro 1442 2 0 0 8 7
-				// @hydro-local _blk_next sz u64 core.hydro 1443 2 3 0 8 6
-				// @loc core.hydro:1442
+				// @hydro-local _blk_next hdr *BlockHeader core.hydro 1444 2 0 0 8 7
+				// @hydro-local _blk_next sz u64 core.hydro 1445 2 3 0 8 6
+				// @loc core.hydro:1444
 				align 4
 				_blk_next:
 					do
@@ -4543,12 +4559,12 @@ struct JsFinRegData, layout=c
 						let r0 @ abi.ret0, r1 @ abi.ret1
 						let t0 @ abi.t0, t1 @ abi.t1
 						let r_s5 @ abi.arg0, r_s8 @ abi.arg3
-						// @loc core.hydro:1443
+						// @loc core.hydro:1445
 						t0 = mem64[r_s5]
 						movi @t1, 18446744073709551600
 						t0 &= t1
 						r_s8 := t0
-						// @loc core.hydro:1444
+						// @loc core.hydro:1446
 						t0 := r_s5
 						t0 += r_s8
 						r0 := t0
@@ -4556,9 +4572,9 @@ struct JsFinRegData, layout=c
 						ret
 					end
 
-				// @hydro-local _blk_free_node hdr *BlockHeader core.hydro 1447 2 0 0 8 7
-				// @hydro-local _blk_free_node p u64 core.hydro 1448 2 3 0 8 6
-				// @loc core.hydro:1447
+				// @hydro-local _blk_free_node hdr *BlockHeader core.hydro 1449 2 0 0 8 7
+				// @hydro-local _blk_free_node p u64 core.hydro 1450 2 3 0 8 6
+				// @loc core.hydro:1449
 				align 4
 				_blk_free_node:
 					do
@@ -4566,21 +4582,21 @@ struct JsFinRegData, layout=c
 						let r0 @ abi.ret0, r1 @ abi.ret1
 						let t0 @ abi.t0, t1 @ abi.t1
 						let r_s5 @ abi.arg0, r_s8 @ abi.arg3
-						// @loc core.hydro:1448
+						// @loc core.hydro:1450
 						t0 := r_s5
 						t0 += 16
 						r_s8 := t0
-						// @loc core.hydro:1449
+						// @loc core.hydro:1451
 						t0 := r_s8
 						r0 := t0
 						.L36:
 						ret
 					end
 
-				// @hydro-local _bins_set vm *VmState core.hydro 1452 2 0 0 8 7
-				// @hydro-local _bins_set idx u32 core.hydro 1452 2 1 0 4 7
-				// @hydro-local _bins_set blk *BlockHeader core.hydro 1452 2 2 0 8 7
-				// @loc core.hydro:1452
+				// @hydro-local _bins_set vm *VmState core.hydro 1454 2 0 0 8 7
+				// @hydro-local _bins_set idx u32 core.hydro 1454 2 1 0 4 7
+				// @hydro-local _bins_set blk *BlockHeader core.hydro 1454 2 2 0 8 7
+				// @loc core.hydro:1454
 				align 4
 				_bins_set:
 					do
@@ -4590,7 +4606,7 @@ struct JsFinRegData, layout=c
 						let r_s5 @ abi.arg0, r_s6 @ abi.arg1, r_s7 @ abi.arg2
 						frame locals(e0: u64), align 16
 							r_s6:32 := a1:32
-							// @loc core.hydro:1453
+							// @loc core.hydro:1455
 							t0 = mem64[r_s5 + 8]
 							mem64[stack + frame.e0] = t0
 							t0 := r_s6
@@ -4606,14 +4622,14 @@ struct JsFinRegData, layout=c
 						ret
 					end
 
-				// @hydro-local _free_list_push vm *VmState core.hydro 1456 1 0 0 8 7
-				// @hydro-local _free_list_push blk *BlockHeader core.hydro 1456 1 1 0 8 7
-				// @hydro-local _free_list_push sz u64 core.hydro 1457 1 2 0 8 6
-				// @hydro-local _free_list_push idx u32 core.hydro 1458 1 2 0 4 6
-				// @hydro-local _free_list_push head *BlockHeader core.hydro 1459 1 3 0 8 6
-				// @hydro-local _free_list_push node *FreeNode core.hydro 1460 1 4 0 8 6
-				// @hydro-local _free_list_push hnode *FreeNode core.hydro 1464 1 3 0 8 6
-				// @loc core.hydro:1456
+				// @hydro-local _free_list_push vm *VmState core.hydro 1458 1 0 0 8 7
+				// @hydro-local _free_list_push blk *BlockHeader core.hydro 1458 1 1 0 8 7
+				// @hydro-local _free_list_push sz u64 core.hydro 1459 1 2 0 8 6
+				// @hydro-local _free_list_push idx u32 core.hydro 1460 1 2 0 4 6
+				// @hydro-local _free_list_push head *BlockHeader core.hydro 1461 1 3 0 8 6
+				// @hydro-local _free_list_push node *FreeNode core.hydro 1462 1 4 0 8 6
+				// @hydro-local _free_list_push hnode *FreeNode core.hydro 1466 1 3 0 8 6
+				// @loc core.hydro:1458
 				align 4
 				_free_list_push:
 					do
@@ -4624,12 +4640,12 @@ struct JsFinRegData, layout=c
 						frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64), align 16
 							r_s0 := a0
 							r_s1 := a1
-							// @loc core.hydro:1457
+							// @loc core.hydro:1459
 							t0 = mem64[r_s1]
 							movi @t1, 18446744073709551600
 							t0 &= t1
 							r_s2 := t0
-							// @loc core.hydro:1458
+							// @loc core.hydro:1460
 							if r_s2 <=u 256 then
 								t0 := r_s2
 								t0 -= 32
@@ -4652,7 +4668,7 @@ struct JsFinRegData, layout=c
 							t0 = mem64[stack + frame.e0]
 							.L39:
 							r_s2 := t0
-							// @loc core.hydro:1459
+							// @loc core.hydro:1461
 							t0 = mem64[r_s0 + 8]
 							mem64[stack + frame.e0] = t0
 							t0 := r_s2
@@ -4661,32 +4677,32 @@ struct JsFinRegData, layout=c
 							t0 += t1
 							t0 = mem64[t0]
 							r_s3 := t0
-							// @loc core.hydro:1460
+							// @loc core.hydro:1462
 							t0 := r_s1
 							t0 += 16
 							mem64[stack + frame.e0] = t0
 							.L40:
 							r_s4 := t0
-							// @loc core.hydro:1461
-							t0 := r_s3
-							mem64[r_s4] = t0
-							// @loc core.hydro:1462
-							t0 = 0
-							mem64[r_s4 + 8] = t0
 							// @loc core.hydro:1463
 							t0 := r_s3
+							mem64[r_s4] = t0
+							// @loc core.hydro:1464
+							t0 = 0
+							mem64[r_s4 + 8] = t0
+							// @loc core.hydro:1465
+							t0 := r_s3
 							if t0 ~= 0 then
-								// @loc core.hydro:1464
+								// @loc core.hydro:1466
 								t0 := r_s3
 								t0 += 16
 								mem64[stack + frame.e0] = t0
 								.L41:
 								r_s3 := t0
-								// @loc core.hydro:1465
+								// @loc core.hydro:1467
 								t0 := r_s1
 								mem64[r_s3 + 8] = t0
 							end
-							// @loc core.hydro:1467
+							// @loc core.hydro:1469
 							t0 = mem64[r_s0 + 8]
 							mem64[stack + frame.e0] = t0
 							t0 := r_s2
@@ -4698,7 +4714,7 @@ struct JsFinRegData, layout=c
 							t1 = mem64[stack + frame.e0]
 							mem64[t1] = t0
 							.L42:
-							// @loc core.hydro:1468
+							// @loc core.hydro:1470
 							t0 = mem32[r_s0 + 668]
 							mem64[stack + frame.e0] = t0
 							t0 = 1
@@ -4718,16 +4734,16 @@ struct JsFinRegData, layout=c
 						ret
 					end
 
-				// @hydro-local _free_list_remove vm *VmState core.hydro 1471 1 2 0 8 7
-				// @hydro-local _free_list_remove blk *BlockHeader core.hydro 1471 1 0 0 8 7
-				// @hydro-local _free_list_remove sz u64 core.hydro 1472 1 1 0 8 6
-				// @hydro-local _free_list_remove idx u32 core.hydro 1473 1 4 0 4 6
-				// @hydro-local _free_list_remove node *FreeNode core.hydro 1474 1 1 0 8 6
-				// @hydro-local _free_list_remove prev *BlockHeader core.hydro 1475 1 3 0 8 6
-				// @hydro-local _free_list_remove next *BlockHeader core.hydro 1476 1 0 0 8 6
-				// @hydro-local _free_list_remove pnode *FreeNode core.hydro 1478 0 0 8 8 2
-				// @hydro-local _free_list_remove nnode *FreeNode core.hydro 1487 1 0 0 8 6
-				// @loc core.hydro:1471
+				// @hydro-local _free_list_remove vm *VmState core.hydro 1473 1 2 0 8 7
+				// @hydro-local _free_list_remove blk *BlockHeader core.hydro 1473 1 0 0 8 7
+				// @hydro-local _free_list_remove sz u64 core.hydro 1474 1 1 0 8 6
+				// @hydro-local _free_list_remove idx u32 core.hydro 1475 1 4 0 4 6
+				// @hydro-local _free_list_remove node *FreeNode core.hydro 1476 1 1 0 8 6
+				// @hydro-local _free_list_remove prev *BlockHeader core.hydro 1477 1 3 0 8 6
+				// @hydro-local _free_list_remove next *BlockHeader core.hydro 1478 1 0 0 8 6
+				// @hydro-local _free_list_remove pnode *FreeNode core.hydro 1480 0 0 8 8 2
+				// @hydro-local _free_list_remove nnode *FreeNode core.hydro 1489 1 0 0 8 6
+				// @loc core.hydro:1473
 				align 4
 				_free_list_remove:
 					do
@@ -4738,12 +4754,12 @@ struct JsFinRegData, layout=c
 						frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, l7: u64), align 16
 							r_s2 := a0
 							r_s0 := a1
-							// @loc core.hydro:1472
+							// @loc core.hydro:1474
 							t0 = mem64[r_s0]
 							movi @t1, 18446744073709551600
 							t0 &= t1
 							r_s1 := t0
-							// @loc core.hydro:1473
+							// @loc core.hydro:1475
 							if r_s1 <=u 256 then
 								t0 := r_s1
 								t0 -= 32
@@ -4766,33 +4782,33 @@ struct JsFinRegData, layout=c
 							t0 = mem64[stack + frame.e0]
 							.L44:
 							r_s4 := t0
-							// @loc core.hydro:1474
+							// @loc core.hydro:1476
 							t0 := r_s0
 							t0 += 16
 							mem64[stack + frame.e0] = t0
 							.L45:
 							r_s1 := t0
-							// @loc core.hydro:1475
+							// @loc core.hydro:1477
 							t0 = mem64[r_s1 + 8]
 							r_s3 := t0
-							// @loc core.hydro:1476
+							// @loc core.hydro:1478
 							t0 = mem64[r_s1]
 							r_s0 := t0
-							// @loc core.hydro:1477
+							// @loc core.hydro:1479
 							t0 := r_s3
 							if t0 ~= 0 then
-								// @loc core.hydro:1478
+								// @loc core.hydro:1480
 								t0 := r_s3
 								t0 += 16
 								mem64[stack + frame.e0] = t0
 								.L46:
 								mem64[stack + frame.l7] = t0
-								// @loc core.hydro:1479
+								// @loc core.hydro:1481
 								t1 := t0
 								t0 := r_s0
 								mem64[t1] = t0
 							else
-								// @loc core.hydro:1481
+								// @loc core.hydro:1483
 								t0 = mem64[r_s2 + 8]
 								mem64[stack + frame.e0] = t0
 								t0 := r_s4
@@ -4804,10 +4820,10 @@ struct JsFinRegData, layout=c
 								t1 = mem64[stack + frame.e0]
 								mem64[t1] = t0
 								.L47:
-								// @loc core.hydro:1482
+								// @loc core.hydro:1484
 								t0 := r_s0
 								if t0 == 0 then
-									// @loc core.hydro:1483
+									// @loc core.hydro:1485
 									t0 = mem32[r_s2 + 668]
 									mem64[stack + frame.e0] = t0
 									t0 = 1
@@ -4825,23 +4841,23 @@ struct JsFinRegData, layout=c
 									mem32[r_s2 + 668] = t0
 								end
 							end
-							// @loc core.hydro:1486
+							// @loc core.hydro:1488
 							t0 := r_s0
 							if t0 ~= 0 then
-								// @loc core.hydro:1487
+								// @loc core.hydro:1489
 								t0 := r_s0
 								t0 += 16
 								mem64[stack + frame.e0] = t0
 								.L48:
 								r_s0 := t0
-								// @loc core.hydro:1488
+								// @loc core.hydro:1490
 								t0 := r_s3
 								mem64[r_s0 + 8] = t0
 							end
-							// @loc core.hydro:1490
+							// @loc core.hydro:1492
 							t0 = 0
 							mem64[r_s1] = t0
-							// @loc core.hydro:1491
+							// @loc core.hydro:1493
 							t0 = 0
 							mem64[r_s1 + 8] = t0
 							.L43:
@@ -4849,19 +4865,19 @@ struct JsFinRegData, layout=c
 						ret
 					end
 
-				// @hydro-local _add_segment vm *VmState core.hydro 1497 1 0 0 8 7
-				// @hydro-local _add_segment base *u8 core.hydro 1497 1 2 0 8 7
-				// @hydro-local _add_segment total_bytes u64 core.hydro 1497 1 3 0 8 7
-				// @hydro-local _add_segment from_host u32 core.hydro 1497 0 0 8 4 3
-				// @hydro-local _add_segment skip_head u64 core.hydro 1497 1 4 0 8 7
-				// @hydro-local _add_segment end_addr u64 core.hydro 1499 1 1 0 8 6
-				// @hydro-local _add_segment seg_hdr_sz u64 core.hydro 1503 1 4 0 8 6
-				// @hydro-local _add_segment old_rem u64 core.hydro 1511 1 1 0 8 6
-				// @hydro-local _add_segment seg *HeapSegment core.hydro 1520 1 1 0 8 6
-				// @hydro-local _add_segment usable u64 core.hydro 1529 1 3 0 8 6
-				// @hydro-local _add_segment first *BlockHeader core.hydro 1530 1 1 0 8 6
-				// @hydro-local _add_segment sent *BlockHeader core.hydro 1537 1 2 0 8 6
-				// @loc core.hydro:1497
+				// @hydro-local _add_segment vm *VmState core.hydro 1499 1 0 0 8 7
+				// @hydro-local _add_segment base *u8 core.hydro 1499 1 2 0 8 7
+				// @hydro-local _add_segment total_bytes u64 core.hydro 1499 1 3 0 8 7
+				// @hydro-local _add_segment from_host u32 core.hydro 1499 0 0 8 4 3
+				// @hydro-local _add_segment skip_head u64 core.hydro 1499 1 4 0 8 7
+				// @hydro-local _add_segment end_addr u64 core.hydro 1501 1 1 0 8 6
+				// @hydro-local _add_segment seg_hdr_sz u64 core.hydro 1505 1 4 0 8 6
+				// @hydro-local _add_segment old_rem u64 core.hydro 1513 1 1 0 8 6
+				// @hydro-local _add_segment seg *HeapSegment core.hydro 1522 1 1 0 8 6
+				// @hydro-local _add_segment usable u64 core.hydro 1531 1 3 0 8 6
+				// @hydro-local _add_segment first *BlockHeader core.hydro 1532 1 1 0 8 6
+				// @hydro-local _add_segment sent *BlockHeader core.hydro 1539 1 2 0 8 6
+				// @loc core.hydro:1499
 				align 4
 				_add_segment:
 					do
@@ -4883,11 +4899,11 @@ struct JsFinRegData, layout=c
 							r_s3 := a2
 							t0:32 := a3:32
 							mem64[stack + frame.l3] = t0
-							// @loc core.hydro:1499
+							// @loc core.hydro:1501
 							t0 := r_s2
 							t0 += r_s3
 							r_s1 := t0
-							// @loc core.hydro:1500
+							// @loc core.hydro:1502
 							movi @t0, 281474976710655
 							if r_s1 >u t0 then
 								goto .L51
@@ -4897,131 +4913,131 @@ struct JsFinRegData, layout=c
 								goto .L50
 							end
 							.L51:
-							// @loc core.hydro:1501
+							// @loc core.hydro:1503
 							r0 = 0
 							goto .L49
 							.L50:
-							// @loc core.hydro:1503
+							// @loc core.hydro:1505
 							t0 = 32
 							t0 += r_s4
 							t0 += 15
 							movi @t1, 18446744073709551600
 							t0 &= t1
 							r_s4 := t0
-							// @loc core.hydro:1505
+							// @loc core.hydro:1507
 							t0 := r_s4
 							t0 += 32
 							t0 += 16
 							if r_s3 <u t0 then
-								// @loc core.hydro:1506
+								// @loc core.hydro:1508
 								r0 = 0
 								goto .L49
 							end
-							// @loc core.hydro:1510
+							// @loc core.hydro:1512
 							t0 = mem64[r_s0 + 728]
 							if t0 ~= 0 then
-								// @loc core.hydro:1511
+								// @loc core.hydro:1513
 								t0 = mem64[r_s0 + 736]
 								t1 = mem64[r_s0 + 728]
 								t0 -= t1
 								r_s1 := t0
-								// @loc core.hydro:1512
+								// @loc core.hydro:1514
 								if r_s1 >=u 32 then
-									// @loc core.hydro:1513
+									// @loc core.hydro:1515
 									t0 = mem64[r_s0 + 16]
 									t1 := r_s1
 									t0 += t1
 									mem64[r_s0 + 16] = t0
-									// @loc core.hydro:1514
+									// @loc core.hydro:1516
 									a0 := r_s0
 									t0 = mem64[r_s0 + 728]
 									t0 += 16
 									a1 := t0
 									invoke raw_free
 								end
-								// @loc core.hydro:1516
+								// @loc core.hydro:1518
 								t0 = 0
 								mem64[r_s0 + 728] = t0
-								// @loc core.hydro:1517
+								// @loc core.hydro:1519
 								t0 = 0
 								mem64[r_s0 + 736] = t0
 							end
-							// @loc core.hydro:1520
-							t0 := r_s2
-							r_s1 := t0
-							// @loc core.hydro:1521
-							t0 = mem64[r_s0]
-							mem64[r_s1] = t0
 							// @loc core.hydro:1522
 							t0 := r_s2
-							mem64[r_s1 + 8] = t0
+							r_s1 := t0
 							// @loc core.hydro:1523
+							t0 = mem64[r_s0]
+							mem64[r_s1] = t0
+							// @loc core.hydro:1524
+							t0 := r_s2
+							mem64[r_s1 + 8] = t0
+							// @loc core.hydro:1525
 							t0 := r_s3
 							mem64[r_s1 + 16] = t0
-							// @loc core.hydro:1524
+							// @loc core.hydro:1526
 							t0 = mem64[stack + frame.l3]
 							mem32[r_s1 + 24] = t0
-							// @loc core.hydro:1525
+							// @loc core.hydro:1527
 							t0 = 0
 							mem32[r_s1 + 28] = t0
-							// @loc core.hydro:1526
+							// @loc core.hydro:1528
 							t0 := r_s1
 							mem64[r_s0] = t0
-							// @loc core.hydro:1527
+							// @loc core.hydro:1529
 							t0 = mem64[r_s0 + 24]
 							t1 := r_s3
 							t0 += t1
 							mem64[r_s0 + 24] = t0
-							// @loc core.hydro:1529
+							// @loc core.hydro:1531
 							t0 := r_s3
 							t0 -= r_s4
 							t0 -= 16
 							movi @t1, 18446744073709551600
 							t0 &= t1
 							r_s3 := t0
-							// @loc core.hydro:1530
+							// @loc core.hydro:1532
 							t0 := r_s2
 							t0 += r_s4
 							r_s1 := t0
-							// @loc core.hydro:1533
+							// @loc core.hydro:1535
 							t0 := r_s3
 							t0 |= 1
 							t1 = 2
 							t0 |= t1
 							mem64[r_s1] = t0
-							// @loc core.hydro:1534
+							// @loc core.hydro:1536
 							t0 = 0
 							mem64[r_s1 + 8] = t0
-							// @loc core.hydro:1537
+							// @loc core.hydro:1539
 							t0 := r_s1
 							t0 += r_s3
 							r_s2 := t0
-							// @loc core.hydro:1538
+							// @loc core.hydro:1540
 							t0 = 3
 							mem64[r_s2] = t0
-							// @loc core.hydro:1539
+							// @loc core.hydro:1541
 							t0 = 0
 							mem64[r_s2 + 8] = t0
-							// @loc core.hydro:1541
+							// @loc core.hydro:1543
 							t0 := r_s1
 							mem64[r_s0 + 728] = t0
-							// @loc core.hydro:1542
+							// @loc core.hydro:1544
 							t0 := r_s2
 							mem64[r_s0 + 736] = t0
-							// @loc core.hydro:1543
+							// @loc core.hydro:1545
 							r0 = 1
 							.L49:
 						end
 						ret
 					end
 
-				// @hydro-local _try_grow_heap vm *VmState core.hydro 1546 1 0 0 8 7
-				// @hydro-local _try_grow_heap min_block u64 core.hydro 1546 1 1 0 8 7
-				// @hydro-local _try_grow_heap need u64 core.hydro 1550 1 2 0 8 6
-				// @hydro-local _try_grow_heap req u64 core.hydro 1551 1 1 0 8 6
-				// @hydro-local _try_grow_heap raw u64 core.hydro 1574 1 2 0 8 6
-				// @hydro-local _try_grow_heap _ u64 core.hydro 1580 0 0 0 8 2
-				// @loc core.hydro:1546
+				// @hydro-local _try_grow_heap vm *VmState core.hydro 1548 1 0 0 8 7
+				// @hydro-local _try_grow_heap min_block u64 core.hydro 1548 1 1 0 8 7
+				// @hydro-local _try_grow_heap need u64 core.hydro 1552 1 2 0 8 6
+				// @hydro-local _try_grow_heap req u64 core.hydro 1553 1 1 0 8 6
+				// @hydro-local _try_grow_heap raw u64 core.hydro 1576 1 2 0 8 6
+				// @hydro-local _try_grow_heap _ u64 core.hydro 1582 0 0 0 8 2
+				// @loc core.hydro:1548
 				align 4
 				_try_grow_heap:
 					do
@@ -5032,79 +5048,79 @@ struct JsFinRegData, layout=c
 						frame save abi.lr, abi.s0, abi.s1, abi.s2, locals(l5: u64), outargs 48, align 16
 							r_s0 := a0
 							r_s1 := a1
-							// @loc core.hydro:1547
+							// @loc core.hydro:1549
 							t0 = mem64[r_s0 + 48]
 							if t0 == 0 then
-								// @loc core.hydro:1548
+								// @loc core.hydro:1550
 								r0 = 0
 								goto .L52
 							end
-							// @loc core.hydro:1550
+							// @loc core.hydro:1552
 							t0 = 32
 							t1 := t0
 							t0 := r_s1
 							t0 += t1
 							t0 += 64
 							r_s2 := t0
-							// @loc core.hydro:1551
+							// @loc core.hydro:1553
 							t0 = mem64[r_s0 + 24]
 							t0 >>= 1
 							r_s1 := t0
-							// @loc core.hydro:1552
+							// @loc core.hydro:1554
 							movi @t0, 262144
 							if r_s1 <u t0 then
-								// @loc core.hydro:1553
+								// @loc core.hydro:1555
 								movi @r_s1, 262144
 							end
-							// @loc core.hydro:1555
+							// @loc core.hydro:1557
 							movi @t0, 8388608
 							if r_s1 >u t0 then
-								// @loc core.hydro:1556
+								// @loc core.hydro:1558
 								movi @r_s1, 8388608
 							end
-							// @loc core.hydro:1558
+							// @loc core.hydro:1560
 							if r_s1 <u r_s2 then
-								// @loc core.hydro:1559
+								// @loc core.hydro:1561
 								r_s1 := r_s2
 							end
-							// @loc core.hydro:1562
+							// @loc core.hydro:1564
 							t0 := r_s1
 							t0 += 4095
 							movi @t1, 18446744073709547520
 							t0 &= t1
 							r_s1 := t0
-							// @loc core.hydro:1563
+							// @loc core.hydro:1565
 							t0 = mem64[r_s0 + 40]
 							if t0 ~= 0 then
-								// @loc core.hydro:1564
+								// @loc core.hydro:1566
 								t0 = mem64[r_s0 + 24]
 								t1 = mem64[r_s0 + 40]
 								if t0 >=u t1 then
-									// @loc core.hydro:1565
+									// @loc core.hydro:1567
 									r0 = 0
 									goto .L52
 								end
-								// @loc core.hydro:1567
+								// @loc core.hydro:1569
 								t0 = mem64[r_s0 + 24]
 								t0 += r_s1
 								t1 = mem64[r_s0 + 40]
 								if t0 >u t1 then
-									// @loc core.hydro:1568
+									// @loc core.hydro:1570
 									t0 = mem64[r_s0 + 40]
 									t1 = mem64[r_s0 + 24]
 									t0 -= t1
 									movi @t1, 18446744073709547520
 									t0 &= t1
 									r_s1 := t0
-									// @loc core.hydro:1569
+									// @loc core.hydro:1571
 									if r_s1 <u r_s2 then
-										// @loc core.hydro:1570
+										// @loc core.hydro:1572
 										r0 = 0
 										goto .L52
 									end
 								end
 							end
-							// @loc core.hydro:1574
+							// @loc core.hydro:1576
 							t0 = mem64[r_s0 + 48]
 							a0 := t0
 							t0 = mem64[r_s0 + 64]
@@ -5113,13 +5129,13 @@ struct JsFinRegData, layout=c
 							invoke rt.call2
 							t0 := r0
 							r_s2 := t0
-							// @loc core.hydro:1575
+							// @loc core.hydro:1577
 							if r_s2 == 0 then
-								// @loc core.hydro:1576
+								// @loc core.hydro:1578
 								r0 = 0
 								goto .L52
 							end
-							// @loc core.hydro:1578
+							// @loc core.hydro:1580
 							a0 := r_s0
 							t0 := r_s2
 							a1 := t0
@@ -5138,10 +5154,10 @@ struct JsFinRegData, layout=c
 							if t0 ~= 0 then
 								goto .L53
 							end
-							// @loc core.hydro:1579
+							// @loc core.hydro:1581
 							t0 = mem64[r_s0 + 56]
 							if t0 ~= 0 then
-								// @loc core.hydro:1580
+								// @loc core.hydro:1582
 								t0 = mem64[r_s0 + 56]
 								a0 := t0
 								t0 = mem64[r_s0 + 64]
@@ -5152,31 +5168,31 @@ struct JsFinRegData, layout=c
 								t0 := r0
 								mem64[stack + frame.l5] = t0
 							end
-							// @loc core.hydro:1582
+							// @loc core.hydro:1584
 							r0 = 0
 							goto .L52
 							.L53:
-							// @loc core.hydro:1584
+							// @loc core.hydro:1586
 							r0 = 1
 							.L52:
 						end
 						ret
 					end
 
-				// @hydro-local _alloc_from_bins vm *VmState core.hydro 1587 1 4 0 8 7
-				// @hydro-local _alloc_from_bins need u64 core.hydro 1587 1 1 0 8 7
-				// @hydro-local _alloc_from_bins start_bin u32 core.hydro 1588 0 0 8 4 2
-				// @hydro-local _alloc_from_bins shift_mask u32 core.hydro 1589 0 0 16 4 2
-				// @hydro-local _alloc_from_bins b u32 core.hydro 1591 1 0 0 4 6
-				// @hydro-local _alloc_from_bins cur *BlockHeader core.hydro 1592 1 0 0 8 6
-				// @hydro-local _alloc_from_bins probes u32 core.hydro 1593 0 0 24 4 2
-				// @hydro-local _alloc_from_bins csz u64 core.hydro 1596 1 2 0 8 6
-				// @hydro-local _alloc_from_bins prev_used u64 core.hydro 1599 0 0 32 8 2
-				// @hydro-local _alloc_from_bins rem u64 core.hydro 1600 0 0 40 8 2
-				// @hydro-local _alloc_from_bins split *BlockHeader core.hydro 1603 1 3 0 8 6
-				// @hydro-local _alloc_from_bins after *BlockHeader core.hydro 1606 0 0 48 8 2
-				// @hydro-local _alloc_from_bins after *BlockHeader core.hydro 1613 1 3 0 8 6
-				// @loc core.hydro:1587
+				// @hydro-local _alloc_from_bins vm *VmState core.hydro 1589 1 4 0 8 7
+				// @hydro-local _alloc_from_bins need u64 core.hydro 1589 1 1 0 8 7
+				// @hydro-local _alloc_from_bins start_bin u32 core.hydro 1590 0 0 8 4 2
+				// @hydro-local _alloc_from_bins shift_mask u32 core.hydro 1591 0 0 16 4 2
+				// @hydro-local _alloc_from_bins b u32 core.hydro 1593 1 0 0 4 6
+				// @hydro-local _alloc_from_bins cur *BlockHeader core.hydro 1594 1 0 0 8 6
+				// @hydro-local _alloc_from_bins probes u32 core.hydro 1595 0 0 24 4 2
+				// @hydro-local _alloc_from_bins csz u64 core.hydro 1598 1 2 0 8 6
+				// @hydro-local _alloc_from_bins prev_used u64 core.hydro 1601 0 0 32 8 2
+				// @hydro-local _alloc_from_bins rem u64 core.hydro 1602 0 0 40 8 2
+				// @hydro-local _alloc_from_bins split *BlockHeader core.hydro 1605 1 3 0 8 6
+				// @hydro-local _alloc_from_bins after *BlockHeader core.hydro 1608 0 0 48 8 2
+				// @hydro-local _alloc_from_bins after *BlockHeader core.hydro 1615 1 3 0 8 6
+				// @loc core.hydro:1589
 				align 4
 				_alloc_from_bins:
 					do
@@ -5187,12 +5203,12 @@ struct JsFinRegData, layout=c
 						frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, l2: u64, l3: u64, l6: u64, l8: u64, l9: u64, l11: u64), align 16
 							r_s4 := a0
 							r_s1 := a1
-							// @loc core.hydro:1588
+							// @loc core.hydro:1590
 							a0 := r_s1
 							invoke _bin_index
 							t0:32 := r0:32
 							mem64[stack + frame.l2] = t0
-							// @loc core.hydro:1589
+							// @loc core.hydro:1591
 							t0 = mem32[r_s4 + 668]
 							t1 = mem64[stack + frame.l2]
 							if_arch x86
@@ -5202,20 +5218,20 @@ struct JsFinRegData, layout=c
 								lsrv @t0:32, @t0:32, @t1:32
 							end
 							mem64[stack + frame.l3] = t0
-							// @loc core.hydro:1590
+							// @loc core.hydro:1592
 							.L55:
 							t0 = mem64[stack + frame.l3]
 							if t0 == 0 then
 								goto .L56
 							end
-							// @loc core.hydro:1591
+							// @loc core.hydro:1593
 							t0 = mem64[stack + frame.l3]
 							t0 = ctz32(t0)
 							t1 := t0
 							t0 = mem64[stack + frame.l2]
 							t0:32 += t1:32
 							r_s0 := t0
-							// @loc core.hydro:1592
+							// @loc core.hydro:1594
 							t0 = mem64[r_s4 + 8]
 							mem64[stack + frame.e0] = t0
 							t0 := r_s0
@@ -5224,10 +5240,10 @@ struct JsFinRegData, layout=c
 							t0 += t1
 							t0 = mem64[t0]
 							r_s0 := t0
-							// @loc core.hydro:1593
+							// @loc core.hydro:1595
 							t0 = 0
 							mem64[stack + frame.l6] = t0
-							// @loc core.hydro:1594
+							// @loc core.hydro:1596
 							.L57:
 							t0 := r_s0
 							if t0 == 0 then
@@ -5237,51 +5253,51 @@ struct JsFinRegData, layout=c
 							if t0 >=u 8 then
 								goto .L58
 							end
-							// @loc core.hydro:1595
+							// @loc core.hydro:1597
 							t0 = mem64[stack + frame.l6]
 							t0:32 += 1
 							mem64[stack + frame.l6] = t0
-							// @loc core.hydro:1596
+							// @loc core.hydro:1598
 							t0 = mem64[r_s0]
 							movi @t1, 18446744073709551600
 							t0 &= t1
 							r_s2 := t0
-							// @loc core.hydro:1597
+							// @loc core.hydro:1599
 							if r_s2 >=u r_s1 then
-								// @loc core.hydro:1598
+								// @loc core.hydro:1600
 								a0 := r_s4
 								a1 := r_s0
 								invoke _free_list_remove
-								// @loc core.hydro:1599
+								// @loc core.hydro:1601
 								t0 = mem64[r_s0]
 								t1 = 2
 								t0 &= t1
 								mem64[stack + frame.l8] = t0
-								// @loc core.hydro:1600
+								// @loc core.hydro:1602
 								t0 := r_s2
 								t0 -= r_s1
 								mem64[stack + frame.l9] = t0
-								// @loc core.hydro:1601
+								// @loc core.hydro:1603
 								if t0 >=u 32 then
-									// @loc core.hydro:1602
+									// @loc core.hydro:1604
 									t0 := r_s1
 									t0 |= 1
 									t1 = mem64[stack + frame.l8]
 									t0 |= t1
 									mem64[r_s0] = t0
-									// @loc core.hydro:1603
+									// @loc core.hydro:1605
 									t0 := r_s0
 									t0 += r_s1
 									r_s3 := t0
-									// @loc core.hydro:1604
+									// @loc core.hydro:1606
 									t0 = mem64[stack + frame.l9]
 									t1 = 2
 									t0 |= t1
 									mem64[r_s3] = t0
-									// @loc core.hydro:1605
+									// @loc core.hydro:1607
 									t0 = 0
 									mem64[r_s3 + 8] = t0
-									// @loc core.hydro:1606
+									// @loc core.hydro:1608
 									t0 = mem64[r_s3]
 									movi @t1, 18446744073709551600
 									t0 &= t1
@@ -5291,12 +5307,12 @@ struct JsFinRegData, layout=c
 									t0 += t1
 									.L59:
 									mem64[stack + frame.l11] = t0
-									// @loc core.hydro:1607
+									// @loc core.hydro:1609
 									t0 += 8
 									t1 := t0
 									t0 = mem64[stack + frame.l9]
 									mem64[t1] = t0
-									// @loc core.hydro:1608
+									// @loc core.hydro:1610
 									t0 = mem64[stack + frame.l11]
 									mem64[stack + frame.e0] = t0
 									t0 = mem64[stack + frame.l11]
@@ -5305,23 +5321,23 @@ struct JsFinRegData, layout=c
 									t0 &= t1
 									t1 = mem64[stack + frame.e0]
 									mem64[t1] = t0
-									// @loc core.hydro:1609
+									// @loc core.hydro:1611
 									a0 := r_s4
 									a1 := r_s3
 									invoke _free_list_push
-									// @loc core.hydro:1610
+									// @loc core.hydro:1612
 									t0 = mem64[r_s4 + 16]
 									t1 := r_s1
 									t0 += t1
 									mem64[r_s4 + 16] = t0
 								else
-									// @loc core.hydro:1612
+									// @loc core.hydro:1614
 									t0 := r_s2
 									t0 |= 1
 									t1 = mem64[stack + frame.l8]
 									t0 |= t1
 									mem64[r_s0] = t0
-									// @loc core.hydro:1613
+									// @loc core.hydro:1615
 									t0 = mem64[r_s0]
 									movi @t1, 18446744073709551600
 									t0 &= t1
@@ -5331,24 +5347,24 @@ struct JsFinRegData, layout=c
 									t0 += t1
 									.L60:
 									r_s3 := t0
-									// @loc core.hydro:1614
+									// @loc core.hydro:1616
 									t0 = mem64[r_s3]
 									t1 = 2
 									t0 |= t1
 									mem64[r_s3] = t0
-									// @loc core.hydro:1615
+									// @loc core.hydro:1617
 									t0 = mem64[r_s4 + 16]
 									t1 := r_s2
 									t0 += t1
 									mem64[r_s4 + 16] = t0
 								end
-								// @loc core.hydro:1617
+								// @loc core.hydro:1619
 								t0 := r_s0
 								t0 += 16
 								r0 := t0
 								goto .L54
 							end
-							// @loc core.hydro:1619
+							// @loc core.hydro:1621
 							t0 := r_s0
 							t0 += 16
 							mem64[stack + frame.e0] = t0
@@ -5357,7 +5373,7 @@ struct JsFinRegData, layout=c
 							r_s0 := t0
 							goto .L57
 							.L58:
-							// @loc core.hydro:1621
+							// @loc core.hydro:1623
 							t0 = mem64[stack + frame.l3]
 							t0:32 -= 1
 							t1 := t0
@@ -5366,7 +5382,7 @@ struct JsFinRegData, layout=c
 							mem64[stack + frame.l3] = t0
 							goto .L55
 							.L56:
-							// @loc core.hydro:1623
+							// @loc core.hydro:1625
 							t0 = 0
 							r0 := t0
 							.L54:
@@ -5374,16 +5390,16 @@ struct JsFinRegData, layout=c
 						ret
 					end
 
-				// @hydro-local _alloc_from_bump vm *VmState core.hydro 1626 2 0 0 8 7
-				// @hydro-local _alloc_from_bump need u64 core.hydro 1626 2 1 0 8 7
-				// @hydro-local _alloc_from_bump blk *BlockHeader core.hydro 1628 2 3 0 8 6
-				// @hydro-local _alloc_from_bump prev_used u64 core.hydro 1629 2 2 0 8 6
-				// @hydro-local _alloc_from_bump rem u64 core.hydro 1630 1 0 0 8 6
-				// @hydro-local _alloc_from_bump next_addr u64 core.hydro 1633 1 1 0 8 6
-				// @hydro-local _alloc_from_bump next_blk *BlockHeader core.hydro 1634 1 2 0 8 6
-				// @hydro-local _alloc_from_bump full u64 core.hydro 1641 2 1 0 8 6
-				// @hydro-local _alloc_from_bump sent *BlockHeader core.hydro 1643 2 2 0 8 6
-				// @loc core.hydro:1626
+				// @hydro-local _alloc_from_bump vm *VmState core.hydro 1628 2 0 0 8 7
+				// @hydro-local _alloc_from_bump need u64 core.hydro 1628 2 1 0 8 7
+				// @hydro-local _alloc_from_bump blk *BlockHeader core.hydro 1630 2 3 0 8 6
+				// @hydro-local _alloc_from_bump prev_used u64 core.hydro 1631 2 2 0 8 6
+				// @hydro-local _alloc_from_bump rem u64 core.hydro 1632 1 0 0 8 6
+				// @hydro-local _alloc_from_bump next_addr u64 core.hydro 1635 1 1 0 8 6
+				// @hydro-local _alloc_from_bump next_blk *BlockHeader core.hydro 1636 1 2 0 8 6
+				// @hydro-local _alloc_from_bump full u64 core.hydro 1643 2 1 0 8 6
+				// @hydro-local _alloc_from_bump sent *BlockHeader core.hydro 1645 2 2 0 8 6
+				// @loc core.hydro:1628
 				align 4
 				_alloc_from_bump:
 					do
@@ -5392,7 +5408,7 @@ struct JsFinRegData, layout=c
 						let t0 @ abi.t0, t1 @ abi.t1
 						let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s5 @ abi.arg0, r_s6 @ abi.arg1, r_s7 @ abi.arg2, r_s8 @ abi.arg3
 						frame save abi.s0, abi.s1, abi.s2, locals(e0: u64), align 16
-							// @loc core.hydro:1627
+							// @loc core.hydro:1629
 							t0 = mem64[r_s5 + 728]
 							if t0 == 0 then
 								goto .L63
@@ -5403,15 +5419,15 @@ struct JsFinRegData, layout=c
 							if t0 >u t1 then
 								goto .L63
 							end
-							// @loc core.hydro:1628
+							// @loc core.hydro:1630
 							t0 = mem64[r_s5 + 728]
 							r_s8 := t0
-							// @loc core.hydro:1629
+							// @loc core.hydro:1631
 							t0 = mem64[r_s8]
 							t1 = 2
 							t0 &= t1
 							r_s7 := t0
-							// @loc core.hydro:1630
+							// @loc core.hydro:1632
 							t0 = mem64[r_s5 + 736]
 							mem64[stack + frame.e0] = t0
 							t0 = mem64[r_s5 + 728]
@@ -5420,80 +5436,80 @@ struct JsFinRegData, layout=c
 							t0 = mem64[stack + frame.e0]
 							t0 -= t1
 							r_s0 := t0
-							// @loc core.hydro:1631
+							// @loc core.hydro:1633
 							if r_s0 >=u 32 then
-								// @loc core.hydro:1632
+								// @loc core.hydro:1634
 								t0 := r_s6
 								t0 |= 1
 								t0 |= r_s7
 								mem64[r_s8] = t0
-								// @loc core.hydro:1633
+								// @loc core.hydro:1635
 								t0 = mem64[r_s5 + 728]
 								t0 += r_s6
 								r_s1 := t0
-								// @loc core.hydro:1634
+								// @loc core.hydro:1636
 								t0 := r_s1
 								r_s2 := t0
-								// @loc core.hydro:1635
+								// @loc core.hydro:1637
 								t0 := r_s0
 								t0 |= 1
 								t1 = 2
 								t0 |= t1
 								mem64[r_s2] = t0
-								// @loc core.hydro:1636
+								// @loc core.hydro:1638
 								t0 = 0
 								mem64[r_s2 + 8] = t0
-								// @loc core.hydro:1637
+								// @loc core.hydro:1639
 								t0 := r_s1
 								mem64[r_s5 + 728] = t0
-								// @loc core.hydro:1638
+								// @loc core.hydro:1640
 								t0 = mem64[r_s5 + 16]
 								t1 := r_s6
 								t0 += t1
 								mem64[r_s5 + 16] = t0
-								// @loc core.hydro:1639
+								// @loc core.hydro:1641
 								t0 := r_s8
 								t0 += 16
 								r0 := t0
 								goto .L62
 							else
-								// @loc core.hydro:1641
+								// @loc core.hydro:1643
 								t0 = mem64[r_s5 + 736]
 								t1 = mem64[r_s5 + 728]
 								t0 -= t1
 								r_s6 := t0
-								// @loc core.hydro:1642
+								// @loc core.hydro:1644
 								t0 := r_s6
 								t0 |= 1
 								t0 |= r_s7
 								mem64[r_s8] = t0
-								// @loc core.hydro:1643
+								// @loc core.hydro:1645
 								t0 = mem64[r_s5 + 736]
 								r_s7 := t0
-								// @loc core.hydro:1644
+								// @loc core.hydro:1646
 								t0 = mem64[r_s7]
 								t1 = 2
 								t0 |= t1
 								mem64[r_s7] = t0
-								// @loc core.hydro:1645
+								// @loc core.hydro:1647
 								t0 = 0
 								mem64[r_s5 + 728] = t0
-								// @loc core.hydro:1646
+								// @loc core.hydro:1648
 								t0 = 0
 								mem64[r_s5 + 736] = t0
-								// @loc core.hydro:1647
+								// @loc core.hydro:1649
 								t0 = mem64[r_s5 + 16]
 								t1 := r_s6
 								t0 += t1
 								mem64[r_s5 + 16] = t0
-								// @loc core.hydro:1648
+								// @loc core.hydro:1650
 								t0 := r_s8
 								t0 += 16
 								r0 := t0
 								goto .L62
 							end
 							.L63:
-							// @loc core.hydro:1651
+							// @loc core.hydro:1653
 							t0 = 0
 							r0 := t0
 							.L62:
@@ -5501,16 +5517,16 @@ struct JsFinRegData, layout=c
 						ret
 					end
 
-				// @hydro-local _coalesce_and_bin_block vm *VmState core.hydro 1654 1 3 0 8 7
-				// @hydro-local _coalesce_and_bin_block blk_in *BlockHeader core.hydro 1654 1 0 0 8 7
-				// @hydro-local _coalesce_and_bin_block sz_in u64 core.hydro 1654 1 1 0 8 7
-				// @hydro-local _coalesce_and_bin_block blk *BlockHeader core.hydro 1655 1 0 0 8 6
-				// @hydro-local _coalesce_and_bin_block sz u64 core.hydro 1656 1 1 0 8 6
-				// @hydro-local _coalesce_and_bin_block prev_used u64 core.hydro 1657 1 4 0 8 6
-				// @hydro-local _coalesce_and_bin_block prev_blk *BlockHeader core.hydro 1661 1 2 0 8 6
-				// @hydro-local _coalesce_and_bin_block next_blk *BlockHeader core.hydro 1669 1 2 0 8 6
-				// @hydro-local _coalesce_and_bin_block after *BlockHeader core.hydro 1676 1 2 0 8 6
-				// @loc core.hydro:1654
+				// @hydro-local _coalesce_and_bin_block vm *VmState core.hydro 1656 1 3 0 8 7
+				// @hydro-local _coalesce_and_bin_block blk_in *BlockHeader core.hydro 1656 1 0 0 8 7
+				// @hydro-local _coalesce_and_bin_block sz_in u64 core.hydro 1656 1 1 0 8 7
+				// @hydro-local _coalesce_and_bin_block blk *BlockHeader core.hydro 1657 1 0 0 8 6
+				// @hydro-local _coalesce_and_bin_block sz u64 core.hydro 1658 1 1 0 8 6
+				// @hydro-local _coalesce_and_bin_block prev_used u64 core.hydro 1659 1 4 0 8 6
+				// @hydro-local _coalesce_and_bin_block prev_blk *BlockHeader core.hydro 1663 1 2 0 8 6
+				// @hydro-local _coalesce_and_bin_block next_blk *BlockHeader core.hydro 1671 1 2 0 8 6
+				// @hydro-local _coalesce_and_bin_block after *BlockHeader core.hydro 1678 1 2 0 8 6
+				// @loc core.hydro:1656
 				align 4
 				_coalesce_and_bin_block:
 					do
@@ -5522,14 +5538,14 @@ struct JsFinRegData, layout=c
 							r_s3 := a0
 							r_s0 := a1
 							r_s1 := a2
-							// @loc core.hydro:1655
-							// @loc core.hydro:1656
 							// @loc core.hydro:1657
+							// @loc core.hydro:1658
+							// @loc core.hydro:1659
 							t0 = mem64[r_s0]
 							t1 = 2
 							t0 &= t1
 							r_s4 := t0
-							// @loc core.hydro:1660
+							// @loc core.hydro:1662
 							if r_s4 ~= 0 then
 								goto .L65
 							end
@@ -5537,63 +5553,63 @@ struct JsFinRegData, layout=c
 							if t0 <u 32 then
 								goto .L65
 							end
-							// @loc core.hydro:1661
+							// @loc core.hydro:1663
 							t0 := r_s0
 							t1 = mem64[r_s0 + 8]
 							t0 -= t1
 							r_s2 := t0
-							// @loc core.hydro:1662
+							// @loc core.hydro:1664
 							a0 := r_s3
 							a1 := r_s2
 							invoke _free_list_remove
-							// @loc core.hydro:1663
+							// @loc core.hydro:1665
 							t0 = mem64[r_s2]
 							movi @t1, 18446744073709551600
 							t0 &= t1
 							r_s1 += t0
-							// @loc core.hydro:1664
+							// @loc core.hydro:1666
 							t0 = mem64[r_s2]
 							t1 = 2
 							t0 &= t1
 							r_s4 := t0
-							// @loc core.hydro:1665
+							// @loc core.hydro:1667
 							r_s0 := r_s2
 							.L65:
-							// @loc core.hydro:1669
+							// @loc core.hydro:1671
 							t0 := r_s0
 							t0 += r_s1
 							r_s2 := t0
-							// @loc core.hydro:1670
+							// @loc core.hydro:1672
 							t0 = mem64[r_s2]
 							t0 &= 1
 							if t0 == 0 then
-								// @loc core.hydro:1671
+								// @loc core.hydro:1673
 								a0 := r_s3
 								a1 := r_s2
 								invoke _free_list_remove
-								// @loc core.hydro:1672
+								// @loc core.hydro:1674
 								t0 = mem64[r_s2]
 								movi @t1, 18446744073709551600
 								t0 &= t1
 								r_s1 += t0
 							end
-							// @loc core.hydro:1675
+							// @loc core.hydro:1677
 							t0 := r_s1
 							t0 |= r_s4
 							mem64[r_s0] = t0
-							// @loc core.hydro:1676
+							// @loc core.hydro:1678
 							t0 := r_s0
 							t0 += r_s1
 							r_s2 := t0
-							// @loc core.hydro:1677
+							// @loc core.hydro:1679
 							t0 := r_s1
 							mem64[r_s2 + 8] = t0
-							// @loc core.hydro:1678
+							// @loc core.hydro:1680
 							t0 = mem64[r_s2]
 							movi @t1, 18446744073709551613
 							t0 &= t1
 							mem64[r_s2] = t0
-							// @loc core.hydro:1679
+							// @loc core.hydro:1681
 							a0 := r_s3
 							a1 := r_s0
 							invoke _free_list_push
@@ -5602,14 +5618,14 @@ struct JsFinRegData, layout=c
 						ret
 					end
 
-				// @hydro-local _consolidate_fastbins vm *VmState core.hydro 1682 1 4 0 8 7
-				// @hydro-local _consolidate_fastbins ts *TimerState core.hydro 1683 0 0 8 8 2
-				// @hydro-local _consolidate_fastbins idx u64 core.hydro 1688 1 2 0 8 4
-				// @hydro-local _consolidate_fastbins head u64 core.hydro 1689 1 0 0 8 6
-				// @hydro-local _consolidate_fastbins sz u64 core.hydro 1692 1 3 0 8 6
-				// @hydro-local _consolidate_fastbins pnext *u64 core.hydro 1694 1 1 0 8 6
-				// @hydro-local _consolidate_fastbins nx u64 core.hydro 1695 1 1 0 8 6
-				// @loc core.hydro:1682
+				// @hydro-local _consolidate_fastbins vm *VmState core.hydro 1684 1 4 0 8 7
+				// @hydro-local _consolidate_fastbins ts *TimerState core.hydro 1685 0 0 8 8 2
+				// @hydro-local _consolidate_fastbins idx u64 core.hydro 1690 1 2 0 8 4
+				// @hydro-local _consolidate_fastbins head u64 core.hydro 1691 1 0 0 8 6
+				// @hydro-local _consolidate_fastbins sz u64 core.hydro 1694 1 3 0 8 6
+				// @hydro-local _consolidate_fastbins pnext *u64 core.hydro 1696 1 1 0 8 6
+				// @hydro-local _consolidate_fastbins nx u64 core.hydro 1697 1 1 0 8 6
+				// @loc core.hydro:1684
 				align 4
 				_consolidate_fastbins:
 					do
@@ -5619,10 +5635,10 @@ struct JsFinRegData, layout=c
 						let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
 						frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, l1: u64), align 16
 							r_s4 := a0
-							// @loc core.hydro:1683
+							// @loc core.hydro:1685
 							t0 = mem64[r_s4 + 680]
 							mem64[stack + frame.l1] = t0
-							// @loc core.hydro:1684
+							// @loc core.hydro:1686
 							if t0 == 0 then
 								goto .L68
 							end
@@ -5632,23 +5648,23 @@ struct JsFinRegData, layout=c
 								goto .L67
 							end
 							.L68:
-							// @loc core.hydro:1685
+							// @loc core.hydro:1687
 							goto .L66
 							.L67:
-							// @loc core.hydro:1687
+							// @loc core.hydro:1689
 							t0 = mem64[stack + frame.l1]
 							t0 += 776
 							t1 := t0
 							t0 = 0
 							mem64[t1] = t0
-							// @loc core.hydro:1688
+							// @loc core.hydro:1690
 							t0 = 0
 							r_s2 := t0
 							.L69:
 							if r_s2 >=u 15 then
 								goto .L71
 							end
-							// @loc core.hydro:1689
+							// @loc core.hydro:1691
 							t0 = mem64[stack + frame.l1]
 							t0 += 656
 							mem64[stack + frame.e0] = t0
@@ -5658,9 +5674,9 @@ struct JsFinRegData, layout=c
 							t0 += t1
 							t0 = mem64[t0]
 							r_s0 := t0
-							// @loc core.hydro:1690
+							// @loc core.hydro:1692
 							if r_s0 ~= 0 then
-								// @loc core.hydro:1691
+								// @loc core.hydro:1693
 								t0 = mem64[stack + frame.l1]
 								t0 += 656
 								mem64[stack + frame.e0] = t0
@@ -5671,30 +5687,30 @@ struct JsFinRegData, layout=c
 								t1 := t0
 								t0 = 0
 								mem64[t1] = t0
-								// @loc core.hydro:1692
+								// @loc core.hydro:1694
 								t0 := r_s2
 								t0 += 2
 								t0 <<= 4
 								r_s3 := t0
-								// @loc core.hydro:1693
+								// @loc core.hydro:1695
 								.L72:
 								if r_s0 == 0 then
 									goto .L73
 								end
-								// @loc core.hydro:1694
+								// @loc core.hydro:1696
 								t0 := r_s0
 								t0 += 16
 								r_s1 := t0
-								// @loc core.hydro:1695
+								// @loc core.hydro:1697
 								t0 = mem64[r_s1]
 								r_s1 := t0
-								// @loc core.hydro:1696
+								// @loc core.hydro:1698
 								a0 := r_s4
 								t0 := r_s0
 								a1 := t0
 								a2 := r_s3
 								invoke _coalesce_and_bin_block
-								// @loc core.hydro:1697
+								// @loc core.hydro:1699
 								r_s0 := r_s1
 								goto .L72
 								.L73:
@@ -5708,17 +5724,17 @@ struct JsFinRegData, layout=c
 						ret
 					end
 
-				// @hydro-local _release_empty_segments vm *VmState core.hydro 1703 1 1 0 8 7
-				// @hydro-local _release_empty_segments prev *HeapSegment core.hydro 1707 0 0 16 8 2
-				// @hydro-local _release_empty_segments seg *HeapSegment core.hydro 1708 1 0 0 8 6
-				// @hydro-local _release_empty_segments nx *HeapSegment core.hydro 1710 1 3 0 8 6
-				// @hydro-local _release_empty_segments freed bool core.hydro 1711 0 0 24 1 2
-				// @hydro-local _release_empty_segments sbase u64 core.hydro 1713 1 2 0 8 6
-				// @hydro-local _release_empty_segments send u64 core.hydro 1714 1 4 0 8 6
-				// @hydro-local _release_empty_segments first *BlockHeader core.hydro 1716 1 4 0 8 6
-				// @hydro-local _release_empty_segments usable u64 core.hydro 1717 0 0 32 8 2
-				// @hydro-local _release_empty_segments _ u64 core.hydro 1730 1 2 0 8 6
-				// @loc core.hydro:1703
+				// @hydro-local _release_empty_segments vm *VmState core.hydro 1705 1 1 0 8 7
+				// @hydro-local _release_empty_segments prev *HeapSegment core.hydro 1709 0 0 16 8 2
+				// @hydro-local _release_empty_segments seg *HeapSegment core.hydro 1710 1 0 0 8 6
+				// @hydro-local _release_empty_segments nx *HeapSegment core.hydro 1712 1 3 0 8 6
+				// @hydro-local _release_empty_segments freed bool core.hydro 1713 0 0 24 1 2
+				// @hydro-local _release_empty_segments sbase u64 core.hydro 1715 1 2 0 8 6
+				// @hydro-local _release_empty_segments send u64 core.hydro 1716 1 4 0 8 6
+				// @hydro-local _release_empty_segments first *BlockHeader core.hydro 1718 1 4 0 8 6
+				// @hydro-local _release_empty_segments usable u64 core.hydro 1719 0 0 32 8 2
+				// @hydro-local _release_empty_segments _ u64 core.hydro 1732 1 2 0 8 6
+				// @loc core.hydro:1705
 				align 4
 				_release_empty_segments:
 					do
@@ -5728,31 +5744,31 @@ struct JsFinRegData, layout=c
 						let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
 						frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, l1: u64, l4: u64, l8: u64), align 16
 							r_s1 := a0
-							// @loc core.hydro:1704
+							// @loc core.hydro:1706
 							t0 = mem64[r_s1 + 56]
 							if t0 == 0 then
-								// @loc core.hydro:1705
+								// @loc core.hydro:1707
 								goto .L74
 							end
-							// @loc core.hydro:1707
+							// @loc core.hydro:1709
 							t0 = 0
 							mem64[stack + frame.l1] = t0
-							// @loc core.hydro:1708
+							// @loc core.hydro:1710
 							t0 = mem64[r_s1]
 							r_s0 := t0
-							// @loc core.hydro:1709
+							// @loc core.hydro:1711
 							.L75:
 							t0 := r_s0
 							if t0 == 0 then
 								goto .L76
 							end
-							// @loc core.hydro:1710
+							// @loc core.hydro:1712
 							t0 = mem64[r_s0]
 							r_s3 := t0
-							// @loc core.hydro:1711
+							// @loc core.hydro:1713
 							t0 = 0
 							mem64[stack + frame.l4] = t0
-							// @loc core.hydro:1712
+							// @loc core.hydro:1714
 							t0 = mem32[r_s0 + 24]
 							if t0 == 0 then
 								goto .L77
@@ -5762,15 +5778,15 @@ struct JsFinRegData, layout=c
 							if t0 <u t1 then
 								goto .L77
 							end
-							// @loc core.hydro:1713
+							// @loc core.hydro:1715
 							t0 = mem64[r_s0 + 8]
 							r_s2 := t0
-							// @loc core.hydro:1714
+							// @loc core.hydro:1716
 							t0 := r_s2
 							t1 = mem64[r_s0 + 16]
 							t0 += t1
 							r_s4 := t0
-							// @loc core.hydro:1715
+							// @loc core.hydro:1717
 							t0 = mem64[r_s1 + 728]
 							if t0 <u r_s2 then
 								goto .L79
@@ -5780,18 +5796,18 @@ struct JsFinRegData, layout=c
 								goto .L78
 							end
 							.L79:
-							// @loc core.hydro:1716
+							// @loc core.hydro:1718
 							t0 := r_s2
 							t0 += 32
 							r_s4 := t0
-							// @loc core.hydro:1717
+							// @loc core.hydro:1719
 							t0 = mem64[r_s0 + 16]
 							t0 -= 32
 							t0 -= 16
 							movi @t1, 18446744073709551600
 							t0 &= t1
 							mem64[stack + frame.l8] = t0
-							// @loc core.hydro:1718
+							// @loc core.hydro:1720
 							t0 = mem64[r_s4]
 							t0 &= 1
 							if t0 ~= 0 then
@@ -5804,28 +5820,28 @@ struct JsFinRegData, layout=c
 							if t0 ~= t1 then
 								goto .L80
 							end
-							// @loc core.hydro:1719
+							// @loc core.hydro:1721
 							a0 := r_s1
 							a1 := r_s4
 							invoke _free_list_remove
-							// @loc core.hydro:1720
+							// @loc core.hydro:1722
 							t0 = mem64[stack + frame.l1]
 							if t0 ~= 0 then
-								// @loc core.hydro:1721
+								// @loc core.hydro:1723
 								t0 = mem64[stack + frame.l1]
 								t1 := t0
 								t0 := r_s3
 								mem64[t1] = t0
 							else
-								// @loc core.hydro:1723
+								// @loc core.hydro:1725
 								t0 := r_s3
 								mem64[r_s1] = t0
 							end
-							// @loc core.hydro:1725
+							// @loc core.hydro:1727
 							t0 = mem64[r_s1 + 24]
 							t1 = mem64[r_s0 + 16]
 							if t0 >=u t1 then
-								// @loc core.hydro:1726
+								// @loc core.hydro:1728
 								t0 := r_s1
 								t0 += 24
 								mem64[stack + frame.e0] = t0
@@ -5838,11 +5854,11 @@ struct JsFinRegData, layout=c
 								t1 = mem64[stack + frame.e0]
 								mem64[t1] = t0
 							else
-								// @loc core.hydro:1728
+								// @loc core.hydro:1730
 								t0 = 0
 								mem64[r_s1 + 24] = t0
 							end
-							// @loc core.hydro:1730
+							// @loc core.hydro:1732
 							t0 = mem64[r_s1 + 56]
 							a0 := t0
 							t0 = mem64[r_s1 + 64]
@@ -5853,22 +5869,22 @@ struct JsFinRegData, layout=c
 							invoke rt.call3
 							t0 := r0
 							r_s2 := t0
-							// @loc core.hydro:1731
+							// @loc core.hydro:1733
 							t0 = 1
 							mem64[stack + frame.l4] = t0
 							.L80:
 							.L78:
 							.L77:
-							// @loc core.hydro:1735
+							// @loc core.hydro:1737
 							t0 = mem64[stack + frame.l4]
 							if t0 ~= 0 then
 								goto .L81
 							end
-							// @loc core.hydro:1736
+							// @loc core.hydro:1738
 							t0 := r_s0
 							mem64[stack + frame.l1] = t0
 							.L81:
-							// @loc core.hydro:1738
+							// @loc core.hydro:1740
 							r_s0 := r_s3
 							goto .L75
 							.L76:
@@ -5877,14 +5893,14 @@ struct JsFinRegData, layout=c
 						ret
 					end
 
-				// @hydro-local raw_free vm *VmState core.hydro 1742 1 0 0 8 7
-				// @hydro-local raw_free ptr *u8 core.hydro 1742 1 2 0 8 7
-				// @hydro-local raw_free blk *BlockHeader core.hydro 1746 1 3 0 8 6
-				// @hydro-local raw_free sz u64 core.hydro 1747 1 1 0 8 6
-				// @hydro-local raw_free idx u64 core.hydro 1755 0 0 8 8 2
-				// @hydro-local raw_free ts *TimerState core.hydro 1756 1 4 0 8 6
-				// @hydro-local raw_free pnext *u64 core.hydro 1757 1 2 0 8 6
-				// @loc core.hydro:1742
+				// @hydro-local raw_free vm *VmState core.hydro 1744 1 0 0 8 7
+				// @hydro-local raw_free ptr *u8 core.hydro 1744 1 2 0 8 7
+				// @hydro-local raw_free blk *BlockHeader core.hydro 1748 1 3 0 8 6
+				// @hydro-local raw_free sz u64 core.hydro 1749 1 1 0 8 6
+				// @hydro-local raw_free idx u64 core.hydro 1757 0 0 8 8 2
+				// @hydro-local raw_free ts *TimerState core.hydro 1758 1 4 0 8 6
+				// @hydro-local raw_free pnext *u64 core.hydro 1759 1 2 0 8 6
+				// @loc core.hydro:1744
 				align 4
 				raw_free:
 					do
@@ -5895,35 +5911,35 @@ struct JsFinRegData, layout=c
 						frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, l4: u64), align 16
 							r_s0 := a0
 							r_s2 := a1
-							// @loc core.hydro:1743
+							// @loc core.hydro:1745
 							t0 := r_s2
 							if t0 == 0 then
-								// @loc core.hydro:1744
+								// @loc core.hydro:1746
 								goto .L82
 							end
-							// @loc core.hydro:1746
+							// @loc core.hydro:1748
 							t0 := r_s2
 							t0 -= 16
 							r_s3 := t0
-							// @loc core.hydro:1747
+							// @loc core.hydro:1749
 							t0 = mem64[r_s3]
 							movi @t1, 18446744073709551600
 							t0 &= t1
 							r_s1 := t0
-							// @loc core.hydro:1748
+							// @loc core.hydro:1750
 							t0 = mem64[r_s0 + 16]
 							if t0 >=u r_s1 then
-								// @loc core.hydro:1749
+								// @loc core.hydro:1751
 								t0 = mem64[r_s0 + 16]
 								t1 := r_s1
 								t0 -= t1
 								mem64[r_s0 + 16] = t0
 							else
-								// @loc core.hydro:1751
+								// @loc core.hydro:1753
 								t0 = 0
 								mem64[r_s0 + 16] = t0
 							end
-							// @loc core.hydro:1754
+							// @loc core.hydro:1756
 							if r_s1 >u 256 then
 								goto .L83
 							end
@@ -5931,18 +5947,18 @@ struct JsFinRegData, layout=c
 							if t0 == 0 then
 								goto .L83
 							end
-							// @loc core.hydro:1755
+							// @loc core.hydro:1757
 							t0 := r_s1
 							t0 -= 32
 							t0 >>= 4
 							mem64[stack + frame.l4] = t0
-							// @loc core.hydro:1756
+							// @loc core.hydro:1758
 							t0 = mem64[r_s0 + 680]
 							r_s4 := t0
-							// @loc core.hydro:1757
+							// @loc core.hydro:1759
 							t0 := r_s2
 							r_s2 := t0
-							// @loc core.hydro:1758
+							// @loc core.hydro:1760
 							t0 := r_s4
 							t0 += 656
 							mem64[stack + frame.e0] = t0
@@ -5952,7 +5968,7 @@ struct JsFinRegData, layout=c
 							t0 += t1
 							t0 = mem64[t0]
 							mem64[r_s2] = t0
-							// @loc core.hydro:1759
+							// @loc core.hydro:1761
 							t0 := r_s4
 							t0 += 656
 							mem64[stack + frame.e0] = t0
@@ -5964,15 +5980,15 @@ struct JsFinRegData, layout=c
 							t0 := r_s3
 							t1 = mem64[stack + frame.e0]
 							mem64[t1] = t0
-							// @loc core.hydro:1760
+							// @loc core.hydro:1762
 							t0 = mem64[r_s4 + 776]
 							t1 := r_s1
 							t0 += t1
 							mem64[r_s4 + 776] = t0
-							// @loc core.hydro:1761
+							// @loc core.hydro:1763
 							goto .L82
 							.L83:
-							// @loc core.hydro:1763
+							// @loc core.hydro:1765
 							a0 := r_s0
 							a1 := r_s3
 							a2 := r_s1
@@ -5982,15 +5998,15 @@ struct JsFinRegData, layout=c
 						ret
 					end
 
-				// @hydro-local _batch_carve_fastbin_160 vm *VmState core.hydro 1766 2 0 0 8 7
-				// @hydro-local _batch_carve_fastbin_160 ts *TimerState core.hydro 1767 1 1 0 8 6
-				// @hydro-local _batch_carve_fastbin_160 addr u64 core.hydro 1777 2 3 0 8 6
-				// @hydro-local _batch_carve_fastbin_160 head u64 core.hydro 1778 2 1 0 8 6
-				// @hydro-local _batch_carve_fastbin_160 i u64 core.hydro 1779 1 0 0 8 4
-				// @hydro-local _batch_carve_fastbin_160 blk *BlockHeader core.hydro 1780 2 2 0 8 6
-				// @hydro-local _batch_carve_fastbin_160 pnext *u64 core.hydro 1783 2 2 0 8 6
-				// @hydro-local _batch_carve_fastbin_160 tail *BlockHeader core.hydro 1790 2 2 0 8 6
-				// @loc core.hydro:1766
+				// @hydro-local _batch_carve_fastbin_160 vm *VmState core.hydro 1768 2 0 0 8 7
+				// @hydro-local _batch_carve_fastbin_160 ts *TimerState core.hydro 1769 1 1 0 8 6
+				// @hydro-local _batch_carve_fastbin_160 addr u64 core.hydro 1779 2 3 0 8 6
+				// @hydro-local _batch_carve_fastbin_160 head u64 core.hydro 1780 2 1 0 8 6
+				// @hydro-local _batch_carve_fastbin_160 i u64 core.hydro 1781 1 0 0 8 4
+				// @hydro-local _batch_carve_fastbin_160 blk *BlockHeader core.hydro 1782 2 2 0 8 6
+				// @hydro-local _batch_carve_fastbin_160 pnext *u64 core.hydro 1785 2 2 0 8 6
+				// @hydro-local _batch_carve_fastbin_160 tail *BlockHeader core.hydro 1792 2 2 0 8 6
+				// @loc core.hydro:1768
 				align 4
 				_batch_carve_fastbin_160:
 					do
@@ -5999,10 +6015,10 @@ struct JsFinRegData, layout=c
 						let t0 @ abi.t0, t1 @ abi.t1
 						let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s5 @ abi.arg0, r_s6 @ abi.arg1, r_s7 @ abi.arg2, r_s8 @ abi.arg3
 						frame save abi.s0, abi.s1, locals(e0: u64), align 16
-							// @loc core.hydro:1767
+							// @loc core.hydro:1769
 							t0 = mem64[r_s5 + 680]
 							r_s1 := t0
-							// @loc core.hydro:1768
+							// @loc core.hydro:1770
 							t0 := r_s1
 							if t0 == 0 then
 								goto .L86
@@ -6018,64 +6034,64 @@ struct JsFinRegData, layout=c
 								goto .L85
 							end
 							.L86:
-							// @loc core.hydro:1769
+							// @loc core.hydro:1771
 							goto .L84
 							.L85:
-							// @loc core.hydro:1771
+							// @loc core.hydro:1773
 							t0 = mem64[r_s5 + 736]
 							t1 = mem64[r_s5 + 728]
 							t0 -= t1
 							t1 = 5152
 							if t0 <u t1 then
-								// @loc core.hydro:1772
+								// @loc core.hydro:1774
 								goto .L84
 							end
-							// @loc core.hydro:1774
+							// @loc core.hydro:1776
 							t0 = mem64[r_s5 + 16]
 							t1 = 5120
 							t0 += t1
 							t1 = mem64[r_s5 + 32]
 							if t0 >=u t1 then
-								// @loc core.hydro:1775
+								// @loc core.hydro:1777
 								goto .L84
 							end
-							// @loc core.hydro:1777
+							// @loc core.hydro:1779
 							t0 = mem64[r_s5 + 728]
 							r_s8 := t0
-							// @loc core.hydro:1778
+							// @loc core.hydro:1780
 							r_s6 = 0
-							// @loc core.hydro:1779
+							// @loc core.hydro:1781
 							t0 = 0
 							r_s0 := t0
 							.L87:
 							if r_s0 >=u 32 then
 								goto .L89
 							end
-							// @loc core.hydro:1780
+							// @loc core.hydro:1782
 							t0 := r_s8
 							r_s7 := t0
-							// @loc core.hydro:1781
+							// @loc core.hydro:1783
 							t0 = 163
 							mem64[r_s7] = t0
-							// @loc core.hydro:1782
+							// @loc core.hydro:1784
 							t0 = 160
 							mem64[r_s7 + 8] = t0
-							// @loc core.hydro:1783
+							// @loc core.hydro:1785
 							t0 := r_s8
 							t0 += 16
 							r_s7 := t0
-							// @loc core.hydro:1784
+							// @loc core.hydro:1786
 							t0 := r_s6
 							mem64[r_s7] = t0
-							// @loc core.hydro:1785
+							// @loc core.hydro:1787
 							r_s6 := r_s8
-							// @loc core.hydro:1786
+							// @loc core.hydro:1788
 							r_s8 += 160
 							.L88:
 							r_s0 += 1
 							goto .L87
 							.L89:
-							// @loc core.hydro:1788
+							// @loc core.hydro:1790
 							t0 := r_s1
 							t0 += 656
 							mem64[stack + frame.e0] = t0
@@ -6086,25 +6102,25 @@ struct JsFinRegData, layout=c
 							t1 := t0
 							t0 := r_s6
 							mem64[t1] = t0
-							// @loc core.hydro:1789
+							// @loc core.hydro:1791
 							t0 = mem64[r_s1 + 776]
 							t1 = 5120
 							t0 += t1
 							mem64[r_s1 + 776] = t0
-							// @loc core.hydro:1790
+							// @loc core.hydro:1792
 							t0 := r_s8
 							r_s7 := t0
-							// @loc core.hydro:1791
+							// @loc core.hydro:1793
 							t0 = mem64[r_s5 + 736]
 							t0 -= r_s8
 							t0 |= 1
 							t1 = 2
 							t0 |= t1
 							mem64[r_s7] = t0
-							// @loc core.hydro:1792
+							// @loc core.hydro:1794
 							t0 = 160
 							mem64[r_s7 + 8] = t0
-							// @loc core.hydro:1793
+							// @loc core.hydro:1795
 							t0 := r_s8
 							mem64[r_s5 + 728] = t0
 							.L84:
@@ -6112,23 +6128,23 @@ struct JsFinRegData, layout=c
 						ret
 					end
 
-				// @hydro-local raw_alloc_no_gc vm *VmState core.hydro 1797 1 0 0 8 7
-				// @hydro-local raw_alloc_no_gc bytes u64 core.hydro 1797 1 1 0 8 7
-				// @hydro-local raw_alloc_no_gc need u64 core.hydro 1798 1 1 0 8 6
-				// @hydro-local raw_alloc_no_gc idx u64 core.hydro 1804 1 4 0 8 6
-				// @hydro-local raw_alloc_no_gc ts *TimerState core.hydro 1805 1 2 0 8 6
-				// @hydro-local raw_alloc_no_gc head u64 core.hydro 1806 1 3 0 8 6
-				// @hydro-local raw_alloc_no_gc pnext *u64 core.hydro 1808 0 0 8 8 2
-				// @hydro-local raw_alloc_no_gc b u32 core.hydro 1817 1 3 0 4 6
-				// @hydro-local raw_alloc_no_gc cur *BlockHeader core.hydro 1819 1 2 0 8 6
-				// @hydro-local raw_alloc_no_gc node *FreeNode core.hydro 1820 1 4 0 8 6
-				// @hydro-local raw_alloc_no_gc next *BlockHeader core.hydro 1821 0 0 16 8 2
-				// @hydro-local raw_alloc_no_gc nnode *FreeNode core.hydro 1824 0 0 24 8 2
-				// @hydro-local raw_alloc_no_gc csz u64 core.hydro 1831 1 3 0 8 6
-				// @hydro-local raw_alloc_no_gc prev_used u64 core.hydro 1832 1 4 0 8 6
-				// @hydro-local raw_alloc_no_gc after *BlockHeader core.hydro 1834 1 4 0 8 6
-				// @hydro-local raw_alloc_no_gc p *u8 core.hydro 1841 1 2 0 8 6
-				// @loc core.hydro:1797
+				// @hydro-local raw_alloc_no_gc vm *VmState core.hydro 1799 1 0 0 8 7
+				// @hydro-local raw_alloc_no_gc bytes u64 core.hydro 1799 1 1 0 8 7
+				// @hydro-local raw_alloc_no_gc need u64 core.hydro 1800 1 1 0 8 6
+				// @hydro-local raw_alloc_no_gc idx u64 core.hydro 1806 1 4 0 8 6
+				// @hydro-local raw_alloc_no_gc ts *TimerState core.hydro 1807 1 2 0 8 6
+				// @hydro-local raw_alloc_no_gc head u64 core.hydro 1808 1 3 0 8 6
+				// @hydro-local raw_alloc_no_gc pnext *u64 core.hydro 1810 0 0 8 8 2
+				// @hydro-local raw_alloc_no_gc b u32 core.hydro 1819 1 3 0 4 6
+				// @hydro-local raw_alloc_no_gc cur *BlockHeader core.hydro 1821 1 2 0 8 6
+				// @hydro-local raw_alloc_no_gc node *FreeNode core.hydro 1822 1 4 0 8 6
+				// @hydro-local raw_alloc_no_gc next *BlockHeader core.hydro 1823 0 0 16 8 2
+				// @hydro-local raw_alloc_no_gc nnode *FreeNode core.hydro 1826 0 0 24 8 2
+				// @hydro-local raw_alloc_no_gc csz u64 core.hydro 1833 1 3 0 8 6
+				// @hydro-local raw_alloc_no_gc prev_used u64 core.hydro 1834 1 4 0 8 6
+				// @hydro-local raw_alloc_no_gc after *BlockHeader core.hydro 1836 1 4 0 8 6
+				// @hydro-local raw_alloc_no_gc p *u8 core.hydro 1843 1 2 0 8 6
+				// @loc core.hydro:1799
 				align 4
 				raw_alloc_no_gc:
 					do
@@ -6139,7 +6155,7 @@ struct JsFinRegData, layout=c
 						frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, l6: u64, l10: u64, l11: u64), align 16
 							r_s0 := a0
 							r_s1 := a1
-							// @loc core.hydro:1798
+							// @loc core.hydro:1800
 							t0 := r_s1
 							t0 += 16
 							mem64[stack + frame.e0] = t0
@@ -6147,12 +6163,12 @@ struct JsFinRegData, layout=c
 							movi @t1, 18446744073709551600
 							t0 &= t1
 							r_s1 := t0
-							// @loc core.hydro:1799
+							// @loc core.hydro:1801
 							if r_s1 <u 32 then
-								// @loc core.hydro:1800
+								// @loc core.hydro:1802
 								r_s1 = 32
 							end
-							// @loc core.hydro:1803
+							// @loc core.hydro:1805
 							if r_s1 >u 256 then
 								goto .L91
 							end
@@ -6160,15 +6176,15 @@ struct JsFinRegData, layout=c
 							if t0 == 0 then
 								goto .L91
 							end
-							// @loc core.hydro:1804
+							// @loc core.hydro:1806
 							t0 := r_s1
 							t0 -= 32
 							t0 >>= 4
 							r_s4 := t0
-							// @loc core.hydro:1805
+							// @loc core.hydro:1807
 							t0 = mem64[r_s0 + 680]
 							r_s2 := t0
-							// @loc core.hydro:1806
+							// @loc core.hydro:1808
 							t0 := r_s2
 							t0 += 656
 							mem64[stack + frame.e0] = t0
@@ -6178,13 +6194,13 @@ struct JsFinRegData, layout=c
 							t0 += t1
 							t0 = mem64[t0]
 							r_s3 := t0
-							// @loc core.hydro:1807
+							// @loc core.hydro:1809
 							if r_s3 ~= 0 then
-								// @loc core.hydro:1808
+								// @loc core.hydro:1810
 								t0 := r_s3
 								t0 += 16
 								mem64[stack + frame.l6] = t0
-								// @loc core.hydro:1809
+								// @loc core.hydro:1811
 								t0 := r_s2
 								t0 += 656
 								mem64[stack + frame.e0] = t0
@@ -6197,32 +6213,32 @@ struct JsFinRegData, layout=c
 								t0 = mem64[t0]
 								t1 = mem64[stack + frame.e0]
 								mem64[t1] = t0
-								// @loc core.hydro:1810
+								// @loc core.hydro:1812
 								t0 = mem64[r_s2 + 776]
 								t1 := r_s1
 								t0 -= t1
 								mem64[r_s2 + 776] = t0
-								// @loc core.hydro:1811
+								// @loc core.hydro:1813
 								t0 = mem64[r_s0 + 16]
 								t1 := r_s1
 								t0 += t1
 								mem64[r_s0 + 16] = t0
-								// @loc core.hydro:1812
+								// @loc core.hydro:1814
 								t0 := r_s3
 								t0 += 16
 								r0 := t0
 								goto .L90
 							end
 							.L91:
-							// @loc core.hydro:1816
+							// @loc core.hydro:1818
 							if r_s1 <=u 256 then
-								// @loc core.hydro:1817
+								// @loc core.hydro:1819
 								t0 := r_s1
 								t0 -= 32
 								t0 >>= 4
 								t0:32 := t0:32
 								r_s3 := t0
-								// @loc core.hydro:1818
+								// @loc core.hydro:1820
 								t0 = mem32[r_s0 + 668]
 								mem64[stack + frame.e0] = t0
 								t0 = 1
@@ -6237,7 +6253,7 @@ struct JsFinRegData, layout=c
 								t0 = mem64[stack + frame.e0]
 								t0:32 &= t1:32
 								if t0 ~= 0 then
-									// @loc core.hydro:1819
+									// @loc core.hydro:1821
 									t0 = mem64[r_s0 + 8]
 									mem64[stack + frame.e0] = t0
 									t0 := r_s3
@@ -6246,14 +6262,14 @@ struct JsFinRegData, layout=c
 									t0 += t1
 									t0 = mem64[t0]
 									r_s2 := t0
-									// @loc core.hydro:1820
+									// @loc core.hydro:1822
 									t0 := r_s2
 									t0 += 16
 									r_s4 := t0
-									// @loc core.hydro:1821
+									// @loc core.hydro:1823
 									t0 = mem64[r_s4]
 									mem64[stack + frame.l10] = t0
-									// @loc core.hydro:1822
+									// @loc core.hydro:1824
 									t0 = mem64[r_s0 + 8]
 									mem64[stack + frame.e0] = t0
 									t0 := r_s3
@@ -6264,21 +6280,21 @@ struct JsFinRegData, layout=c
 									t0 = mem64[stack + frame.l10]
 									t1 = mem64[stack + frame.e0]
 									mem64[t1] = t0
-									// @loc core.hydro:1823
+									// @loc core.hydro:1825
 									t0 = mem64[stack + frame.l10]
 									if t0 ~= 0 then
-										// @loc core.hydro:1824
+										// @loc core.hydro:1826
 										t0 = mem64[stack + frame.l10]
 										t0 += 16
 										mem64[stack + frame.l11] = t0
-										// @loc core.hydro:1825
+										// @loc core.hydro:1827
 										t0 += 8
 										mem64[stack + frame.e0] = t0
 										t0 = 0
 										t1 = mem64[stack + frame.e0]
 										mem64[t1] = t0
 									else
-										// @loc core.hydro:1827
+										// @loc core.hydro:1829
 										t0 = mem32[r_s0 + 668]
 										mem64[stack + frame.e0] = t0
 										t0 = 1
@@ -6295,81 +6311,81 @@ struct JsFinRegData, layout=c
 										t0:32 &= t1:32
 										mem32[r_s0 + 668] = t0
 									end
-									// @loc core.hydro:1829
+									// @loc core.hydro:1831
 									t0 = 0
 									mem64[r_s4] = t0
-									// @loc core.hydro:1830
+									// @loc core.hydro:1832
 									t0 = 0
 									mem64[r_s4 + 8] = t0
-									// @loc core.hydro:1831
+									// @loc core.hydro:1833
 									t0 = mem64[r_s2]
 									movi @t1, 18446744073709551600
 									t0 &= t1
 									r_s3 := t0
-									// @loc core.hydro:1832
+									// @loc core.hydro:1834
 									t0 = mem64[r_s2]
 									t1 = 2
 									t0 &= t1
 									r_s4 := t0
-									// @loc core.hydro:1833
+									// @loc core.hydro:1835
 									t0 := r_s3
 									t0 |= 1
 									t0 |= r_s4
 									mem64[r_s2] = t0
-									// @loc core.hydro:1834
+									// @loc core.hydro:1836
 									t0 := r_s2
 									t0 += r_s3
 									r_s4 := t0
-									// @loc core.hydro:1835
+									// @loc core.hydro:1837
 									t0 = mem64[r_s4]
 									t1 = 2
 									t0 |= t1
 									mem64[r_s4] = t0
-									// @loc core.hydro:1836
+									// @loc core.hydro:1838
 									t0 = mem64[r_s0 + 16]
 									t1 := r_s3
 									t0 += t1
 									mem64[r_s0 + 16] = t0
-									// @loc core.hydro:1837
+									// @loc core.hydro:1839
 									t0 := r_s2
 									t0 += 16
 									r0 := t0
 									goto .L90
 								end
 							end
-							// @loc core.hydro:1841
+							// @loc core.hydro:1843
 							a0 := r_s0
 							a1 := r_s1
 							invoke _alloc_from_bump
 							t0 := r0
 							r_s2 := t0
-							// @loc core.hydro:1842
+							// @loc core.hydro:1844
 							t0 := r_s2
 							if t0 ~= 0 then
-								// @loc core.hydro:1843
+								// @loc core.hydro:1845
 								if r_s1 == 160 then
-									// @loc core.hydro:1844
+									// @loc core.hydro:1846
 									a0 := r_s0
 									invoke _batch_carve_fastbin_160
 								end
-								// @loc core.hydro:1846
+								// @loc core.hydro:1848
 								r0 := r_s2
 								goto .L90
 							end
-							// @loc core.hydro:1849
+							// @loc core.hydro:1851
 							a0 := r_s0
 							a1 := r_s1
 							invoke _alloc_from_bins
 							t0 := r0
 							r_s2 := t0
-							// @loc core.hydro:1850
+							// @loc core.hydro:1852
 							t0 := r_s2
 							if t0 ~= 0 then
-								// @loc core.hydro:1851
+								// @loc core.hydro:1853
 								r0 := r_s2
 								goto .L90
 							end
-							// @loc core.hydro:1854
+							// @loc core.hydro:1856
 							t0 = mem64[r_s0 + 680]
 							if t0 == 0 then
 								goto .L92
@@ -6379,50 +6395,50 @@ struct JsFinRegData, layout=c
 							if t0 == 0 then
 								goto .L92
 							end
-							// @loc core.hydro:1855
+							// @loc core.hydro:1857
 							a0 := r_s0
 							invoke _consolidate_fastbins
-							// @loc core.hydro:1856
+							// @loc core.hydro:1858
 							a0 := r_s0
 							a1 := r_s1
 							invoke _alloc_from_bins
 							t0 := r0
 							r_s2 := t0
-							// @loc core.hydro:1857
+							// @loc core.hydro:1859
 							t0 := r_s2
 							if t0 ~= 0 then
-								// @loc core.hydro:1858
+								// @loc core.hydro:1860
 								r0 := r_s2
 								goto .L90
 							end
 							.L92:
-							// @loc core.hydro:1862
+							// @loc core.hydro:1864
 							a0 := r_s0
 							a1 := r_s1
 							invoke _try_grow_heap
 							t0 := r0
 							if t0 ~= 0 then
-								// @loc core.hydro:1863
+								// @loc core.hydro:1865
 								a0 := r_s0
 								a1 := r_s1
 								invoke _alloc_from_bump
 								t0 := r0
 								r_s2 := t0
-								// @loc core.hydro:1864
+								// @loc core.hydro:1866
 								t0 := r_s2
 								if t0 ~= 0 then
-									// @loc core.hydro:1865
+									// @loc core.hydro:1867
 									if r_s1 == 160 then
-										// @loc core.hydro:1866
+										// @loc core.hydro:1868
 										a0 := r_s0
 										invoke _batch_carve_fastbin_160
 									end
-									// @loc core.hydro:1868
+									// @loc core.hydro:1870
 									r0 := r_s2
 									goto .L90
 								end
 							end
-							// @loc core.hydro:1871
+							// @loc core.hydro:1873
 							t0 = 0
 							r0 := t0
 							.L90:
@@ -6430,13 +6446,13 @@ struct JsFinRegData, layout=c
 						ret
 					end
 
-				// @hydro-local raw_realloc_no_gc vm *VmState core.hydro 1874 1 2 0 8 7
-				// @hydro-local raw_realloc_no_gc ptr *u8 core.hydro 1874 1 3 0 8 7
-				// @hydro-local raw_realloc_no_gc old_bytes u64 core.hydro 1874 1 1 0 8 7
-				// @hydro-local raw_realloc_no_gc new_bytes u64 core.hydro 1874 1 0 0 8 7
-				// @hydro-local raw_realloc_no_gc np *u8 core.hydro 1878 1 4 0 8 6
-				// @hydro-local raw_realloc_no_gc copy_n u64 core.hydro 1882 1 1 0 8 6
-				// @loc core.hydro:1874
+				// @hydro-local raw_realloc_no_gc vm *VmState core.hydro 1876 1 2 0 8 7
+				// @hydro-local raw_realloc_no_gc ptr *u8 core.hydro 1876 1 3 0 8 7
+				// @hydro-local raw_realloc_no_gc old_bytes u64 core.hydro 1876 1 1 0 8 7
+				// @hydro-local raw_realloc_no_gc new_bytes u64 core.hydro 1876 1 0 0 8 7
+				// @hydro-local raw_realloc_no_gc np *u8 core.hydro 1880 1 4 0 8 6
+				// @hydro-local raw_realloc_no_gc copy_n u64 core.hydro 1884 1 1 0 8 6
+				// @loc core.hydro:1876
 				align 4
 				raw_realloc_no_gc:
 					do
@@ -6449,38 +6465,38 @@ struct JsFinRegData, layout=c
 							r_s3 := a1
 							r_s1 := a2
 							r_s0 := a3
-							// @loc core.hydro:1875
+							// @loc core.hydro:1877
 							t0 := r_s3
 							if t0 == 0 then
-								// @loc core.hydro:1876
+								// @loc core.hydro:1878
 								a0 := r_s2
 								a1 := r_s0
 								invoke raw_alloc_no_gc
 								goto .L93
 							end
-							// @loc core.hydro:1878
+							// @loc core.hydro:1880
 							a0 := r_s2
 							a1 := r_s0
 							invoke raw_alloc_no_gc
 							t0 := r0
 							r_s4 := t0
-							// @loc core.hydro:1879
+							// @loc core.hydro:1881
 							t0 := r_s4
 							if t0 == 0 then
-								// @loc core.hydro:1880
+								// @loc core.hydro:1882
 								t0 = 0
 								r0 := t0
 								goto .L93
 							end
-							// @loc core.hydro:1882
-							// @loc core.hydro:1883
+							// @loc core.hydro:1884
+							// @loc core.hydro:1885
 							if r_s0 <u r_s1 then
-								// @loc core.hydro:1884
+								// @loc core.hydro:1886
 								r_s1 := r_s0
 							end
-							// @loc core.hydro:1886
+							// @loc core.hydro:1888
 							if r_s1 >u 0 then
-								// @loc core.hydro:1887
+								// @loc core.hydro:1889
 								a0 := r_s4
 								t0 := r_s3
 								a1 := t0
@@ -6489,19 +6505,19 @@ struct JsFinRegData, layout=c
 								invoke smem.copy
 								t0 := r0
 							end
-							// @loc core.hydro:1889
+							// @loc core.hydro:1891
 							a0 := r_s2
 							a1 := r_s3
 							invoke raw_free
-							// @loc core.hydro:1890
+							// @loc core.hydro:1892
 							r0 := r_s4
 							.L93:
 						end
 						ret
 					end
 
-				// @hydro-local gc_root_mark vm *VmState core.hydro 1897 2 0 0 8 7
-				// @loc core.hydro:1897
+				// @hydro-local gc_root_mark vm *VmState core.hydro 1899 2 0 0 8 7
+				// @loc core.hydro:1899
 				align 4
 				gc_root_mark:
 					do
@@ -6509,16 +6525,16 @@ struct JsFinRegData, layout=c
 						let r0 @ abi.ret0, r1 @ abi.ret1
 						let t0 @ abi.t0, t1 @ abi.t1
 						let r_s5 @ abi.arg0
-						// @loc core.hydro:1898
+						// @loc core.hydro:1900
 						t0 = mem32[r_s5 + 104]
 						r0 := t0
 						.L94:
 						ret
 					end
 
-				// @hydro-local gc_root_restore vm *VmState core.hydro 1901 2 0 0 8 7
-				// @hydro-local gc_root_restore mark u32 core.hydro 1901 2 1 0 4 7
-				// @loc core.hydro:1901
+				// @hydro-local gc_root_restore vm *VmState core.hydro 1903 2 0 0 8 7
+				// @hydro-local gc_root_restore mark u32 core.hydro 1903 2 1 0 4 7
+				// @loc core.hydro:1903
 				align 4
 				gc_root_restore:
 					do
@@ -6527,18 +6543,18 @@ struct JsFinRegData, layout=c
 						let t0 @ abi.t0, t1 @ abi.t1
 						let r_s5 @ abi.arg0, r_s6 @ abi.arg1
 						r_s6:32 := a1:32
-						// @loc core.hydro:1902
+						// @loc core.hydro:1904
 						t0 := r_s6
 						mem32[r_s5 + 104] = t0
 						.L95:
 						ret
 					end
 
-				// @hydro-local _gc_root_push_slow vm *VmState core.hydro 1905 1 0 0 8 7
-				// @hydro-local _gc_root_push_slow v u64 core.hydro 1905 1 3 0 8 7
-				// @hydro-local _gc_root_push_slow new_cap u32 core.hydro 1906 1 1 0 4 6
-				// @hydro-local _gc_root_push_slow np *u8 core.hydro 1910 1 2 0 8 6
-				// @loc core.hydro:1905
+				// @hydro-local _gc_root_push_slow vm *VmState core.hydro 1907 1 0 0 8 7
+				// @hydro-local _gc_root_push_slow v u64 core.hydro 1907 1 3 0 8 7
+				// @hydro-local _gc_root_push_slow new_cap u32 core.hydro 1908 1 1 0 4 6
+				// @hydro-local _gc_root_push_slow np *u8 core.hydro 1912 1 2 0 8 6
+				// @loc core.hydro:1907
 				align 4
 				_gc_root_push_slow:
 					do
@@ -6549,17 +6565,17 @@ struct JsFinRegData, layout=c
 						frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(e0: u64), align 16
 							r_s0 := a0
 							r_s3 := a1
-							// @loc core.hydro:1906
+							// @loc core.hydro:1908
 							r_s1 = 256
-							// @loc core.hydro:1907
+							// @loc core.hydro:1909
 							t0 = mem32[r_s0 + 108]
 							if t0 >u 0 then
-								// @loc core.hydro:1908
+								// @loc core.hydro:1910
 								t0 = mem32[r_s0 + 108]
 								t0:32 <<= 1
 								r_s1 := t0
 							end
-							// @loc core.hydro:1910
+							// @loc core.hydro:1912
 							a0 := r_s0
 							t0 = mem64[r_s0 + 96]
 							a1 := t0
@@ -6572,22 +6588,22 @@ struct JsFinRegData, layout=c
 							invoke raw_realloc_no_gc
 							t0 := r0
 							r_s2 := t0
-							// @loc core.hydro:1911
+							// @loc core.hydro:1913
 							t0 := r_s2
 							if t0 == 0 then
-								// @loc core.hydro:1912
+								// @loc core.hydro:1914
 								t0 = 1
 								mem32[r_s0 + 92] = t0
-								// @loc core.hydro:1913
+								// @loc core.hydro:1915
 								goto .L96
 							end
-							// @loc core.hydro:1915
+							// @loc core.hydro:1917
 							t0 := r_s2
 							mem64[r_s0 + 96] = t0
-							// @loc core.hydro:1916
+							// @loc core.hydro:1918
 							t0 := r_s1
 							mem32[r_s0 + 108] = t0
-							// @loc core.hydro:1917
+							// @loc core.hydro:1919
 							t0 = mem64[r_s0 + 96]
 							mem64[stack + frame.e0] = t0
 							t0 = mem32[r_s0 + 104]
@@ -6597,7 +6613,7 @@ struct JsFinRegData, layout=c
 							t1 := t0
 							t0 := r_s3
 							mem64[t1] = t0
-							// @loc core.hydro:1918
+							// @loc core.hydro:1920
 							t0 = mem32[r_s0 + 104]
 							t0:32 += 1
 							mem32[r_s0 + 104] = t0
@@ -6606,11 +6622,11 @@ struct JsFinRegData, layout=c
 						ret
 					end
 
-				// @hydro-local gc_root_push vm *VmState core.hydro 1921 1 0 0 8 7
-				// @hydro-local gc_root_push v u64 core.hydro 1921 1 1 0 8 7
-				// @hydro-local gc_root_push l u32 core.hydro 1925 1 2 0 4 6
-				// @hydro-local gc_root_push r *u64 core.hydro 1927 1 3 0 8 6
-				// @loc core.hydro:1921
+				// @hydro-local gc_root_push vm *VmState core.hydro 1923 1 0 0 8 7
+				// @hydro-local gc_root_push v u64 core.hydro 1923 1 1 0 8 7
+				// @hydro-local gc_root_push l u32 core.hydro 1927 1 2 0 4 6
+				// @hydro-local gc_root_push r *u64 core.hydro 1929 1 3 0 8 6
+				// @loc core.hydro:1923
 				align 4
 				gc_root_push:
 					do
@@ -6621,36 +6637,36 @@ struct JsFinRegData, layout=c
 						frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, align 16
 							r_s0 := a0
 							r_s1 := a1
-							// @loc core.hydro:1922
+							// @loc core.hydro:1924
 							t0 := r_s1
 							t0 >>= 48
 							t1 = 65531
 							if t0 <u t1 then
-								// @loc core.hydro:1923
+								// @loc core.hydro:1925
 								goto .L97
 							end
-							// @loc core.hydro:1925
+							// @loc core.hydro:1927
 							t0 = mem32[r_s0 + 104]
 							r_s2 := t0
-							// @loc core.hydro:1926
+							// @loc core.hydro:1928
 							t0 = mem32[r_s0 + 108]
 							if r_s2 <u t0 then
-								// @loc core.hydro:1927
+								// @loc core.hydro:1929
 								t0 = mem64[r_s0 + 96]
 								r_s3 := t0
-								// @loc core.hydro:1928
+								// @loc core.hydro:1930
 								t0 := r_s2
 								t1 := t0
 								t0 := r_s1
 								mem64[r_s3 + t1 * 8] = t0
-								// @loc core.hydro:1929
+								// @loc core.hydro:1931
 								t0 := r_s2
 								t0:32 += 1
 								mem32[r_s0 + 104] = t0
-								// @loc core.hydro:1930
+								// @loc core.hydro:1932
 								goto .L97
 							end
-							// @loc core.hydro:1932
+							// @loc core.hydro:1934
 							a0 := r_s0
 							a1 := r_s1
 							invoke _gc_root_push_slow
@@ -6659,12 +6675,12 @@ struct JsFinRegData, layout=c
 						ret
 					end
 
-				// @hydro-local _gc_root_push_slot_slow vm *VmState core.hydro 1935 1 0 0 8 7
-				// @hydro-local _gc_root_push_slot_slow v u64 core.hydro 1935 1 3 0 8 7
-				// @hydro-local _gc_root_push_slot_slow new_cap u32 core.hydro 1936 1 1 0 4 6
-				// @hydro-local _gc_root_push_slot_slow np *u8 core.hydro 1940 1 2 0 8 6
-				// @hydro-local _gc_root_push_slot_slow slot u64 core.hydro 1947 1 1 0 8 6
-				// @loc core.hydro:1935
+				// @hydro-local _gc_root_push_slot_slow vm *VmState core.hydro 1937 1 0 0 8 7
+				// @hydro-local _gc_root_push_slot_slow v u64 core.hydro 1937 1 3 0 8 7
+				// @hydro-local _gc_root_push_slot_slow new_cap u32 core.hydro 1938 1 1 0 4 6
+				// @hydro-local _gc_root_push_slot_slow np *u8 core.hydro 1942 1 2 0 8 6
+				// @hydro-local _gc_root_push_slot_slow slot u64 core.hydro 1949 1 1 0 8 6
+				// @loc core.hydro:1937
 				align 4
 				_gc_root_push_slot_slow:
 					do
@@ -6675,17 +6691,17 @@ struct JsFinRegData, layout=c
 						frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(e0: u64), align 16
 							r_s0 := a0
 							r_s3 := a1
-							// @loc core.hydro:1936
+							// @loc core.hydro:1938
 							r_s1 = 256
-							// @loc core.hydro:1937
+							// @loc core.hydro:1939
 							t0 = mem32[r_s0 + 108]
 							if t0 >u 0 then
-								// @loc core.hydro:1938
+								// @loc core.hydro:1940
 								t0 = mem32[r_s0 + 108]
 								t0:32 <<= 1
 								r_s1 := t0
 							end
-							// @loc core.hydro:1940
+							// @loc core.hydro:1942
 							a0 := r_s0
 							t0 = mem64[r_s0 + 96]
 							a1 := t0
@@ -6698,26 +6714,26 @@ struct JsFinRegData, layout=c
 							invoke raw_realloc_no_gc
 							t0 := r0
 							r_s2 := t0
-							// @loc core.hydro:1941
+							// @loc core.hydro:1943
 							t0 := r_s2
 							if t0 == 0 then
-								// @loc core.hydro:1942
+								// @loc core.hydro:1944
 								t0 = 1
 								mem32[r_s0 + 92] = t0
-								// @loc core.hydro:1943
+								// @loc core.hydro:1945
 								r0 = 0
 								goto .L98
 							end
-							// @loc core.hydro:1945
+							// @loc core.hydro:1947
 							t0 := r_s2
 							mem64[r_s0 + 96] = t0
-							// @loc core.hydro:1946
+							// @loc core.hydro:1948
 							t0 := r_s1
 							mem32[r_s0 + 108] = t0
-							// @loc core.hydro:1947
+							// @loc core.hydro:1949
 							t0 = mem32[r_s0 + 104]
 							r_s1 := t0
-							// @loc core.hydro:1948
+							// @loc core.hydro:1950
 							t0 = mem64[r_s0 + 96]
 							mem64[stack + frame.e0] = t0
 							t0 := r_s1
@@ -6727,22 +6743,22 @@ struct JsFinRegData, layout=c
 							t1 := t0
 							t0 := r_s3
 							mem64[t1] = t0
-							// @loc core.hydro:1949
+							// @loc core.hydro:1951
 							t0 = mem32[r_s0 + 104]
 							t0:32 += 1
 							mem32[r_s0 + 104] = t0
-							// @loc core.hydro:1950
+							// @loc core.hydro:1952
 							r0 := r_s1
 							.L98:
 						end
 						ret
 					end
 
-				// @hydro-local gc_root_push_slot vm *VmState core.hydro 1953 1 0 0 8 7
-				// @hydro-local gc_root_push_slot v u64 core.hydro 1953 1 2 0 8 7
-				// @hydro-local gc_root_push_slot l u32 core.hydro 1954 1 1 0 4 6
-				// @hydro-local gc_root_push_slot r *u64 core.hydro 1956 1 3 0 8 6
-				// @loc core.hydro:1953
+				// @hydro-local gc_root_push_slot vm *VmState core.hydro 1955 1 0 0 8 7
+				// @hydro-local gc_root_push_slot v u64 core.hydro 1955 1 2 0 8 7
+				// @hydro-local gc_root_push_slot l u32 core.hydro 1956 1 1 0 4 6
+				// @hydro-local gc_root_push_slot r *u64 core.hydro 1958 1 3 0 8 6
+				// @loc core.hydro:1955
 				align 4
 				gc_root_push_slot:
 					do
@@ -6753,30 +6769,30 @@ struct JsFinRegData, layout=c
 						frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, align 16
 							r_s0 := a0
 							r_s2 := a1
-							// @loc core.hydro:1954
+							// @loc core.hydro:1956
 							t0 = mem32[r_s0 + 104]
 							r_s1 := t0
-							// @loc core.hydro:1955
+							// @loc core.hydro:1957
 							t0 = mem32[r_s0 + 108]
 							if r_s1 <u t0 then
-								// @loc core.hydro:1956
+								// @loc core.hydro:1958
 								t0 = mem64[r_s0 + 96]
 								r_s3 := t0
-								// @loc core.hydro:1957
+								// @loc core.hydro:1959
 								t0 := r_s1
 								t1 := t0
 								t0 := r_s2
 								mem64[r_s3 + t1 * 8] = t0
-								// @loc core.hydro:1958
+								// @loc core.hydro:1960
 								t0 := r_s1
 								t0:32 += 1
 								mem32[r_s0 + 104] = t0
-								// @loc core.hydro:1959
+								// @loc core.hydro:1961
 								t0 := r_s1
 								r0 := t0
 								goto .L99
 							end
-							// @loc core.hydro:1961
+							// @loc core.hydro:1963
 							a0 := r_s0
 							a1 := r_s2
 							invoke _gc_root_push_slot_slow
@@ -6785,12 +6801,12 @@ struct JsFinRegData, layout=c
 						ret
 					end
 
-				// @hydro-local gc_root_push_obj vm *VmState core.hydro 1964 1 0 0 8 7
-				// @hydro-local gc_root_push_obj obj *JsObject core.hydro 1964 1 1 0 8 7
-				// @hydro-local gc_root_push_obj v u64 core.hydro 1968 1 2 0 8 6
-				// @hydro-local gc_root_push_obj l u32 core.hydro 1969 1 1 0 4 6
-				// @hydro-local gc_root_push_obj r *u64 core.hydro 1971 1 3 0 8 6
-				// @loc core.hydro:1964
+				// @hydro-local gc_root_push_obj vm *VmState core.hydro 1966 1 0 0 8 7
+				// @hydro-local gc_root_push_obj obj *JsObject core.hydro 1966 1 1 0 8 7
+				// @hydro-local gc_root_push_obj v u64 core.hydro 1970 1 2 0 8 6
+				// @hydro-local gc_root_push_obj l u32 core.hydro 1971 1 1 0 4 6
+				// @hydro-local gc_root_push_obj r *u64 core.hydro 1973 1 3 0 8 6
+				// @loc core.hydro:1966
 				align 4
 				gc_root_push_obj:
 					do
@@ -6801,41 +6817,41 @@ struct JsFinRegData, layout=c
 						frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, align 16
 							r_s0 := a0
 							r_s1 := a1
-							// @loc core.hydro:1965
+							// @loc core.hydro:1967
 							t0 := r_s1
 							if t0 == 0 then
-								// @loc core.hydro:1966
+								// @loc core.hydro:1968
 								goto .L100
 							end
-							// @loc core.hydro:1968
+							// @loc core.hydro:1970
 							t0 := r_s1
 							movi @t1, 281474976710655
 							t0 &= t1
 							movi @t1, 18446181123756130304
 							t0 |= t1
 							r_s2 := t0
-							// @loc core.hydro:1969
+							// @loc core.hydro:1971
 							t0 = mem32[r_s0 + 104]
 							r_s1 := t0
-							// @loc core.hydro:1970
+							// @loc core.hydro:1972
 							t0 = mem32[r_s0 + 108]
 							if r_s1 <u t0 then
-								// @loc core.hydro:1971
+								// @loc core.hydro:1973
 								t0 = mem64[r_s0 + 96]
 								r_s3 := t0
-								// @loc core.hydro:1972
+								// @loc core.hydro:1974
 								t0 := r_s1
 								t1 := t0
 								t0 := r_s2
 								mem64[r_s3 + t1 * 8] = t0
-								// @loc core.hydro:1973
+								// @loc core.hydro:1975
 								t0 := r_s1
 								t0:32 += 1
 								mem32[r_s0 + 104] = t0
-								// @loc core.hydro:1974
+								// @loc core.hydro:1976
 								goto .L100
 							end
-							// @loc core.hydro:1976
+							// @loc core.hydro:1978
 							a0 := r_s0
 							a1 := r_s2
 							invoke _gc_root_push_slow
@@ -6844,12 +6860,12 @@ struct JsFinRegData, layout=c
 						ret
 					end
 
-				// @hydro-local gc_root_push_str vm *VmState core.hydro 1979 1 0 0 8 7
-				// @hydro-local gc_root_push_str s *JsString core.hydro 1979 1 1 0 8 7
-				// @hydro-local gc_root_push_str v u64 core.hydro 1983 1 2 0 8 6
-				// @hydro-local gc_root_push_str l u32 core.hydro 1984 1 1 0 4 6
-				// @hydro-local gc_root_push_str r *u64 core.hydro 1986 1 3 0 8 6
-				// @loc core.hydro:1979
+				// @hydro-local gc_root_push_str vm *VmState core.hydro 1981 1 0 0 8 7
+				// @hydro-local gc_root_push_str s *JsString core.hydro 1981 1 1 0 8 7
+				// @hydro-local gc_root_push_str v u64 core.hydro 1985 1 2 0 8 6
+				// @hydro-local gc_root_push_str l u32 core.hydro 1986 1 1 0 4 6
+				// @hydro-local gc_root_push_str r *u64 core.hydro 1988 1 3 0 8 6
+				// @loc core.hydro:1981
 				align 4
 				gc_root_push_str:
 					do
@@ -6860,13 +6876,13 @@ struct JsFinRegData, layout=c
 						frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, align 16
 							r_s0 := a0
 							r_s1 := a1
-							// @loc core.hydro:1980
+							// @loc core.hydro:1982
 							t0 := r_s1
 							if t0 == 0 then
-								// @loc core.hydro:1981
+								// @loc core.hydro:1983
 								goto .L101
 							end
-							// @loc core.hydro:1983
+							// @loc core.hydro:1985
 							t0 := r_s1
 							if t0 == 0 then
 								movi @t0, 18444773748872577024
@@ -6879,28 +6895,28 @@ struct JsFinRegData, layout=c
 							t0 |= t1
 							.L102:
 							r_s2 := t0
-							// @loc core.hydro:1984
+							// @loc core.hydro:1986
 							t0 = mem32[r_s0 + 104]
 							r_s1 := t0
-							// @loc core.hydro:1985
+							// @loc core.hydro:1987
 							t0 = mem32[r_s0 + 108]
 							if r_s1 <u t0 then
-								// @loc core.hydro:1986
+								// @loc core.hydro:1988
 								t0 = mem64[r_s0 + 96]
 								r_s3 := t0
-								// @loc core.hydro:1987
+								// @loc core.hydro:1989
 								t0 := r_s1
 								t1 := t0
 								t0 := r_s2
 								mem64[r_s3 + t1 * 8] = t0
-								// @loc core.hydro:1988
+								// @loc core.hydro:1990
 								t0 := r_s1
 								t0:32 += 1
 								mem32[r_s0 + 104] = t0
-								// @loc core.hydro:1989
+								// @loc core.hydro:1991
 								goto .L101
 							end
-							// @loc core.hydro:1991
+							// @loc core.hydro:1993
 							a0 := r_s0
 							a1 := r_s2
 							invoke _gc_root_push_slow
@@ -6909,11 +6925,11 @@ struct JsFinRegData, layout=c
 						ret
 					end
 
-				// @hydro-local _gc_mark_obj vm *VmState core.hydro 2039 1 0 0 8 7
-				// @hydro-local _gc_mark_obj hdr *GcHeader core.hydro 2039 1 1 0 8 7
-				// @hydro-local _gc_mark_obj new_cap u32 core.hydro 2053 1 2 0 4 6
-				// @hydro-local _gc_mark_obj np *u8 core.hydro 2057 1 3 0 8 6
-				// @loc core.hydro:2039
+				// @hydro-local _gc_mark_obj vm *VmState core.hydro 2041 1 0 0 8 7
+				// @hydro-local _gc_mark_obj hdr *GcHeader core.hydro 2041 1 1 0 8 7
+				// @hydro-local _gc_mark_obj new_cap u32 core.hydro 2055 1 2 0 4 6
+				// @hydro-local _gc_mark_obj np *u8 core.hydro 2059 1 3 0 8 6
+				// @loc core.hydro:2041
 				align 4
 				_gc_mark_obj:
 					do
@@ -6924,22 +6940,22 @@ struct JsFinRegData, layout=c
 						frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(e0: u64), align 16
 							r_s0 := a0
 							r_s1 := a1
-							// @loc core.hydro:2040
+							// @loc core.hydro:2042
 							t0 := r_s1
 							if t0 == 0 then
-								// @loc core.hydro:2041
+								// @loc core.hydro:2043
 								goto .L103
 							end
-							// @loc core.hydro:2043
+							// @loc core.hydro:2045
 							t0 = mem8[r_s1 + 9]
 							if t0 ~= 0 then
-								// @loc core.hydro:2044
+								// @loc core.hydro:2046
 								goto .L103
 							end
-							// @loc core.hydro:2046
+							// @loc core.hydro:2048
 							t0 = 1
 							mem8[r_s1 + 9] = t0
-							// @loc core.hydro:2048
+							// @loc core.hydro:2050
 							t0 = mem8[r_s1 + 8]
 							if t0 == 1 then
 								goto .L105
@@ -6953,27 +6969,27 @@ struct JsFinRegData, layout=c
 								goto .L104
 							end
 							.L105:
-							// @loc core.hydro:2049
+							// @loc core.hydro:2051
 							t0 = 2
 							mem8[r_s1 + 9] = t0
-							// @loc core.hydro:2050
+							// @loc core.hydro:2052
 							goto .L103
 							.L104:
-							// @loc core.hydro:2052
+							// @loc core.hydro:2054
 							t0 = mem32[r_s0 + 120]
 							t1 = mem32[r_s0 + 124]
 							if t0 >=u t1 then
-								// @loc core.hydro:2053
+								// @loc core.hydro:2055
 								r_s2 = 256
-								// @loc core.hydro:2054
+								// @loc core.hydro:2056
 								t0 = mem32[r_s0 + 124]
 								if t0 >u 0 then
-									// @loc core.hydro:2055
+									// @loc core.hydro:2057
 									t0 = mem32[r_s0 + 124]
 									t0:32 <<= 1
 									r_s2 := t0
 								end
-								// @loc core.hydro:2057
+								// @loc core.hydro:2059
 								a0 := r_s0
 								t0 = mem64[r_s0 + 112]
 								a1 := t0
@@ -6986,31 +7002,31 @@ struct JsFinRegData, layout=c
 								invoke raw_realloc_no_gc
 								t0 := r0
 								r_s3 := t0
-								// @loc core.hydro:2058
+								// @loc core.hydro:2060
 								t0 := r_s3
 								if t0 ~= 0 then
-									// @loc core.hydro:2059
+									// @loc core.hydro:2061
 									t0 := r_s3
 									mem64[r_s0 + 112] = t0
-									// @loc core.hydro:2060
+									// @loc core.hydro:2062
 									t0 := r_s2
 									mem32[r_s0 + 124] = t0
 								else
-									// @loc core.hydro:2063
+									// @loc core.hydro:2065
 									t0 = mem64[r_s0 + 680]
 									if t0 ~= 0 then
-										// @loc core.hydro:2064
+										// @loc core.hydro:2066
 										t0 = mem64[r_s0 + 680]
 										t0 += 140
 										t1 := t0
 										t0 = 1
 										mem8[t1] = t0
 									end
-									// @loc core.hydro:2066
+									// @loc core.hydro:2068
 									goto .L103
 								end
 							end
-							// @loc core.hydro:2069
+							// @loc core.hydro:2071
 							t0 = mem64[r_s0 + 112]
 							mem64[stack + frame.e0] = t0
 							t0 = mem32[r_s0 + 120]
@@ -7020,7 +7036,7 @@ struct JsFinRegData, layout=c
 							t1 := t0
 							t0 := r_s1
 							mem64[t1] = t0
-							// @loc core.hydro:2070
+							// @loc core.hydro:2072
 							t0 = mem32[r_s0 + 120]
 							t0:32 += 1
 							mem32[r_s0 + 120] = t0
@@ -7029,10 +7045,10 @@ struct JsFinRegData, layout=c
 						ret
 					end
 
-				// @hydro-local _gc_mark_val vm *VmState core.hydro 2073 1 1 0 8 7
-				// @hydro-local _gc_mark_val v u64 core.hydro 2073 1 0 0 8 7
-				// @hydro-local _gc_mark_val h *GcHeader core.hydro 2075 1 0 0 8 6
-				// @loc core.hydro:2073
+				// @hydro-local _gc_mark_val vm *VmState core.hydro 2075 1 1 0 8 7
+				// @hydro-local _gc_mark_val v u64 core.hydro 2075 1 0 0 8 7
+				// @hydro-local _gc_mark_val h *GcHeader core.hydro 2077 1 0 0 8 6
+				// @loc core.hydro:2075
 				align 4
 				_gc_mark_val:
 					do
@@ -7043,15 +7059,15 @@ struct JsFinRegData, layout=c
 						frame save abi.lr, abi.s0, abi.s1, align 16
 							r_s1 := a0
 							r_s0 := a1
-							// @loc core.hydro:2074
+							// @loc core.hydro:2076
 							movi @t0, 18445336698825998336
 							if r_s0 >=u t0 then
-								// @loc core.hydro:2075
+								// @loc core.hydro:2077
 								t0 := r_s0
 								movi @t1, 281474976710655
 								t0 &= t1
 								r_s0 := t0
-								// @loc core.hydro:2076
+								// @loc core.hydro:2078
 								t0 := r_s0
 								if t0 == 0 then
 									goto .L107
@@ -7060,7 +7076,7 @@ struct JsFinRegData, layout=c
 								if t0 ~= 0 then
 									goto .L107
 								end
-								// @loc core.hydro:2077
+								// @loc core.hydro:2079
 								t0 = mem8[r_s0 + 8]
 								if t0 == 1 then
 									goto .L109
@@ -7074,12 +7090,12 @@ struct JsFinRegData, layout=c
 									goto .L108
 								end
 								.L109:
-								// @loc core.hydro:2078
+								// @loc core.hydro:2080
 								t0 = 2
 								mem8[r_s0 + 9] = t0
 								goto .L110
 								.L108:
-								// @loc core.hydro:2080
+								// @loc core.hydro:2082
 								a0 := r_s1
 								a1 := r_s0
 								invoke _gc_mark_obj
@@ -7091,99 +7107,99 @@ struct JsFinRegData, layout=c
 						ret
 					end
 
-				// @hydro-local _gc_trace_one vm *VmState core.hydro 2086 1 0 0 8 7
-				// @hydro-local _gc_trace_one hdr *GcHeader core.hydro 2086 0 0 16 8 3
-				// @hydro-local _gc_trace_one kind u8 core.hydro 2088 0 0 24 1 2
-				// @hydro-local _gc_trace_one obj *JsObject core.hydro 2090 1 3 0 8 6
-				// @hydro-local _gc_trace_one proto *GcHeader core.hydro 2091 1 1 0 8 6
-				// @hydro-local _gc_trace_one av u64 core.hydro 2095 1 1 0 8 6
-				// @hydro-local _gc_trace_one h *GcHeader core.hydro 2097 1 1 0 8 6
-				// @hydro-local _gc_trace_one cid u32 core.hydro 2106 1 2 0 4 6
-				// @hydro-local _gc_trace_one tbl *ShapeTable core.hydro 2108 0 0 32 8 2
-				// @hydro-local _gc_trace_one sid u32 core.hydro 2109 0 0 40 4 2
-				// @hydro-local _gc_trace_one descs *ShapeDesc core.hydro 2111 0 0 48 8 2
-				// @hydro-local _gc_trace_one cnt u8 core.hydro 2112 0 0 56 1 2
-				// @hydro-local _gc_trace_one in_vals *u64 core.hydro 2114 0 0 64 8 2
-				// @hydro-local _gc_trace_one i u64 core.hydro 2115 1 4 0 8 4
-				// @hydro-local _gc_trace_one v u64 core.hydro 2116 1 1 0 8 6
-				// @hydro-local _gc_trace_one h *GcHeader core.hydro 2118 1 1 0 8 6
-				// @hydro-local _gc_trace_one s u32 core.hydro 2129 0 0 72 4 2
-				// @hydro-local _gc_trace_one dcap u32 core.hydro 2130 0 0 80 4 2
-				// @hydro-local _gc_trace_one d *ShapeDesc core.hydro 2132 1 4 0 8 6
-				// @hydro-local _gc_trace_one dk u64 core.hydro 2137 1 1 0 8 6
-				// @hydro-local _gc_trace_one h *GcHeader core.hydro 2139 1 1 0 8 6
-				// @hydro-local _gc_trace_one props *PropEntry core.hydro 2158 0 0 88 8 2
-				// @hydro-local _gc_trace_one i u64 core.hydro 2159 0 0 96 8 0
-				// @hydro-local _gc_trace_one pe *PropEntry core.hydro 2160 1 4 0 8 6
-				// @hydro-local _gc_trace_one pk u64 core.hydro 2162 1 1 0 8 6
-				// @hydro-local _gc_trace_one h *GcHeader core.hydro 2164 1 1 0 8 6
-				// @hydro-local _gc_trace_one pv u64 core.hydro 2173 1 1 0 8 6
-				// @hydro-local _gc_trace_one h *GcHeader core.hydro 2175 1 1 0 8 6
-				// @hydro-local _gc_trace_one ps u64 core.hydro 2185 1 1 0 8 6
-				// @hydro-local _gc_trace_one h *GcHeader core.hydro 2187 1 1 0 8 6
-				// @hydro-local _gc_trace_one elems *u64 core.hydro 2201 0 0 104 8 2
-				// @hydro-local _gc_trace_one i u64 core.hydro 2202 1 4 0 8 4
-				// @hydro-local _gc_trace_one v u64 core.hydro 2203 1 1 0 8 6
-				// @hydro-local _gc_trace_one h *GcHeader core.hydro 2205 1 1 0 8 6
-				// @hydro-local _gc_trace_one fd *JsFuncData core.hydro 2219 1 1 0 8 6
-				// @hydro-local _gc_trace_one i u64 core.hydro 2230 1 4 0 8 4
-				// @hydro-local _gc_trace_one v u64 core.hydro 2231 0 0 112 8 2
-				// @hydro-local _gc_trace_one pd *JsPromiseData core.hydro 2238 1 1 0 8 6
-				// @hydro-local _gc_trace_one r *JsPromiseReaction core.hydro 2242 1 1 0 8 6
-				// @hydro-local _gc_trace_one pd *JsProxyData core.hydro 2252 1 1 0 8 6
-				// @hydro-local _gc_trace_one es *u64 core.hydro 2256 1 4 0 8 6
-				// @hydro-local _gc_trace_one ecnt u64 core.hydro 2257 0 0 120 8 2
-				// @hydro-local _gc_trace_one ei u64 core.hydro 2260 1 1 0 8 4
-				// @hydro-local _gc_trace_one env *JsEnv core.hydro 2285 1 2 0 8 6
-				// @hydro-local _gc_trace_one slots *u64 core.hydro 2293 1 4 0 8 6
-				// @hydro-local _gc_trace_one i u64 core.hydro 2294 1 3 0 8 4
-				// @hydro-local _gc_trace_one v u64 core.hydro 2295 1 1 0 8 6
-				// @hydro-local _gc_trace_one h *GcHeader core.hydro 2297 1 1 0 8 6
-				// @hydro-local _gc_trace_one names **JsString core.hydro 2309 1 4 0 8 6
-				// @hydro-local _gc_trace_one i u64 core.hydro 2310 1 3 0 8 4
-				// @hydro-local _gc_trace_one nh *GcHeader core.hydro 2311 1 1 0 8 6
-				// @hydro-local _gc_trace_one sym *JsSymbol core.hydro 2324 1 1 0 8 6
-				// @hydro-local _gc_trace_one pr *JsProto core.hydro 2331 1 2 0 8 6
-				// @hydro-local _gc_trace_one consts *u64 core.hydro 2337 1 4 0 8 6
-				// @hydro-local _gc_trace_one i u64 core.hydro 2338 1 3 0 8 4
-				// @hydro-local _gc_trace_one v u64 core.hydro 2339 1 1 0 8 6
-				// @hydro-local _gc_trace_one h *GcHeader core.hydro 2341 1 1 0 8 6
-				// @hydro-local _gc_trace_one vnames **JsString core.hydro 2353 1 4 0 8 6
-				// @hydro-local _gc_trace_one nvars u64 core.hydro 2354 0 0 128 8 2
-				// @hydro-local _gc_trace_one i u64 core.hydro 2355 1 3 0 8 4
-				// @hydro-local _gc_trace_one nh *GcHeader core.hydro 2356 1 1 0 8 6
-				// @hydro-local _gc_trace_one ics *PropIC core.hydro 2367 1 4 0 8 6
-				// @hydro-local _gc_trace_one i u64 core.hydro 2368 1 3 0 8 4
-				// @hydro-local _gc_trace_one v u64 core.hydro 2369 1 1 0 8 6
-				// @hydro-local _gc_trace_one h *GcHeader core.hydro 2371 1 1 0 8 6
-				// @hydro-local _gc_trace_one px *JsProxyData core.hydro 2385 1 1 0 8 6
-				// @hydro-local _gc_trace_one md *JsModuleData core.hydro 2391 1 1 0 8 6
-				// @hydro-local _gc_trace_one i u64 core.hydro 2405 1 2 0 8 4
-				// @hydro-local _gc_trace_one i u64 core.hydro 2411 1 2 0 8 4
-				// @hydro-local _gc_trace_one i u64 core.hydro 2418 1 2 0 8 4
-				// @hydro-local _gc_trace_one i u64 core.hydro 2423 1 2 0 8 4
-				// @hydro-local _gc_trace_one i u64 core.hydro 2430 1 2 0 8 4
-				// @hydro-local _gc_trace_one i u64 core.hydro 2437 1 2 0 8 4
-				// @hydro-local _gc_trace_one md *JsMapData core.hydro 2444 0 0 136 8 2
-				// @hydro-local _gc_trace_one entries *MapEntry core.hydro 2446 1 4 0 8 6
-				// @hydro-local _gc_trace_one i u64 core.hydro 2447 1 3 0 8 4
-				// @hydro-local _gc_trace_one me *MapEntry core.hydro 2448 1 2 0 8 6
-				// @hydro-local _gc_trace_one mk u64 core.hydro 2450 1 1 0 8 6
-				// @hydro-local _gc_trace_one h *GcHeader core.hydro 2452 1 1 0 8 6
-				// @hydro-local _gc_trace_one mv u64 core.hydro 2461 1 1 0 8 6
-				// @hydro-local _gc_trace_one h *GcHeader core.hydro 2463 1 1 0 8 6
-				// @hydro-local _gc_trace_one rl *JsRealm core.hydro 2478 1 1 0 8 6
-				// @hydro-local _gc_trace_one i u64 core.hydro 2519 1 2 0 8 4
-				// @hydro-local _gc_trace_one i u64 core.hydro 2529 1 2 0 8 4
-				// @hydro-local _gc_trace_one gd *JsGeneratorData core.hydro 2564 1 1 0 8 6
-				// @hydro-local _gc_trace_one i u64 core.hydro 2575 1 2 0 8 4
-				// @hydro-local _gc_trace_one i u64 core.hydro 2580 1 2 0 8 4
-				// @hydro-local _gc_trace_one req *AsyncGenReq core.hydro 2584 1 1 0 8 6
-				// @hydro-local _gc_trace_one re *_ReData core.hydro 2593 1 2 0 8 6
-				// @hydro-local _gc_trace_one i u64 core.hydro 2597 1 1 0 8 4
-				// @hydro-local _gc_trace_one fr *JsFinRegData core.hydro 2604 1 2 0 8 6
-				// @hydro-local _gc_trace_one i u64 core.hydro 2607 1 1 0 8 4
-				// @loc core.hydro:2086
+				// @hydro-local _gc_trace_one vm *VmState core.hydro 2088 1 0 0 8 7
+				// @hydro-local _gc_trace_one hdr *GcHeader core.hydro 2088 0 0 16 8 3
+				// @hydro-local _gc_trace_one kind u8 core.hydro 2090 0 0 24 1 2
+				// @hydro-local _gc_trace_one obj *JsObject core.hydro 2092 1 3 0 8 6
+				// @hydro-local _gc_trace_one proto *GcHeader core.hydro 2093 1 1 0 8 6
+				// @hydro-local _gc_trace_one av u64 core.hydro 2097 1 1 0 8 6
+				// @hydro-local _gc_trace_one h *GcHeader core.hydro 2099 1 1 0 8 6
+				// @hydro-local _gc_trace_one cid u32 core.hydro 2108 1 2 0 4 6
+				// @hydro-local _gc_trace_one tbl *ShapeTable core.hydro 2110 0 0 32 8 2
+				// @hydro-local _gc_trace_one sid u32 core.hydro 2111 0 0 40 4 2
+				// @hydro-local _gc_trace_one descs *ShapeDesc core.hydro 2113 0 0 48 8 2
+				// @hydro-local _gc_trace_one cnt u8 core.hydro 2114 0 0 56 1 2
+				// @hydro-local _gc_trace_one in_vals *u64 core.hydro 2116 0 0 64 8 2
+				// @hydro-local _gc_trace_one i u64 core.hydro 2117 1 4 0 8 4
+				// @hydro-local _gc_trace_one v u64 core.hydro 2118 1 1 0 8 6
+				// @hydro-local _gc_trace_one h *GcHeader core.hydro 2120 1 1 0 8 6
+				// @hydro-local _gc_trace_one s u32 core.hydro 2131 0 0 72 4 2
+				// @hydro-local _gc_trace_one dcap u32 core.hydro 2132 0 0 80 4 2
+				// @hydro-local _gc_trace_one d *ShapeDesc core.hydro 2134 1 4 0 8 6
+				// @hydro-local _gc_trace_one dk u64 core.hydro 2139 1 1 0 8 6
+				// @hydro-local _gc_trace_one h *GcHeader core.hydro 2141 1 1 0 8 6
+				// @hydro-local _gc_trace_one props *PropEntry core.hydro 2160 0 0 88 8 2
+				// @hydro-local _gc_trace_one i u64 core.hydro 2161 0 0 96 8 0
+				// @hydro-local _gc_trace_one pe *PropEntry core.hydro 2162 1 4 0 8 6
+				// @hydro-local _gc_trace_one pk u64 core.hydro 2164 1 1 0 8 6
+				// @hydro-local _gc_trace_one h *GcHeader core.hydro 2166 1 1 0 8 6
+				// @hydro-local _gc_trace_one pv u64 core.hydro 2175 1 1 0 8 6
+				// @hydro-local _gc_trace_one h *GcHeader core.hydro 2177 1 1 0 8 6
+				// @hydro-local _gc_trace_one ps u64 core.hydro 2187 1 1 0 8 6
+				// @hydro-local _gc_trace_one h *GcHeader core.hydro 2189 1 1 0 8 6
+				// @hydro-local _gc_trace_one elems *u64 core.hydro 2203 0 0 104 8 2
+				// @hydro-local _gc_trace_one i u64 core.hydro 2204 1 4 0 8 4
+				// @hydro-local _gc_trace_one v u64 core.hydro 2205 1 1 0 8 6
+				// @hydro-local _gc_trace_one h *GcHeader core.hydro 2207 1 1 0 8 6
+				// @hydro-local _gc_trace_one fd *JsFuncData core.hydro 2221 1 1 0 8 6
+				// @hydro-local _gc_trace_one i u64 core.hydro 2232 1 4 0 8 4
+				// @hydro-local _gc_trace_one v u64 core.hydro 2233 0 0 112 8 2
+				// @hydro-local _gc_trace_one pd *JsPromiseData core.hydro 2240 1 1 0 8 6
+				// @hydro-local _gc_trace_one r *JsPromiseReaction core.hydro 2244 1 1 0 8 6
+				// @hydro-local _gc_trace_one pd *JsProxyData core.hydro 2254 1 1 0 8 6
+				// @hydro-local _gc_trace_one es *u64 core.hydro 2258 1 4 0 8 6
+				// @hydro-local _gc_trace_one ecnt u64 core.hydro 2259 0 0 120 8 2
+				// @hydro-local _gc_trace_one ei u64 core.hydro 2262 1 1 0 8 4
+				// @hydro-local _gc_trace_one env *JsEnv core.hydro 2287 1 2 0 8 6
+				// @hydro-local _gc_trace_one slots *u64 core.hydro 2295 1 4 0 8 6
+				// @hydro-local _gc_trace_one i u64 core.hydro 2296 1 3 0 8 4
+				// @hydro-local _gc_trace_one v u64 core.hydro 2297 1 1 0 8 6
+				// @hydro-local _gc_trace_one h *GcHeader core.hydro 2299 1 1 0 8 6
+				// @hydro-local _gc_trace_one names **JsString core.hydro 2311 1 4 0 8 6
+				// @hydro-local _gc_trace_one i u64 core.hydro 2312 1 3 0 8 4
+				// @hydro-local _gc_trace_one nh *GcHeader core.hydro 2313 1 1 0 8 6
+				// @hydro-local _gc_trace_one sym *JsSymbol core.hydro 2326 1 1 0 8 6
+				// @hydro-local _gc_trace_one pr *JsProto core.hydro 2333 1 2 0 8 6
+				// @hydro-local _gc_trace_one consts *u64 core.hydro 2339 1 4 0 8 6
+				// @hydro-local _gc_trace_one i u64 core.hydro 2340 1 3 0 8 4
+				// @hydro-local _gc_trace_one v u64 core.hydro 2341 1 1 0 8 6
+				// @hydro-local _gc_trace_one h *GcHeader core.hydro 2343 1 1 0 8 6
+				// @hydro-local _gc_trace_one vnames **JsString core.hydro 2355 1 4 0 8 6
+				// @hydro-local _gc_trace_one nvars u64 core.hydro 2356 0 0 128 8 2
+				// @hydro-local _gc_trace_one i u64 core.hydro 2357 1 3 0 8 4
+				// @hydro-local _gc_trace_one nh *GcHeader core.hydro 2358 1 1 0 8 6
+				// @hydro-local _gc_trace_one ics *PropIC core.hydro 2369 1 4 0 8 6
+				// @hydro-local _gc_trace_one i u64 core.hydro 2370 1 3 0 8 4
+				// @hydro-local _gc_trace_one v u64 core.hydro 2371 1 1 0 8 6
+				// @hydro-local _gc_trace_one h *GcHeader core.hydro 2373 1 1 0 8 6
+				// @hydro-local _gc_trace_one px *JsProxyData core.hydro 2387 1 1 0 8 6
+				// @hydro-local _gc_trace_one md *JsModuleData core.hydro 2393 1 1 0 8 6
+				// @hydro-local _gc_trace_one i u64 core.hydro 2407 1 2 0 8 4
+				// @hydro-local _gc_trace_one i u64 core.hydro 2413 1 2 0 8 4
+				// @hydro-local _gc_trace_one i u64 core.hydro 2420 1 2 0 8 4
+				// @hydro-local _gc_trace_one i u64 core.hydro 2425 1 2 0 8 4
+				// @hydro-local _gc_trace_one i u64 core.hydro 2432 1 2 0 8 4
+				// @hydro-local _gc_trace_one i u64 core.hydro 2439 1 2 0 8 4
+				// @hydro-local _gc_trace_one md *JsMapData core.hydro 2446 0 0 136 8 2
+				// @hydro-local _gc_trace_one entries *MapEntry core.hydro 2448 1 4 0 8 6
+				// @hydro-local _gc_trace_one i u64 core.hydro 2449 1 3 0 8 4
+				// @hydro-local _gc_trace_one me *MapEntry core.hydro 2450 1 2 0 8 6
+				// @hydro-local _gc_trace_one mk u64 core.hydro 2452 1 1 0 8 6
+				// @hydro-local _gc_trace_one h *GcHeader core.hydro 2454 1 1 0 8 6
+				// @hydro-local _gc_trace_one mv u64 core.hydro 2463 1 1 0 8 6
+				// @hydro-local _gc_trace_one h *GcHeader core.hydro 2465 1 1 0 8 6
+				// @hydro-local _gc_trace_one rl *JsRealm core.hydro 2480 1 1 0 8 6
+				// @hydro-local _gc_trace_one i u64 core.hydro 2521 1 2 0 8 4
+				// @hydro-local _gc_trace_one i u64 core.hydro 2531 1 2 0 8 4
+				// @hydro-local _gc_trace_one gd *JsGeneratorData core.hydro 2566 1 1 0 8 6
+				// @hydro-local _gc_trace_one i u64 core.hydro 2577 1 2 0 8 4
+				// @hydro-local _gc_trace_one i u64 core.hydro 2582 1 2 0 8 4
+				// @hydro-local _gc_trace_one req *AsyncGenReq core.hydro 2586 1 1 0 8 6
+				// @hydro-local _gc_trace_one re *_ReData core.hydro 2595 1 2 0 8 6
+				// @hydro-local _gc_trace_one i u64 core.hydro 2599 1 1 0 8 4
+				// @hydro-local _gc_trace_one fr *JsFinRegData core.hydro 2606 1 2 0 8 6
+				// @hydro-local _gc_trace_one i u64 core.hydro 2609 1 1 0 8 4
+				// @loc core.hydro:2088
 				align 4
 				_gc_trace_one:
 					do
@@ -7194,25 +7210,25 @@ struct JsFinRegData, layout=c
 						frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, l1: u64, l2: u64, l8: u64, l9: u64, l10: u64, l11: u64, l12: u64, l16: u64, l17: u64, l21: u64, l22: u64, l30: u64, l36: u64, l41: u64, l58: u64, l73: u64), align 16
 							r_s0 := a0
 							mem64[stack + frame.l1] = a1
-							// @loc core.hydro:2087
+							// @loc core.hydro:2089
 							t0 := a1
 							t0 += 9
 							t1 := t0
 							t0 = 2
 							mem8[t1] = t0
-							// @loc core.hydro:2088
+							// @loc core.hydro:2090
 							t0 = mem64[stack + frame.l1]
 							t0 = mem8[t0 + 8]
 							mem64[stack + frame.l2] = t0
-							// @loc core.hydro:2089
+							// @loc core.hydro:2091
 							if t0 == 4 then
-								// @loc core.hydro:2090
+								// @loc core.hydro:2092
 								t0 = mem64[stack + frame.l1]
 								r_s3 := t0
-								// @loc core.hydro:2091
+								// @loc core.hydro:2093
 								t0 = mem64[r_s3 + 16]
 								r_s1 := t0
-								// @loc core.hydro:2092
+								// @loc core.hydro:2094
 								t0 := r_s1
 								if t0 == 0 then
 									goto .L112
@@ -7221,23 +7237,23 @@ struct JsFinRegData, layout=c
 								if t0 ~= 0 then
 									goto .L112
 								end
-								// @loc core.hydro:2093
+								// @loc core.hydro:2095
 								a0 := r_s0
 								a1 := r_s1
 								invoke _gc_mark_obj
 								.L112:
-								// @loc core.hydro:2095
+								// @loc core.hydro:2097
 								t0 = mem64[r_s3 + 48]
 								r_s1 := t0
-								// @loc core.hydro:2096
+								// @loc core.hydro:2098
 								movi @t0, 18445336698825998336
 								if r_s1 >=u t0 then
-									// @loc core.hydro:2097
+									// @loc core.hydro:2099
 									t0 := r_s1
 									movi @t1, 281474976710655
 									t0 &= t1
 									r_s1 := t0
-									// @loc core.hydro:2098
+									// @loc core.hydro:2100
 									t0 := r_s1
 									if t0 == 0 then
 										goto .L113
@@ -7246,7 +7262,7 @@ struct JsFinRegData, layout=c
 									if t0 ~= 0 then
 										goto .L113
 									end
-									// @loc core.hydro:2099
+									// @loc core.hydro:2101
 									t0 = mem8[r_s1 + 8]
 									if t0 == 1 then
 										goto .L115
@@ -7260,23 +7276,23 @@ struct JsFinRegData, layout=c
 										goto .L114
 									end
 									.L115:
-									// @loc core.hydro:2100
+									// @loc core.hydro:2102
 									t0 = 2
 									mem8[r_s1 + 9] = t0
 									goto .L116
 									.L114:
-									// @loc core.hydro:2102
+									// @loc core.hydro:2104
 									a0 := r_s0
 									a1 := r_s1
 									invoke _gc_mark_obj
 									.L116:
 									.L113:
 								end
-								// @loc core.hydro:2106
+								// @loc core.hydro:2108
 								t0 = mem64[stack + frame.l1]
 								t0 = mem32[t0 + 12]
 								r_s2 := t0
-								// @loc core.hydro:2107
+								// @loc core.hydro:2109
 								t0 = mem64[stack + frame.l1]
 								t0 = mem16[t0 + 10]
 								t1 = 256
@@ -7292,32 +7308,32 @@ struct JsFinRegData, layout=c
 								if t0 == 0 then
 									goto .L117
 								end
-								// @loc core.hydro:2108
+								// @loc core.hydro:2110
 								t0 = mem64[r_s0 + 688]
 								mem64[stack + frame.l8] = t0
-								// @loc core.hydro:2109
+								// @loc core.hydro:2111
 								t0 = mem32[r_s3 + 72]
 								mem64[stack + frame.l9] = t0
-								// @loc core.hydro:2110
+								// @loc core.hydro:2112
 								t0 = mem64[stack + frame.l8]
 								t0 = mem32[t0 + 24]
 								t1 := t0
 								t0 = mem64[stack + frame.l9]
 								if t0 <u t1 then
-									// @loc core.hydro:2111
+									// @loc core.hydro:2113
 									t0 = mem64[stack + frame.l8]
 									t0 = mem64[t0 + 8]
 									mem64[stack + frame.l10] = t0
-									// @loc core.hydro:2112
+									// @loc core.hydro:2114
 									t0 = mem64[stack + frame.l9]
 									t0 <<= 4
 									t1 = mem64[stack + frame.l10]
 									t0 += t1
 									t0 = mem8[t0 + 13]
 									mem64[stack + frame.l11] = t0
-									// @loc core.hydro:2113
+									// @loc core.hydro:2115
 									if t0 >u 0 then
-										// @loc core.hydro:2114
+										// @loc core.hydro:2116
 										t0 := r_s3
 										mem64[stack + frame.e0] = t0
 										t0 = 80
@@ -7325,7 +7341,7 @@ struct JsFinRegData, layout=c
 										t0 = mem64[stack + frame.e0]
 										t0 += t1
 										mem64[stack + frame.l12] = t0
-										// @loc core.hydro:2115
+										// @loc core.hydro:2117
 										t0 = 0
 										r_s4 := t0
 										t0 = mem64[stack + frame.l11]
@@ -7335,19 +7351,19 @@ struct JsFinRegData, layout=c
 										if r_s4 >=u t1 then
 											goto .L120
 										end
-										// @loc core.hydro:2116
+										// @loc core.hydro:2118
 										t1 = mem64[stack + frame.l12]
 										t0 = mem64[t1 + r_s4 * 8]
 										r_s1 := t0
-										// @loc core.hydro:2117
+										// @loc core.hydro:2119
 										movi @t0, 18445336698825998336
 										if r_s1 >=u t0 then
-											// @loc core.hydro:2118
+											// @loc core.hydro:2120
 											t0 := r_s1
 											movi @t1, 281474976710655
 											t0 &= t1
 											r_s1 := t0
-											// @loc core.hydro:2119
+											// @loc core.hydro:2121
 											t0 := r_s1
 											if t0 == 0 then
 												goto .L121
@@ -7356,7 +7372,7 @@ struct JsFinRegData, layout=c
 											if t0 ~= 0 then
 												goto .L121
 											end
-											// @loc core.hydro:2120
+											// @loc core.hydro:2122
 											t0 = mem8[r_s1 + 8]
 											if t0 == 1 then
 												goto .L123
@@ -7370,12 +7386,12 @@ struct JsFinRegData, layout=c
 												goto .L122
 											end
 											.L123:
-											// @loc core.hydro:2121
+											// @loc core.hydro:2123
 											t0 = 2
 											mem8[r_s1 + 9] = t0
 											goto .L124
 											.L122:
-											// @loc core.hydro:2123
+											// @loc core.hydro:2125
 											a0 := r_s0
 											a1 := r_s1
 											invoke _gc_mark_obj
@@ -7386,14 +7402,14 @@ struct JsFinRegData, layout=c
 										r_s4 += 1
 										goto .L118
 										.L120:
-										// @loc core.hydro:2129
+										// @loc core.hydro:2131
 										t0 = mem64[stack + frame.l9]
 										mem64[stack + frame.l16] = t0
-										// @loc core.hydro:2130
+										// @loc core.hydro:2132
 										t0 = mem64[stack + frame.l8]
 										t0 = mem32[t0 + 24]
 										mem64[stack + frame.l17] = t0
-										// @loc core.hydro:2131
+										// @loc core.hydro:2133
 										.L125:
 										t0 = mem64[stack + frame.l16]
 										if t0 == 0 then
@@ -7404,13 +7420,13 @@ struct JsFinRegData, layout=c
 										if t0 >=u t1 then
 											goto .L126
 										end
-										// @loc core.hydro:2132
+										// @loc core.hydro:2134
 										t0 = mem64[stack + frame.l16]
 										t0 <<= 4
 										t1 = mem64[stack + frame.l10]
 										t0 += t1
 										r_s4 := t0
-										// @loc core.hydro:2133
+										// @loc core.hydro:2135
 										t0 = mem8[r_s4 + 15]
 										if t0 ~= 0 then
 											goto .L128
@@ -7420,24 +7436,24 @@ struct JsFinRegData, layout=c
 											goto .L127
 										end
 										.L128:
-										// @loc core.hydro:2134
+										// @loc core.hydro:2136
 										goto .L126
 										.L127:
-										// @loc core.hydro:2136
+										// @loc core.hydro:2138
 										t0 = 1
 										mem8[r_s4 + 15] = t0
-										// @loc core.hydro:2137
+										// @loc core.hydro:2139
 										t0 = mem64[r_s4]
 										r_s1 := t0
-										// @loc core.hydro:2138
+										// @loc core.hydro:2140
 										movi @t0, 18445336698825998336
 										if r_s1 >=u t0 then
-											// @loc core.hydro:2139
+											// @loc core.hydro:2141
 											t0 := r_s1
 											movi @t1, 281474976710655
 											t0 &= t1
 											r_s1 := t0
-											// @loc core.hydro:2140
+											// @loc core.hydro:2142
 											t0 := r_s1
 											if t0 == 0 then
 												goto .L129
@@ -7446,7 +7462,7 @@ struct JsFinRegData, layout=c
 											if t0 ~= 0 then
 												goto .L129
 											end
-											// @loc core.hydro:2141
+											// @loc core.hydro:2143
 											t0 = mem8[r_s1 + 8]
 											if t0 == 1 then
 												goto .L131
@@ -7460,19 +7476,19 @@ struct JsFinRegData, layout=c
 												goto .L130
 											end
 											.L131:
-											// @loc core.hydro:2142
+											// @loc core.hydro:2144
 											t0 = 2
 											mem8[r_s1 + 9] = t0
 											goto .L132
 											.L130:
-											// @loc core.hydro:2144
+											// @loc core.hydro:2146
 											a0 := r_s0
 											a1 := r_s1
 											invoke _gc_mark_obj
 											.L132:
 											.L129:
 										end
-										// @loc core.hydro:2148
+										// @loc core.hydro:2150
 										t0 = mem32[r_s4 + 8]
 										mem64[stack + frame.l16] = t0
 										goto .L125
@@ -7480,7 +7496,7 @@ struct JsFinRegData, layout=c
 									end
 								end
 								.L117:
-								// @loc core.hydro:2154
+								// @loc core.hydro:2156
 								if r_s2 ~= 0 then
 									goto .L133
 								end
@@ -7496,16 +7512,16 @@ struct JsFinRegData, layout=c
 								if t0 ~= 0 then
 									goto .L133
 								end
-								// @loc core.hydro:2155
+								// @loc core.hydro:2157
 								goto .L111
 								.L133:
-								// @loc core.hydro:2157
+								// @loc core.hydro:2159
 								t0 = mem64[r_s3 + 24]
 								if t0 ~= 0 then
-									// @loc core.hydro:2158
+									// @loc core.hydro:2160
 									t0 = mem64[r_s3 + 24]
 									mem64[stack + frame.l21] = t0
-									// @loc core.hydro:2159
+									// @loc core.hydro:2161
 									t0 = 0
 									mem64[stack + frame.l22] = t0
 									t0 = mem32[r_s3 + 56]
@@ -7516,29 +7532,29 @@ struct JsFinRegData, layout=c
 									if t0 >=u t1 then
 										goto .L136
 									end
-									// @loc core.hydro:2160
+									// @loc core.hydro:2162
 									t0 = mem64[stack + frame.l22]
 									t0 <<= 5
 									t1 = mem64[stack + frame.l21]
 									t0 += t1
 									r_s4 := t0
-									// @loc core.hydro:2161
+									// @loc core.hydro:2163
 									t0 = mem32[r_s4 + 24]
 									t1 = 16
 									t0:32 &= t1:32
 									if t0 == 0 then
-										// @loc core.hydro:2162
+										// @loc core.hydro:2164
 										t0 = mem64[r_s4]
 										r_s1 := t0
-										// @loc core.hydro:2163
+										// @loc core.hydro:2165
 										movi @t0, 18445336698825998336
 										if r_s1 >=u t0 then
-											// @loc core.hydro:2164
+											// @loc core.hydro:2166
 											t0 := r_s1
 											movi @t1, 281474976710655
 											t0 &= t1
 											r_s1 := t0
-											// @loc core.hydro:2165
+											// @loc core.hydro:2167
 											t0 := r_s1
 											if t0 == 0 then
 												goto .L137
@@ -7547,7 +7563,7 @@ struct JsFinRegData, layout=c
 											if t0 ~= 0 then
 												goto .L137
 											end
-											// @loc core.hydro:2166
+											// @loc core.hydro:2168
 											t0 = mem8[r_s1 + 8]
 											if t0 == 1 then
 												goto .L139
@@ -7561,30 +7577,30 @@ struct JsFinRegData, layout=c
 												goto .L138
 											end
 											.L139:
-											// @loc core.hydro:2167
+											// @loc core.hydro:2169
 											t0 = 2
 											mem8[r_s1 + 9] = t0
 											goto .L140
 											.L138:
-											// @loc core.hydro:2169
+											// @loc core.hydro:2171
 											a0 := r_s0
 											a1 := r_s1
 											invoke _gc_mark_obj
 											.L140:
 											.L137:
 										end
-										// @loc core.hydro:2173
+										// @loc core.hydro:2175
 										t0 = mem64[r_s4 + 8]
 										r_s1 := t0
-										// @loc core.hydro:2174
+										// @loc core.hydro:2176
 										movi @t0, 18445336698825998336
 										if r_s1 >=u t0 then
-											// @loc core.hydro:2175
+											// @loc core.hydro:2177
 											t0 := r_s1
 											movi @t1, 281474976710655
 											t0 &= t1
 											r_s1 := t0
-											// @loc core.hydro:2176
+											// @loc core.hydro:2178
 											t0 := r_s1
 											if t0 == 0 then
 												goto .L141
@@ -7593,7 +7609,7 @@ struct JsFinRegData, layout=c
 											if t0 ~= 0 then
 												goto .L141
 											end
-											// @loc core.hydro:2177
+											// @loc core.hydro:2179
 											t0 = mem8[r_s1 + 8]
 											if t0 == 1 then
 												goto .L143
@@ -7607,35 +7623,35 @@ struct JsFinRegData, layout=c
 												goto .L142
 											end
 											.L143:
-											// @loc core.hydro:2178
+											// @loc core.hydro:2180
 											t0 = 2
 											mem8[r_s1 + 9] = t0
 											goto .L144
 											.L142:
-											// @loc core.hydro:2180
+											// @loc core.hydro:2182
 											a0 := r_s0
 											a1 := r_s1
 											invoke _gc_mark_obj
 											.L144:
 											.L141:
 										end
-										// @loc core.hydro:2184
+										// @loc core.hydro:2186
 										t0 = mem32[r_s4 + 24]
 										t1 = 8
 										t0:32 &= t1:32
 										if t0 ~= 0 then
-											// @loc core.hydro:2185
+											// @loc core.hydro:2187
 											t0 = mem64[r_s4 + 16]
 											r_s1 := t0
-											// @loc core.hydro:2186
+											// @loc core.hydro:2188
 											movi @t0, 18445336698825998336
 											if r_s1 >=u t0 then
-												// @loc core.hydro:2187
+												// @loc core.hydro:2189
 												t0 := r_s1
 												movi @t1, 281474976710655
 												t0 &= t1
 												r_s1 := t0
-												// @loc core.hydro:2188
+												// @loc core.hydro:2190
 												t0 := r_s1
 												if t0 == 0 then
 													goto .L145
@@ -7644,7 +7660,7 @@ struct JsFinRegData, layout=c
 												if t0 ~= 0 then
 													goto .L145
 												end
-												// @loc core.hydro:2189
+												// @loc core.hydro:2191
 												t0 = mem8[r_s1 + 8]
 												if t0 == 1 then
 													goto .L147
@@ -7658,12 +7674,12 @@ struct JsFinRegData, layout=c
 													goto .L146
 												end
 												.L147:
-												// @loc core.hydro:2190
+												// @loc core.hydro:2192
 												t0 = 2
 												mem8[r_s1 + 9] = t0
 												goto .L148
 												.L146:
-												// @loc core.hydro:2192
+												// @loc core.hydro:2194
 												a0 := r_s0
 												a1 := r_s1
 												invoke _gc_mark_obj
@@ -7679,13 +7695,13 @@ struct JsFinRegData, layout=c
 									goto .L134
 									.L136:
 								end
-								// @loc core.hydro:2200
+								// @loc core.hydro:2202
 								t0 = mem64[r_s3 + 32]
 								if t0 ~= 0 then
-									// @loc core.hydro:2201
+									// @loc core.hydro:2203
 									t0 = mem64[r_s3 + 32]
 									mem64[stack + frame.l30] = t0
-									// @loc core.hydro:2202
+									// @loc core.hydro:2204
 									t0 = 0
 									r_s4 := t0
 									t0 = mem32[r_s3 + 60]
@@ -7695,19 +7711,19 @@ struct JsFinRegData, layout=c
 									if r_s4 >=u t1 then
 										goto .L151
 									end
-									// @loc core.hydro:2203
+									// @loc core.hydro:2205
 									t1 = mem64[stack + frame.l30]
 									t0 = mem64[t1 + r_s4 * 8]
 									r_s1 := t0
-									// @loc core.hydro:2204
+									// @loc core.hydro:2206
 									movi @t0, 18445336698825998336
 									if r_s1 >=u t0 then
-										// @loc core.hydro:2205
+										// @loc core.hydro:2207
 										t0 := r_s1
 										movi @t1, 281474976710655
 										t0 &= t1
 										r_s1 := t0
-										// @loc core.hydro:2206
+										// @loc core.hydro:2208
 										t0 := r_s1
 										if t0 == 0 then
 											goto .L152
@@ -7716,7 +7732,7 @@ struct JsFinRegData, layout=c
 										if t0 ~= 0 then
 											goto .L152
 										end
-										// @loc core.hydro:2207
+										// @loc core.hydro:2209
 										t0 = mem8[r_s1 + 8]
 										if t0 == 1 then
 											goto .L154
@@ -7730,12 +7746,12 @@ struct JsFinRegData, layout=c
 											goto .L153
 										end
 										.L154:
-										// @loc core.hydro:2208
+										// @loc core.hydro:2210
 										t0 = 2
 										mem8[r_s1 + 9] = t0
 										goto .L155
 										.L153:
-										// @loc core.hydro:2210
+										// @loc core.hydro:2212
 										a0 := r_s0
 										a1 := r_s1
 										invoke _gc_mark_obj
@@ -7747,10 +7763,10 @@ struct JsFinRegData, layout=c
 									goto .L149
 									.L151:
 								end
-								// @loc core.hydro:2217
+								// @loc core.hydro:2219
 								t0 = mem64[r_s3 + 40]
 								if t0 ~= 0 then
-									// @loc core.hydro:2218
+									// @loc core.hydro:2220
 									if r_s2 == 2 then
 										goto .L157
 									end
@@ -7764,10 +7780,10 @@ struct JsFinRegData, layout=c
 										goto .L156
 									end
 									.L157:
-									// @loc core.hydro:2219
+									// @loc core.hydro:2221
 									t0 = mem64[r_s3 + 40]
 									r_s1 := t0
-									// @loc core.hydro:2220
+									// @loc core.hydro:2222
 									t0 = mem64[r_s1]
 									if t0 == 0 then
 										goto .L158
@@ -7782,7 +7798,7 @@ struct JsFinRegData, layout=c
 									a1 := t0
 									invoke _gc_mark_obj
 									.L158:
-									// @loc core.hydro:2221
+									// @loc core.hydro:2223
 									t0 = mem64[r_s1 + 8]
 									if t0 == 0 then
 										goto .L159
@@ -7797,7 +7813,7 @@ struct JsFinRegData, layout=c
 									a1 := t0
 									invoke _gc_mark_obj
 									.L159:
-									// @loc core.hydro:2222
+									// @loc core.hydro:2224
 									t0 = mem64[r_s1 + 16]
 									if t0 == 0 then
 										goto .L160
@@ -7812,7 +7828,7 @@ struct JsFinRegData, layout=c
 									a1 := t0
 									invoke _gc_mark_obj
 									.L160:
-									// @loc core.hydro:2223
+									// @loc core.hydro:2225
 									t0 = mem64[r_s1 + 56]
 									if t0 == 0 then
 										goto .L161
@@ -7827,7 +7843,7 @@ struct JsFinRegData, layout=c
 									a1 := t0
 									invoke _gc_mark_obj
 									.L161:
-									// @loc core.hydro:2224
+									// @loc core.hydro:2226
 									t0 = mem64[r_s1 + 64]
 									if t0 == 0 then
 										goto .L162
@@ -7842,7 +7858,7 @@ struct JsFinRegData, layout=c
 									a1 := t0
 									invoke _gc_mark_obj
 									.L162:
-									// @loc core.hydro:2225
+									// @loc core.hydro:2227
 									t0 = mem64[r_s1 + 72]
 									if t0 == 0 then
 										goto .L163
@@ -7857,20 +7873,20 @@ struct JsFinRegData, layout=c
 									a1 := t0
 									invoke _gc_mark_obj
 									.L163:
-									// @loc core.hydro:2226
+									// @loc core.hydro:2228
 									t0 = mem64[r_s1 + 24]
 									movi @t1, 18445336698825998336
 									if t0 >=u t1 then
-										// @loc core.hydro:2227
+										// @loc core.hydro:2229
 										a0 := r_s0
 										t0 = mem64[r_s1 + 24]
 										a1 := t0
 										invoke _gc_mark_val
 									end
-									// @loc core.hydro:2229
+									// @loc core.hydro:2231
 									t0 = mem64[r_s1 + 32]
 									if t0 ~= 0 then
-										// @loc core.hydro:2230
+										// @loc core.hydro:2232
 										t0 = 0
 										r_s4 := t0
 										t0 = mem32[r_s1 + 40]
@@ -7880,14 +7896,14 @@ struct JsFinRegData, layout=c
 										if r_s4 >=u t1 then
 											goto .L166
 										end
-										// @loc core.hydro:2231
+										// @loc core.hydro:2233
 										t0 = mem64[r_s1 + 32]
 										t0 = mem64[t0 + r_s4 * 8]
 										mem64[stack + frame.l36] = t0
-										// @loc core.hydro:2232
+										// @loc core.hydro:2234
 										movi @t1, 18445336698825998336
 										if t0 >=u t1 then
-											// @loc core.hydro:2233
+											// @loc core.hydro:2235
 											a0 := r_s0
 											a1 = mem64[stack + frame.l36]
 											invoke _gc_mark_val
@@ -7899,31 +7915,31 @@ struct JsFinRegData, layout=c
 									end
 									goto .L167
 									.L156:
-									// @loc core.hydro:2237
+									// @loc core.hydro:2239
 									if r_s2 == 13 then
-										// @loc core.hydro:2238
+										// @loc core.hydro:2240
 										t0 = mem64[r_s3 + 40]
 										r_s1 := t0
-										// @loc core.hydro:2239
+										// @loc core.hydro:2241
 										t0 = mem64[r_s1 + 8]
 										movi @t1, 18445336698825998336
 										if t0 >=u t1 then
-											// @loc core.hydro:2240
+											// @loc core.hydro:2242
 											a0 := r_s0
 											t0 = mem64[r_s1 + 8]
 											a1 := t0
 											invoke _gc_mark_val
 										end
-										// @loc core.hydro:2242
+										// @loc core.hydro:2244
 										t0 = mem64[r_s1 + 16]
 										r_s1 := t0
-										// @loc core.hydro:2243
+										// @loc core.hydro:2245
 										.L168:
 										t0 := r_s1
 										if t0 == 0 then
 											goto .L169
 										end
-										// @loc core.hydro:2244
+										// @loc core.hydro:2246
 										t0 = mem64[r_s1 + 8]
 										movi @t1, 18445336698825998336
 										if t0 >=u t1 then
@@ -7932,7 +7948,7 @@ struct JsFinRegData, layout=c
 											a1 := t0
 											invoke _gc_mark_val
 										end
-										// @loc core.hydro:2245
+										// @loc core.hydro:2247
 										t0 = mem64[r_s1 + 16]
 										movi @t1, 18445336698825998336
 										if t0 >=u t1 then
@@ -7941,7 +7957,7 @@ struct JsFinRegData, layout=c
 											a1 := t0
 											invoke _gc_mark_val
 										end
-										// @loc core.hydro:2246
+										// @loc core.hydro:2248
 										t0 = mem64[r_s1 + 24]
 										if t0 == 0 then
 											goto .L170
@@ -7951,53 +7967,53 @@ struct JsFinRegData, layout=c
 										if t0 ~= 0 then
 											goto .L170
 										end
-										// @loc core.hydro:2247
+										// @loc core.hydro:2249
 										a0 := r_s0
 										t0 = mem64[r_s1 + 24]
 										a1 := t0
 										invoke _gc_mark_obj
 										.L170:
-										// @loc core.hydro:2249
+										// @loc core.hydro:2251
 										t0 = mem64[r_s1]
 										r_s1 := t0
 										goto .L168
 										.L169:
 									else
-										// @loc core.hydro:2251
+										// @loc core.hydro:2253
 										if r_s2 == 24 then
-											// @loc core.hydro:2252
+											// @loc core.hydro:2254
 											t0 = mem64[r_s3 + 40]
 											r_s1 := t0
-											// @loc core.hydro:2253
+											// @loc core.hydro:2255
 											a0 := r_s0
 											t0 = mem64[r_s1 + 16]
 											a1 := t0
 											invoke _gc_mark_obj
-											// @loc core.hydro:2254
+											// @loc core.hydro:2256
 											a0 := r_s0
 											t0 = mem64[r_s1 + 24]
 											a1 := t0
 											invoke _gc_mark_obj
 										else
-											// @loc core.hydro:2255
+											// @loc core.hydro:2257
 											if r_s2 == 10 then
-												// @loc core.hydro:2256
+												// @loc core.hydro:2258
 												t0 = mem64[r_s3 + 40]
 												r_s4 := t0
-												// @loc core.hydro:2257
+												// @loc core.hydro:2259
 												t0 = mem64[r_s4]
 												mem64[stack + frame.l41] = t0
-												// @loc core.hydro:2258
+												// @loc core.hydro:2260
 												a0 := r_s0
 												t0 = mem64[r_s4 + 8]
 												a1 := t0
 												invoke _gc_mark_obj
-												// @loc core.hydro:2259
+												// @loc core.hydro:2261
 												a0 := r_s0
 												t0 = mem64[r_s4 + 16]
 												a1 := t0
 												invoke _gc_mark_obj
-												// @loc core.hydro:2260
+												// @loc core.hydro:2262
 												t0 = 0
 												r_s1 := t0
 												t0 = mem64[stack + frame.l41]
@@ -8007,7 +8023,7 @@ struct JsFinRegData, layout=c
 												if r_s1 >=u t1 then
 													goto .L173
 												end
-												// @loc core.hydro:2261
+												// @loc core.hydro:2263
 												a0 := r_s0
 												t0 := r_s1
 												t0 += 3
@@ -8019,7 +8035,7 @@ struct JsFinRegData, layout=c
 												goto .L171
 												.L173:
 											else
-												// @loc core.hydro:2263
+												// @loc core.hydro:2265
 												if r_s2 == 14 then
 													goto .L175
 												end
@@ -8027,14 +8043,14 @@ struct JsFinRegData, layout=c
 													goto .L174
 												end
 												.L175:
-												// @loc core.hydro:2264
+												// @loc core.hydro:2266
 												a0 := r_s0
 												t0 = mem64[r_s3 + 40]
 												a1 := t0
 												invoke _gc_mark_obj
 												goto .L176
 												.L174:
-												// @loc core.hydro:2265
+												// @loc core.hydro:2267
 												if r_s2 == 16 then
 													goto .L178
 												end
@@ -8048,14 +8064,14 @@ struct JsFinRegData, layout=c
 													goto .L177
 												end
 												.L178:
-												// @loc core.hydro:2266
+												// @loc core.hydro:2268
 												a0 := r_s0
 												t0 = mem64[r_s3 + 40]
 												a1 := t0
 												invoke _gc_mark_obj
 												goto .L179
 												.L177:
-												// @loc core.hydro:2267
+												// @loc core.hydro:2269
 												if r_s2 == 20 then
 													goto .L181
 												end
@@ -8066,14 +8082,14 @@ struct JsFinRegData, layout=c
 													goto .L180
 												end
 												.L181:
-												// @loc core.hydro:2268
+												// @loc core.hydro:2270
 												a0 := r_s0
 												t0 = mem64[r_s3 + 40]
 												a1 := t0
 												invoke _gc_mark_obj
 												goto .L182
 												.L180:
-												// @loc core.hydro:2269
+												// @loc core.hydro:2271
 												if r_s2 == 25 then
 													goto .L184
 												end
@@ -8081,14 +8097,14 @@ struct JsFinRegData, layout=c
 													goto .L183
 												end
 												.L184:
-												// @loc core.hydro:2270
+												// @loc core.hydro:2272
 												a0 := r_s0
 												t0 = mem64[r_s3 + 40]
 												a1 := t0
 												invoke _gc_mark_obj
 												goto .L185
 												.L183:
-												// @loc core.hydro:2271
+												// @loc core.hydro:2273
 												if r_s2 == 23 then
 													goto .L187
 												end
@@ -8099,14 +8115,14 @@ struct JsFinRegData, layout=c
 													goto .L186
 												end
 												.L187:
-												// @loc core.hydro:2273
+												// @loc core.hydro:2275
 												a0 := r_s0
 												t0 = mem64[r_s3 + 40]
 												a1 := t0
 												invoke _gc_mark_obj
 												goto .L188
 												.L186:
-												// @loc core.hydro:2274
+												// @loc core.hydro:2276
 												if r_s2 == 27 then
 													goto .L190
 												end
@@ -8123,14 +8139,14 @@ struct JsFinRegData, layout=c
 													goto .L189
 												end
 												.L190:
-												// @loc core.hydro:2276
+												// @loc core.hydro:2278
 												a0 := r_s0
 												t0 = mem64[r_s3 + 40]
 												a1 := t0
 												invoke _gc_mark_obj
 												goto .L191
 												.L189:
-												// @loc core.hydro:2277
+												// @loc core.hydro:2279
 												if r_s2 <u 42 then
 													goto .L194
 												end
@@ -8145,7 +8161,7 @@ struct JsFinRegData, layout=c
 													goto .L192
 												end
 												.L193:
-												// @loc core.hydro:2279
+												// @loc core.hydro:2281
 												a0 := r_s0
 												t0 = mem64[r_s3 + 40]
 												a1 := t0
@@ -8162,16 +8178,16 @@ struct JsFinRegData, layout=c
 									end
 									.L167:
 								end
-								// @loc core.hydro:2282
+								// @loc core.hydro:2284
 								goto .L111
 							end
-							// @loc core.hydro:2284
+							// @loc core.hydro:2286
 							t0 = mem64[stack + frame.l2]
 							if t0 == 5 then
-								// @loc core.hydro:2285
+								// @loc core.hydro:2287
 								t0 = mem64[stack + frame.l1]
 								r_s2 := t0
-								// @loc core.hydro:2286
+								// @loc core.hydro:2288
 								t0 = mem64[r_s2 + 16]
 								if t0 == 0 then
 									goto .L195
@@ -8181,13 +8197,13 @@ struct JsFinRegData, layout=c
 								if t0 ~= 0 then
 									goto .L195
 								end
-								// @loc core.hydro:2287
+								// @loc core.hydro:2289
 								a0 := r_s0
 								t0 = mem64[r_s2 + 16]
 								a1 := t0
 								invoke _gc_mark_obj
 								.L195:
-								// @loc core.hydro:2289
+								// @loc core.hydro:2291
 								t0 = mem64[r_s2 + 40]
 								if t0 == 0 then
 									goto .L196
@@ -8197,19 +8213,19 @@ struct JsFinRegData, layout=c
 								if t0 ~= 0 then
 									goto .L196
 								end
-								// @loc core.hydro:2290
+								// @loc core.hydro:2292
 								a0 := r_s0
 								t0 = mem64[r_s2 + 40]
 								a1 := t0
 								invoke _gc_mark_obj
 								.L196:
-								// @loc core.hydro:2292
+								// @loc core.hydro:2294
 								t0 = mem64[r_s2 + 24]
 								if t0 ~= 0 then
-									// @loc core.hydro:2293
+									// @loc core.hydro:2295
 									t0 = mem64[r_s2 + 24]
 									r_s4 := t0
-									// @loc core.hydro:2294
+									// @loc core.hydro:2296
 									t0 = 0
 									r_s3 := t0
 									t0 = mem32[r_s2 + 48]
@@ -8219,18 +8235,18 @@ struct JsFinRegData, layout=c
 									if r_s3 >=u t1 then
 										goto .L199
 									end
-									// @loc core.hydro:2295
+									// @loc core.hydro:2297
 									t0 = mem64[r_s4 + r_s3 * 8]
 									r_s1 := t0
-									// @loc core.hydro:2296
+									// @loc core.hydro:2298
 									movi @t0, 18445336698825998336
 									if r_s1 >=u t0 then
-										// @loc core.hydro:2297
+										// @loc core.hydro:2299
 										t0 := r_s1
 										movi @t1, 281474976710655
 										t0 &= t1
 										r_s1 := t0
-										// @loc core.hydro:2298
+										// @loc core.hydro:2300
 										t0 := r_s1
 										if t0 == 0 then
 											goto .L200
@@ -8239,7 +8255,7 @@ struct JsFinRegData, layout=c
 										if t0 ~= 0 then
 											goto .L200
 										end
-										// @loc core.hydro:2299
+										// @loc core.hydro:2301
 										t0 = mem8[r_s1 + 8]
 										if t0 == 1 then
 											goto .L202
@@ -8253,12 +8269,12 @@ struct JsFinRegData, layout=c
 											goto .L201
 										end
 										.L202:
-										// @loc core.hydro:2300
+										// @loc core.hydro:2302
 										t0 = 2
 										mem8[r_s1 + 9] = t0
 										goto .L203
 										.L201:
-										// @loc core.hydro:2302
+										// @loc core.hydro:2304
 										a0 := r_s0
 										a1 := r_s1
 										invoke _gc_mark_obj
@@ -8270,13 +8286,13 @@ struct JsFinRegData, layout=c
 									goto .L197
 									.L199:
 								end
-								// @loc core.hydro:2308
+								// @loc core.hydro:2310
 								t0 = mem64[r_s2 + 32]
 								if t0 ~= 0 then
-									// @loc core.hydro:2309
+									// @loc core.hydro:2311
 									t0 = mem64[r_s2 + 32]
 									r_s4 := t0
-									// @loc core.hydro:2310
+									// @loc core.hydro:2312
 									t0 = 0
 									r_s3 := t0
 									t0 = mem32[r_s2 + 48]
@@ -8286,10 +8302,10 @@ struct JsFinRegData, layout=c
 									if r_s3 >=u t1 then
 										goto .L206
 									end
-									// @loc core.hydro:2311
+									// @loc core.hydro:2313
 									t0 = mem64[r_s4 + r_s3 * 8]
 									r_s1 := t0
-									// @loc core.hydro:2312
+									// @loc core.hydro:2314
 									t0 := r_s1
 									if t0 == 0 then
 										goto .L207
@@ -8298,14 +8314,14 @@ struct JsFinRegData, layout=c
 									if t0 ~= 0 then
 										goto .L207
 									end
-									// @loc core.hydro:2313
+									// @loc core.hydro:2315
 									t0 = mem8[r_s1 + 8]
 									if t0 == 1 then
-										// @loc core.hydro:2314
+										// @loc core.hydro:2316
 										t0 = 2
 										mem8[r_s1 + 9] = t0
 									else
-										// @loc core.hydro:2316
+										// @loc core.hydro:2318
 										a0 := r_s0
 										a1 := r_s1
 										invoke _gc_mark_obj
@@ -8316,16 +8332,16 @@ struct JsFinRegData, layout=c
 									goto .L204
 									.L206:
 								end
-								// @loc core.hydro:2321
+								// @loc core.hydro:2323
 								goto .L111
 							end
-							// @loc core.hydro:2323
+							// @loc core.hydro:2325
 							t0 = mem64[stack + frame.l2]
 							if t0 == 2 then
-								// @loc core.hydro:2324
+								// @loc core.hydro:2326
 								t0 = mem64[stack + frame.l1]
 								r_s1 := t0
-								// @loc core.hydro:2325
+								// @loc core.hydro:2327
 								t0 = mem64[r_s1 + 16]
 								if t0 == 0 then
 									goto .L208
@@ -8335,23 +8351,23 @@ struct JsFinRegData, layout=c
 								if t0 ~= 0 then
 									goto .L208
 								end
-								// @loc core.hydro:2326
+								// @loc core.hydro:2328
 								t0 = mem64[r_s1 + 16]
 								t0 += 9
 								t1 := t0
 								t0 = 2
 								mem8[t1] = t0
 								.L208:
-								// @loc core.hydro:2328
+								// @loc core.hydro:2330
 								goto .L111
 							end
-							// @loc core.hydro:2330
+							// @loc core.hydro:2332
 							t0 = mem64[stack + frame.l2]
 							if t0 == 6 then
-								// @loc core.hydro:2331
+								// @loc core.hydro:2333
 								t0 = mem64[stack + frame.l1]
 								r_s2 := t0
-								// @loc core.hydro:2332
+								// @loc core.hydro:2334
 								t0 = mem64[r_s2 + 56]
 								if t0 == 0 then
 									goto .L209
@@ -8367,7 +8383,7 @@ struct JsFinRegData, layout=c
 								t0 = 2
 								mem8[t1] = t0
 								.L209:
-								// @loc core.hydro:2333
+								// @loc core.hydro:2335
 								t0 = mem64[r_s2 + 64]
 								if t0 == 0 then
 									goto .L210
@@ -8383,7 +8399,7 @@ struct JsFinRegData, layout=c
 								t0 = 2
 								mem8[t1] = t0
 								.L210:
-								// @loc core.hydro:2334
+								// @loc core.hydro:2336
 								t0 = mem64[r_s2 + 176]
 								if t0 == 0 then
 									goto .L211
@@ -8399,7 +8415,7 @@ struct JsFinRegData, layout=c
 								t0 = 2
 								mem8[t1] = t0
 								.L211:
-								// @loc core.hydro:2335
+								// @loc core.hydro:2337
 								t0 = mem64[r_s2 + 184]
 								if t0 == 0 then
 									goto .L212
@@ -8415,13 +8431,13 @@ struct JsFinRegData, layout=c
 								t0 = 2
 								mem8[t1] = t0
 								.L212:
-								// @loc core.hydro:2336
+								// @loc core.hydro:2338
 								t0 = mem64[r_s2 + 24]
 								if t0 ~= 0 then
-									// @loc core.hydro:2337
+									// @loc core.hydro:2339
 									t0 = mem64[r_s2 + 24]
 									r_s4 := t0
-									// @loc core.hydro:2338
+									// @loc core.hydro:2340
 									t0 = 0
 									r_s3 := t0
 									t0 = mem32[r_s2 + 88]
@@ -8431,18 +8447,18 @@ struct JsFinRegData, layout=c
 									if r_s3 >=u t1 then
 										goto .L215
 									end
-									// @loc core.hydro:2339
+									// @loc core.hydro:2341
 									t0 = mem64[r_s4 + r_s3 * 8]
 									r_s1 := t0
-									// @loc core.hydro:2340
+									// @loc core.hydro:2342
 									movi @t0, 18445336698825998336
 									if r_s1 >=u t0 then
-										// @loc core.hydro:2341
+										// @loc core.hydro:2343
 										t0 := r_s1
 										movi @t1, 281474976710655
 										t0 &= t1
 										r_s1 := t0
-										// @loc core.hydro:2342
+										// @loc core.hydro:2344
 										t0 := r_s1
 										if t0 == 0 then
 											goto .L216
@@ -8451,7 +8467,7 @@ struct JsFinRegData, layout=c
 										if t0 ~= 0 then
 											goto .L216
 										end
-										// @loc core.hydro:2343
+										// @loc core.hydro:2345
 										t0 = mem8[r_s1 + 8]
 										if t0 == 1 then
 											goto .L218
@@ -8465,12 +8481,12 @@ struct JsFinRegData, layout=c
 											goto .L217
 										end
 										.L218:
-										// @loc core.hydro:2344
+										// @loc core.hydro:2346
 										t0 = 2
 										mem8[r_s1 + 9] = t0
 										goto .L219
 										.L217:
-										// @loc core.hydro:2346
+										// @loc core.hydro:2348
 										a0 := r_s0
 										a1 := r_s1
 										invoke _gc_mark_obj
@@ -8482,18 +8498,18 @@ struct JsFinRegData, layout=c
 									goto .L213
 									.L215:
 								end
-								// @loc core.hydro:2352
+								// @loc core.hydro:2354
 								t0 = mem64[r_s2 + 40]
 								if t0 ~= 0 then
-									// @loc core.hydro:2353
+									// @loc core.hydro:2355
 									t0 = mem64[r_s2 + 40]
 									r_s4 := t0
-									// @loc core.hydro:2354
+									// @loc core.hydro:2356
 									t0 = mem32[r_s2 + 108]
 									t1 = mem32[r_s2 + 112]
 									t0:32 += t1:32
 									mem64[stack + frame.l58] = t0
-									// @loc core.hydro:2355
+									// @loc core.hydro:2357
 									t0 = 0
 									r_s3 := t0
 									t0 = mem64[stack + frame.l58]
@@ -8503,10 +8519,10 @@ struct JsFinRegData, layout=c
 									if r_s3 >=u t1 then
 										goto .L222
 									end
-									// @loc core.hydro:2356
+									// @loc core.hydro:2358
 									t0 = mem64[r_s4 + r_s3 * 8]
 									r_s1 := t0
-									// @loc core.hydro:2357
+									// @loc core.hydro:2359
 									t0 := r_s1
 									if t0 == 0 then
 										goto .L223
@@ -8515,14 +8531,14 @@ struct JsFinRegData, layout=c
 									if t0 ~= 0 then
 										goto .L223
 									end
-									// @loc core.hydro:2358
+									// @loc core.hydro:2360
 									t0 = mem8[r_s1 + 8]
 									if t0 == 1 then
-										// @loc core.hydro:2359
+										// @loc core.hydro:2361
 										t0 = 2
 										mem8[r_s1 + 9] = t0
 									else
-										// @loc core.hydro:2361
+										// @loc core.hydro:2363
 										a0 := r_s0
 										a1 := r_s1
 										invoke _gc_mark_obj
@@ -8533,13 +8549,13 @@ struct JsFinRegData, layout=c
 									goto .L220
 									.L222:
 								end
-								// @loc core.hydro:2366
+								// @loc core.hydro:2368
 								t0 = mem64[r_s2 + 72]
 								if t0 ~= 0 then
-									// @loc core.hydro:2367
+									// @loc core.hydro:2369
 									t0 = mem64[r_s2 + 72]
 									r_s4 := t0
-									// @loc core.hydro:2368
+									// @loc core.hydro:2370
 									t0 = 0
 									r_s3 := t0
 									t0 = mem32[r_s2 + 120]
@@ -8549,7 +8565,7 @@ struct JsFinRegData, layout=c
 									if r_s3 >=u t1 then
 										goto .L226
 									end
-									// @loc core.hydro:2369
+									// @loc core.hydro:2371
 									t0 := r_s3
 									t1 = 40
 									t0 *= t1
@@ -8557,15 +8573,15 @@ struct JsFinRegData, layout=c
 									t0 += t1
 									t0 = mem64[t0 + 32]
 									r_s1 := t0
-									// @loc core.hydro:2370
+									// @loc core.hydro:2372
 									movi @t0, 18445336698825998336
 									if r_s1 >=u t0 then
-										// @loc core.hydro:2371
+										// @loc core.hydro:2373
 										t0 := r_s1
 										movi @t1, 281474976710655
 										t0 &= t1
 										r_s1 := t0
-										// @loc core.hydro:2372
+										// @loc core.hydro:2374
 										t0 := r_s1
 										if t0 == 0 then
 											goto .L227
@@ -8574,7 +8590,7 @@ struct JsFinRegData, layout=c
 										if t0 ~= 0 then
 											goto .L227
 										end
-										// @loc core.hydro:2373
+										// @loc core.hydro:2375
 										t0 = mem8[r_s1 + 8]
 										if t0 == 1 then
 											goto .L229
@@ -8588,12 +8604,12 @@ struct JsFinRegData, layout=c
 											goto .L228
 										end
 										.L229:
-										// @loc core.hydro:2374
+										// @loc core.hydro:2376
 										t0 = 2
 										mem8[r_s1 + 9] = t0
 										goto .L230
 										.L228:
-										// @loc core.hydro:2376
+										// @loc core.hydro:2378
 										a0 := r_s0
 										a1 := r_s1
 										invoke _gc_mark_obj
@@ -8605,98 +8621,98 @@ struct JsFinRegData, layout=c
 									goto .L224
 									.L226:
 								end
-								// @loc core.hydro:2382
+								// @loc core.hydro:2384
 								goto .L111
 							end
-							// @loc core.hydro:2384
+							// @loc core.hydro:2386
 							t0 = mem64[stack + frame.l2]
 							if t0 == 19 then
-								// @loc core.hydro:2385
+								// @loc core.hydro:2387
 								t0 = mem64[stack + frame.l1]
 								r_s1 := t0
-								// @loc core.hydro:2386
+								// @loc core.hydro:2388
 								a0 := r_s0
 								t0 = mem64[r_s1 + 16]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2387
+								// @loc core.hydro:2389
 								a0 := r_s0
 								t0 = mem64[r_s1 + 24]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2388
+								// @loc core.hydro:2390
 								goto .L111
 							end
-							// @loc core.hydro:2390
+							// @loc core.hydro:2392
 							t0 = mem64[stack + frame.l2]
 							if t0 == 17 then
-								// @loc core.hydro:2391
+								// @loc core.hydro:2393
 								t0 = mem64[stack + frame.l1]
 								r_s1 := t0
-								// @loc core.hydro:2392
+								// @loc core.hydro:2394
 								a0 := r_s0
 								t0 = mem64[r_s1 + 232]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2393
+								// @loc core.hydro:2395
 								a0 := r_s0
 								t0 = mem64[r_s1 + 24]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2394
+								// @loc core.hydro:2396
 								a0 := r_s0
 								t0 = mem64[r_s1 + 32]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2395
+								// @loc core.hydro:2397
 								a0 := r_s0
 								t0 = mem64[r_s1 + 40]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2396
+								// @loc core.hydro:2398
 								a0 := r_s0
 								t0 = mem64[r_s1 + 48]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2397
+								// @loc core.hydro:2399
 								a0 := r_s0
 								t0 = mem64[r_s1 + 56]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2398
+								// @loc core.hydro:2400
 								a0 := r_s0
 								t0 = mem64[r_s1 + 64]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2399
+								// @loc core.hydro:2401
 								a0 := r_s0
 								t0 = mem64[r_s1 + 72]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2400
+								// @loc core.hydro:2402
 								a0 := r_s0
 								t0 = mem64[r_s1 + 80]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2401
+								// @loc core.hydro:2403
 								a0 := r_s0
 								t0 = mem64[r_s1 + 88]
 								a1 := t0
 								invoke _gc_mark_val
-								// @loc core.hydro:2402
+								// @loc core.hydro:2404
 								a0 := r_s0
 								t0 = mem64[r_s1 + 96]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2403
+								// @loc core.hydro:2405
 								a0 := r_s0
 								t0 = mem64[r_s1 + 104]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2404
+								// @loc core.hydro:2406
 								t0 = mem64[r_s1 + 112]
 								if t0 ~= 0 then
-									// @loc core.hydro:2405
+									// @loc core.hydro:2407
 									t0 = 0
 									r_s2 := t0
 									t0 = mem32[r_s1 + 120]
@@ -8706,7 +8722,7 @@ struct JsFinRegData, layout=c
 									if r_s2 >=u t1 then
 										goto .L233
 									end
-									// @loc core.hydro:2406
+									// @loc core.hydro:2408
 									a0 := r_s0
 									t0 = mem64[r_s1 + 112]
 									mem64[stack + frame.e1] = t0
@@ -8717,7 +8733,7 @@ struct JsFinRegData, layout=c
 									t0 = mem64[t0]
 									a1 := t0
 									invoke _gc_mark_obj
-									// @loc core.hydro:2407
+									// @loc core.hydro:2409
 									a0 := r_s0
 									t0 = mem64[r_s1 + 112]
 									mem64[stack + frame.e1] = t0
@@ -8733,10 +8749,10 @@ struct JsFinRegData, layout=c
 									goto .L231
 									.L233:
 								end
-								// @loc core.hydro:2410
+								// @loc core.hydro:2412
 								t0 = mem64[r_s1 + 128]
 								if t0 ~= 0 then
-									// @loc core.hydro:2411
+									// @loc core.hydro:2413
 									t0 = 0
 									r_s2 := t0
 									t0 = mem32[r_s1 + 136]
@@ -8746,7 +8762,7 @@ struct JsFinRegData, layout=c
 									if r_s2 >=u t1 then
 										goto .L236
 									end
-									// @loc core.hydro:2412
+									// @loc core.hydro:2414
 									a0 := r_s0
 									t0 = mem64[r_s1 + 128]
 									mem64[stack + frame.e1] = t0
@@ -8757,7 +8773,7 @@ struct JsFinRegData, layout=c
 									t0 = mem64[t0]
 									a1 := t0
 									invoke _gc_mark_obj
-									// @loc core.hydro:2413
+									// @loc core.hydro:2415
 									a0 := r_s0
 									t0 = mem64[r_s1 + 128]
 									mem64[stack + frame.e1] = t0
@@ -8768,7 +8784,7 @@ struct JsFinRegData, layout=c
 									t0 = mem64[t0 + 8]
 									a1 := t0
 									invoke _gc_mark_obj
-									// @loc core.hydro:2414
+									// @loc core.hydro:2416
 									a0 := r_s0
 									t0 = mem64[r_s1 + 128]
 									mem64[stack + frame.e1] = t0
@@ -8784,10 +8800,10 @@ struct JsFinRegData, layout=c
 									goto .L234
 									.L236:
 								end
-								// @loc core.hydro:2417
+								// @loc core.hydro:2419
 								t0 = mem64[r_s1 + 144]
 								if t0 ~= 0 then
-									// @loc core.hydro:2418
+									// @loc core.hydro:2420
 									t0 = 0
 									r_s2 := t0
 									t0 = mem32[r_s1 + 152]
@@ -8797,7 +8813,7 @@ struct JsFinRegData, layout=c
 									if r_s2 >=u t1 then
 										goto .L239
 									end
-									// @loc core.hydro:2419
+									// @loc core.hydro:2421
 									a0 := r_s0
 									t0 = mem64[r_s1 + 144]
 									mem64[stack + frame.e1] = t0
@@ -8813,10 +8829,10 @@ struct JsFinRegData, layout=c
 									goto .L237
 									.L239:
 								end
-								// @loc core.hydro:2422
+								// @loc core.hydro:2424
 								t0 = mem64[r_s1 + 160]
 								if t0 ~= 0 then
-									// @loc core.hydro:2423
+									// @loc core.hydro:2425
 									t0 = 0
 									r_s2 := t0
 									t0 = mem32[r_s1 + 168]
@@ -8826,7 +8842,7 @@ struct JsFinRegData, layout=c
 									if r_s2 >=u t1 then
 										goto .L242
 									end
-									// @loc core.hydro:2424
+									// @loc core.hydro:2426
 									a0 := r_s0
 									t0 = mem64[r_s1 + 160]
 									mem64[stack + frame.e1] = t0
@@ -8837,7 +8853,7 @@ struct JsFinRegData, layout=c
 									t0 = mem64[t0]
 									a1 := t0
 									invoke _gc_mark_obj
-									// @loc core.hydro:2425
+									// @loc core.hydro:2427
 									a0 := r_s0
 									t0 = mem64[r_s1 + 160]
 									mem64[stack + frame.e1] = t0
@@ -8848,7 +8864,7 @@ struct JsFinRegData, layout=c
 									t0 = mem64[t0 + 8]
 									a1 := t0
 									invoke _gc_mark_obj
-									// @loc core.hydro:2426
+									// @loc core.hydro:2428
 									a0 := r_s0
 									t0 = mem64[r_s1 + 160]
 									mem64[stack + frame.e1] = t0
@@ -8864,10 +8880,10 @@ struct JsFinRegData, layout=c
 									goto .L240
 									.L242:
 								end
-								// @loc core.hydro:2429
+								// @loc core.hydro:2431
 								t0 = mem64[r_s1 + 176]
 								if t0 ~= 0 then
-									// @loc core.hydro:2430
+									// @loc core.hydro:2432
 									t0 = 0
 									r_s2 := t0
 									t0 = mem32[r_s1 + 184]
@@ -8877,7 +8893,7 @@ struct JsFinRegData, layout=c
 									if r_s2 >=u t1 then
 										goto .L245
 									end
-									// @loc core.hydro:2431
+									// @loc core.hydro:2433
 									a0 := r_s0
 									t0 = mem64[r_s1 + 176]
 									mem64[stack + frame.e1] = t0
@@ -8888,7 +8904,7 @@ struct JsFinRegData, layout=c
 									t0 = mem64[t0]
 									a1 := t0
 									invoke _gc_mark_obj
-									// @loc core.hydro:2432
+									// @loc core.hydro:2434
 									a0 := r_s0
 									t0 = mem64[r_s1 + 176]
 									mem64[stack + frame.e1] = t0
@@ -8899,7 +8915,7 @@ struct JsFinRegData, layout=c
 									t0 = mem64[t0 + 8]
 									a1 := t0
 									invoke _gc_mark_obj
-									// @loc core.hydro:2433
+									// @loc core.hydro:2435
 									a0 := r_s0
 									t0 = mem64[r_s1 + 176]
 									mem64[stack + frame.e1] = t0
@@ -8915,10 +8931,10 @@ struct JsFinRegData, layout=c
 									goto .L243
 									.L245:
 								end
-								// @loc core.hydro:2436
+								// @loc core.hydro:2438
 								t0 = mem64[r_s1 + 192]
 								if t0 ~= 0 then
-									// @loc core.hydro:2437
+									// @loc core.hydro:2439
 									t0 = 0
 									r_s2 := t0
 									t0 = mem32[r_s1 + 208]
@@ -8928,7 +8944,7 @@ struct JsFinRegData, layout=c
 									if r_s2 >=u t1 then
 										goto .L248
 									end
-									// @loc core.hydro:2438
+									// @loc core.hydro:2440
 									a0 := r_s0
 									t0 = mem64[r_s1 + 192]
 									t0 = mem64[t0 + r_s2 * 8]
@@ -8939,10 +8955,10 @@ struct JsFinRegData, layout=c
 									goto .L246
 									.L248:
 								end
-								// @loc core.hydro:2441
+								// @loc core.hydro:2443
 								goto .L111
 							end
-							// @loc core.hydro:2443
+							// @loc core.hydro:2445
 							t0 = mem64[stack + frame.l2]
 							if t0 == 10 then
 								goto .L250
@@ -8952,17 +8968,17 @@ struct JsFinRegData, layout=c
 								goto .L249
 							end
 							.L250:
-							// @loc core.hydro:2444
+							// @loc core.hydro:2446
 							t0 = mem64[stack + frame.l1]
 							mem64[stack + frame.l73] = t0
-							// @loc core.hydro:2445
+							// @loc core.hydro:2447
 							t0 = mem64[t0 + 16]
 							if t0 ~= 0 then
-								// @loc core.hydro:2446
+								// @loc core.hydro:2448
 								t0 = mem64[stack + frame.l73]
 								t0 = mem64[t0 + 16]
 								r_s4 := t0
-								// @loc core.hydro:2447
+								// @loc core.hydro:2449
 								t0 = 0
 								r_s3 := t0
 								t0 = mem64[stack + frame.l73]
@@ -8973,28 +8989,28 @@ struct JsFinRegData, layout=c
 								if r_s3 >=u t1 then
 									goto .L253
 								end
-								// @loc core.hydro:2448
+								// @loc core.hydro:2450
 								t0 := r_s3
 								t1 = 24
 								t0 *= t1
 								t1 := r_s4
 								t0 += t1
 								r_s2 := t0
-								// @loc core.hydro:2449
+								// @loc core.hydro:2451
 								t0 = mem32[r_s2 + 16]
 								if t0 ~= 0 then
-									// @loc core.hydro:2450
+									// @loc core.hydro:2452
 									t0 = mem64[r_s2]
 									r_s1 := t0
-									// @loc core.hydro:2451
+									// @loc core.hydro:2453
 									movi @t0, 18445336698825998336
 									if r_s1 >=u t0 then
-										// @loc core.hydro:2452
+										// @loc core.hydro:2454
 										t0 := r_s1
 										movi @t1, 281474976710655
 										t0 &= t1
 										r_s1 := t0
-										// @loc core.hydro:2453
+										// @loc core.hydro:2455
 										t0 := r_s1
 										if t0 == 0 then
 											goto .L254
@@ -9003,7 +9019,7 @@ struct JsFinRegData, layout=c
 										if t0 ~= 0 then
 											goto .L254
 										end
-										// @loc core.hydro:2454
+										// @loc core.hydro:2456
 										t0 = mem8[r_s1 + 8]
 										if t0 == 1 then
 											goto .L256
@@ -9017,30 +9033,30 @@ struct JsFinRegData, layout=c
 											goto .L255
 										end
 										.L256:
-										// @loc core.hydro:2455
+										// @loc core.hydro:2457
 										t0 = 2
 										mem8[r_s1 + 9] = t0
 										goto .L257
 										.L255:
-										// @loc core.hydro:2457
+										// @loc core.hydro:2459
 										a0 := r_s0
 										a1 := r_s1
 										invoke _gc_mark_obj
 										.L257:
 										.L254:
 									end
-									// @loc core.hydro:2461
+									// @loc core.hydro:2463
 									t0 = mem64[r_s2 + 8]
 									r_s1 := t0
-									// @loc core.hydro:2462
+									// @loc core.hydro:2464
 									movi @t0, 18445336698825998336
 									if r_s1 >=u t0 then
-										// @loc core.hydro:2463
+										// @loc core.hydro:2465
 										t0 := r_s1
 										movi @t1, 281474976710655
 										t0 &= t1
 										r_s1 := t0
-										// @loc core.hydro:2464
+										// @loc core.hydro:2466
 										t0 := r_s1
 										if t0 == 0 then
 											goto .L258
@@ -9049,7 +9065,7 @@ struct JsFinRegData, layout=c
 										if t0 ~= 0 then
 											goto .L258
 										end
-										// @loc core.hydro:2465
+										// @loc core.hydro:2467
 										t0 = mem8[r_s1 + 8]
 										if t0 == 1 then
 											goto .L260
@@ -9063,12 +9079,12 @@ struct JsFinRegData, layout=c
 											goto .L259
 										end
 										.L260:
-										// @loc core.hydro:2466
+										// @loc core.hydro:2468
 										t0 = 2
 										mem8[r_s1 + 9] = t0
 										goto .L261
 										.L259:
-										// @loc core.hydro:2468
+										// @loc core.hydro:2470
 										a0 := r_s0
 										a1 := r_s1
 										invoke _gc_mark_obj
@@ -9081,223 +9097,223 @@ struct JsFinRegData, layout=c
 								goto .L251
 								.L253:
 							end
-							// @loc core.hydro:2475
+							// @loc core.hydro:2477
 							goto .L111
 							.L249:
-							// @loc core.hydro:2477
+							// @loc core.hydro:2479
 							t0 = mem64[stack + frame.l2]
 							if t0 == 18 then
-								// @loc core.hydro:2478
+								// @loc core.hydro:2480
 								t0 = mem64[stack + frame.l1]
 								r_s1 := t0
-								// @loc core.hydro:2479
+								// @loc core.hydro:2481
 								a0 := r_s0
 								t0 = mem64[r_s1 + 16]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2480
+								// @loc core.hydro:2482
 								a0 := r_s0
 								t0 = mem64[r_s1 + 24]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2481
+								// @loc core.hydro:2483
 								a0 := r_s0
 								t0 = mem64[r_s1 + 32]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2482
+								// @loc core.hydro:2484
 								a0 := r_s0
 								t0 = mem64[r_s1 + 40]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2483
+								// @loc core.hydro:2485
 								a0 := r_s0
 								t0 = mem64[r_s1 + 48]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2484
+								// @loc core.hydro:2486
 								a0 := r_s0
 								t0 = mem64[r_s1 + 56]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2485
+								// @loc core.hydro:2487
 								a0 := r_s0
 								t0 = mem64[r_s1 + 64]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2486
+								// @loc core.hydro:2488
 								a0 := r_s0
 								t0 = mem64[r_s1 + 72]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2487
+								// @loc core.hydro:2489
 								a0 := r_s0
 								t0 = mem64[r_s1 + 80]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2488
+								// @loc core.hydro:2490
 								a0 := r_s0
 								t0 = mem64[r_s1 + 88]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2489
+								// @loc core.hydro:2491
 								a0 := r_s0
 								t0 = mem64[r_s1 + 96]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2490
+								// @loc core.hydro:2492
 								a0 := r_s0
 								t0 = mem64[r_s1 + 104]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2491
+								// @loc core.hydro:2493
 								a0 := r_s0
 								t0 = mem64[r_s1 + 112]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2492
+								// @loc core.hydro:2494
 								a0 := r_s0
 								t0 = mem64[r_s1 + 120]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2493
+								// @loc core.hydro:2495
 								a0 := r_s0
 								t0 = mem64[r_s1 + 128]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2494
+								// @loc core.hydro:2496
 								a0 := r_s0
 								t0 = mem64[r_s1 + 136]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2495
+								// @loc core.hydro:2497
 								a0 := r_s0
 								t0 = mem64[r_s1 + 144]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2496
+								// @loc core.hydro:2498
 								a0 := r_s0
 								t0 = mem64[r_s1 + 152]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2497
+								// @loc core.hydro:2499
 								a0 := r_s0
 								t0 = mem64[r_s1 + 160]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2498
+								// @loc core.hydro:2500
 								a0 := r_s0
 								t0 = mem64[r_s1 + 168]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2499
+								// @loc core.hydro:2501
 								a0 := r_s0
 								t0 = mem64[r_s1 + 176]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2500
+								// @loc core.hydro:2502
 								a0 := r_s0
 								t0 = mem64[r_s1 + 184]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2501
+								// @loc core.hydro:2503
 								a0 := r_s0
 								t0 = mem64[r_s1 + 192]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2502
+								// @loc core.hydro:2504
 								a0 := r_s0
 								t0 = mem64[r_s1 + 200]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2503
+								// @loc core.hydro:2505
 								a0 := r_s0
 								t0 = mem64[r_s1 + 208]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2504
+								// @loc core.hydro:2506
 								a0 := r_s0
 								t0 = mem64[r_s1 + 216]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2505
+								// @loc core.hydro:2507
 								a0 := r_s0
 								t0 = mem64[r_s1 + 224]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2506
+								// @loc core.hydro:2508
 								a0 := r_s0
 								t0 = mem64[r_s1 + 232]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2507
+								// @loc core.hydro:2509
 								a0 := r_s0
 								t0 = mem64[r_s1 + 240]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2508
+								// @loc core.hydro:2510
 								a0 := r_s0
 								t0 = mem64[r_s1 + 248]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2509
+								// @loc core.hydro:2511
 								a0 := r_s0
 								t0 = mem64[r_s1 + 256]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2510
+								// @loc core.hydro:2512
 								a0 := r_s0
 								t0 = mem64[r_s1 + 264]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2511
+								// @loc core.hydro:2513
 								a0 := r_s0
 								t0 = mem64[r_s1 + 272]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2512
+								// @loc core.hydro:2514
 								a0 := r_s0
 								t0 = mem64[r_s1 + 280]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2513
+								// @loc core.hydro:2515
 								a0 := r_s0
 								t0 = mem64[r_s1 + 288]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2514
+								// @loc core.hydro:2516
 								a0 := r_s0
 								t0 = mem64[r_s1 + 296]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2515
+								// @loc core.hydro:2517
 								a0 := r_s0
 								t0 = mem64[r_s1 + 304]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2516
+								// @loc core.hydro:2518
 								a0 := r_s0
 								t0 = mem64[r_s1 + 312]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2517
+								// @loc core.hydro:2519
 								a0 := r_s0
 								t0 = mem64[r_s1 + 320]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2518
+								// @loc core.hydro:2520
 								a0 := r_s0
 								t0 = mem64[r_s1 + 328]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2519
+								// @loc core.hydro:2521
 								t0 = 0
 								r_s2 := t0
 								.L262:
 								if r_s2 >=u 12 then
 									goto .L264
 								end
-								// @loc core.hydro:2520
+								// @loc core.hydro:2522
 								a0 := r_s0
 								t0 := r_s1
 								t0 += 368
@@ -9313,49 +9329,49 @@ struct JsFinRegData, layout=c
 								r_s2 += 1
 								goto .L262
 								.L264:
-								// @loc core.hydro:2522
+								// @loc core.hydro:2524
 								a0 := r_s0
 								t0 = mem64[r_s1 + 464]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2523
+								// @loc core.hydro:2525
 								a0 := r_s0
 								t0 = mem64[r_s1 + 472]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2524
+								// @loc core.hydro:2526
 								a0 := r_s0
 								t0 = mem64[r_s1 + 816]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2525
+								// @loc core.hydro:2527
 								a0 := r_s0
 								t0 = mem64[r_s1 + 480]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2526
+								// @loc core.hydro:2528
 								a0 := r_s0
 								t0 = mem64[r_s1 + 488]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2527
+								// @loc core.hydro:2529
 								a0 := r_s0
 								t0 = mem64[r_s1 + 496]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2528
+								// @loc core.hydro:2530
 								a0 := r_s0
 								t0 = mem64[r_s1 + 504]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2529
+								// @loc core.hydro:2531
 								t0 = 0
 								r_s2 := t0
 								.L265:
 								if r_s2 >=u 9 then
 									goto .L267
 								end
-								// @loc core.hydro:2530
+								// @loc core.hydro:2532
 								a0 := r_s0
 								t0 := r_s1
 								t0 += 512
@@ -9371,221 +9387,221 @@ struct JsFinRegData, layout=c
 								r_s2 += 1
 								goto .L265
 								.L267:
-								// @loc core.hydro:2532
+								// @loc core.hydro:2534
 								a0 := r_s0
 								t0 = mem64[r_s1 + 584]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2533
+								// @loc core.hydro:2535
 								a0 := r_s0
 								t0 = mem64[r_s1 + 592]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2534
+								// @loc core.hydro:2536
 								a0 := r_s0
 								t0 = mem64[r_s1 + 600]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2535
+								// @loc core.hydro:2537
 								a0 := r_s0
 								t0 = mem64[r_s1 + 608]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2536
+								// @loc core.hydro:2538
 								a0 := r_s0
 								t0 = mem64[r_s1 + 616]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2537
+								// @loc core.hydro:2539
 								a0 := r_s0
 								t0 = mem64[r_s1 + 624]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2538
+								// @loc core.hydro:2540
 								a0 := r_s0
 								t0 = mem64[r_s1 + 632]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2539
+								// @loc core.hydro:2541
 								a0 := r_s0
 								t0 = mem64[r_s1 + 640]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2540
+								// @loc core.hydro:2542
 								a0 := r_s0
 								t0 = mem64[r_s1 + 648]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2541
+								// @loc core.hydro:2543
 								a0 := r_s0
 								t0 = mem64[r_s1 + 656]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2542
+								// @loc core.hydro:2544
 								a0 := r_s0
 								t0 = mem64[r_s1 + 664]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2543
+								// @loc core.hydro:2545
 								a0 := r_s0
 								t0 = mem64[r_s1 + 672]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2544
+								// @loc core.hydro:2546
 								a0 := r_s0
 								t0 = mem64[r_s1 + 680]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2545
+								// @loc core.hydro:2547
 								a0 := r_s0
 								t0 = mem64[r_s1 + 688]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2546
+								// @loc core.hydro:2548
 								a0 := r_s0
 								t0 = mem64[r_s1 + 696]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2547
+								// @loc core.hydro:2549
 								a0 := r_s0
 								t0 = mem64[r_s1 + 704]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2548
+								// @loc core.hydro:2550
 								a0 := r_s0
 								t0 = mem64[r_s1 + 712]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2549
+								// @loc core.hydro:2551
 								a0 := r_s0
 								t0 = mem64[r_s1 + 720]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2550
+								// @loc core.hydro:2552
 								a0 := r_s0
 								t0 = mem64[r_s1 + 728]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2551
+								// @loc core.hydro:2553
 								a0 := r_s0
 								t0 = mem64[r_s1 + 736]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2552
+								// @loc core.hydro:2554
 								a0 := r_s0
 								t0 = mem64[r_s1 + 744]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2553
+								// @loc core.hydro:2555
 								a0 := r_s0
 								t0 = mem64[r_s1 + 752]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2554
+								// @loc core.hydro:2556
 								a0 := r_s0
 								t0 = mem64[r_s1 + 760]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2555
+								// @loc core.hydro:2557
 								a0 := r_s0
 								t0 = mem64[r_s1 + 768]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2556
+								// @loc core.hydro:2558
 								a0 := r_s0
 								t0 = mem64[r_s1 + 776]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2557
+								// @loc core.hydro:2559
 								a0 := r_s0
 								t0 = mem64[r_s1 + 784]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2558
+								// @loc core.hydro:2560
 								a0 := r_s0
 								t0 = mem64[r_s1 + 792]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2559
+								// @loc core.hydro:2561
 								a0 := r_s0
 								t0 = mem64[r_s1 + 800]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2560
+								// @loc core.hydro:2562
 								a0 := r_s0
 								t0 = mem64[r_s1 + 808]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2561
+								// @loc core.hydro:2563
 								goto .L111
 							end
-							// @loc core.hydro:2563
+							// @loc core.hydro:2565
 							t0 = mem64[stack + frame.l2]
 							if t0 == 16 then
-								// @loc core.hydro:2564
+								// @loc core.hydro:2566
 								t0 = mem64[stack + frame.l1]
 								r_s1 := t0
-								// @loc core.hydro:2565
-								a0 := r_s0
-								t0 = mem64[r_s1 + 184]
-								a1 := t0
-								invoke _gc_mark_obj
-								// @loc core.hydro:2566
-								a0 := r_s0
-								t0 := r_s1
-								t0 += 16
-								t0 = mem64[t0]
-								a1 := t0
-								invoke _gc_mark_obj
 								// @loc core.hydro:2567
 								a0 := r_s0
-								t0 := r_s1
-								t0 += 16
-								t0 = mem64[t0 + 8]
+								t0 = mem64[r_s1 + 184]
 								a1 := t0
 								invoke _gc_mark_obj
 								// @loc core.hydro:2568
 								a0 := r_s0
 								t0 := r_s1
 								t0 += 16
-								t0 = mem64[t0 + 16]
+								t0 = mem64[t0]
 								a1 := t0
 								invoke _gc_mark_obj
 								// @loc core.hydro:2569
 								a0 := r_s0
 								t0 := r_s1
 								t0 += 16
+								t0 = mem64[t0 + 8]
+								a1 := t0
+								invoke _gc_mark_obj
+								// @loc core.hydro:2570
+								a0 := r_s0
+								t0 := r_s1
+								t0 += 16
+								t0 = mem64[t0 + 16]
+								a1 := t0
+								invoke _gc_mark_obj
+								// @loc core.hydro:2571
+								a0 := r_s0
+								t0 := r_s1
+								t0 += 16
 								t0 = mem64[t0 + 24]
 								a1 := t0
 								invoke _gc_mark_val
-								// @loc core.hydro:2570
+								// @loc core.hydro:2572
 								a0 := r_s0
 								t0 := r_s1
 								t0 += 16
 								t0 = mem64[t0 + 32]
 								a1 := t0
 								invoke _gc_mark_val
-								// @loc core.hydro:2571
+								// @loc core.hydro:2573
 								a0 := r_s0
 								t0 := r_s1
 								t0 += 16
 								t0 = mem64[t0 + 40]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2572
+								// @loc core.hydro:2574
 								a0 := r_s0
 								t0 = mem64[r_s1 + 136]
 								a1 := t0
 								invoke _gc_mark_val
-								// @loc core.hydro:2573
+								// @loc core.hydro:2575
 								a0 := r_s0
 								t0 = mem64[r_s1 + 144]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2574
+								// @loc core.hydro:2576
 								t0 = mem64[r_s1 + 104]
 								if t0 ~= 0 then
-									// @loc core.hydro:2575
+									// @loc core.hydro:2577
 									t0 = 0
 									r_s2 := t0
 									t0 = mem32[r_s1 + 112]
@@ -9595,7 +9611,7 @@ struct JsFinRegData, layout=c
 									if r_s2 >=u t1 then
 										goto .L270
 									end
-									// @loc core.hydro:2576
+									// @loc core.hydro:2578
 									a0 := r_s0
 									t0 = mem64[r_s1 + 104]
 									t0 = mem64[t0 + r_s2 * 8]
@@ -9606,10 +9622,10 @@ struct JsFinRegData, layout=c
 									goto .L268
 									.L270:
 								end
-								// @loc core.hydro:2579
+								// @loc core.hydro:2581
 								t0 = mem64[r_s1 + 120]
 								if t0 ~= 0 then
-									// @loc core.hydro:2580
+									// @loc core.hydro:2582
 									t0 = 0
 									r_s2 := t0
 									t0 = mem32[r_s1 + 128]
@@ -9619,7 +9635,7 @@ struct JsFinRegData, layout=c
 									if r_s2 >=u t1 then
 										goto .L273
 									end
-									// @loc core.hydro:2581
+									// @loc core.hydro:2583
 									a0 := r_s0
 									t0 = mem64[r_s1 + 120]
 									mem64[stack + frame.e1] = t0
@@ -9635,53 +9651,53 @@ struct JsFinRegData, layout=c
 									goto .L271
 									.L273:
 								end
-								// @loc core.hydro:2584
+								// @loc core.hydro:2586
 								t0 = mem64[r_s1 + 160]
 								r_s1 := t0
-								// @loc core.hydro:2585
+								// @loc core.hydro:2587
 								.L274:
 								t0 := r_s1
 								if t0 == 0 then
 									goto .L275
 								end
-								// @loc core.hydro:2586
+								// @loc core.hydro:2588
 								a0 := r_s0
 								t0 = mem64[r_s1 + 8]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2587
+								// @loc core.hydro:2589
 								a0 := r_s0
 								t0 = mem64[r_s1 + 16]
 								a1 := t0
 								invoke _gc_mark_val
-								// @loc core.hydro:2588
+								// @loc core.hydro:2590
 								t0 = mem64[r_s1]
 								r_s1 := t0
 								goto .L274
 								.L275:
-								// @loc core.hydro:2590
+								// @loc core.hydro:2592
 								goto .L111
 							end
-							// @loc core.hydro:2592
+							// @loc core.hydro:2594
 							t0 = mem64[stack + frame.l2]
 							if t0 == 8 then
-								// @loc core.hydro:2593
+								// @loc core.hydro:2595
 								t0 = mem64[stack + frame.l1]
 								r_s2 := t0
-								// @loc core.hydro:2594
+								// @loc core.hydro:2596
 								a0 := r_s0
 								t0 = mem64[r_s2 + 16]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2595
+								// @loc core.hydro:2597
 								a0 := r_s0
 								t0 = mem64[r_s2 + 24]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:2596
+								// @loc core.hydro:2598
 								t0 = mem64[r_s2 + 48]
 								if t0 ~= 0 then
-									// @loc core.hydro:2597
+									// @loc core.hydro:2599
 									t0 = 0
 									r_s1 := t0
 									t0 = mem32[r_s2 + 84]
@@ -9691,7 +9707,7 @@ struct JsFinRegData, layout=c
 									if r_s1 >=u t1 then
 										goto .L278
 									end
-									// @loc core.hydro:2598
+									// @loc core.hydro:2600
 									a0 := r_s0
 									t0 = mem64[r_s2 + 48]
 									t0 = mem64[t0 + r_s1 * 8]
@@ -9702,24 +9718,24 @@ struct JsFinRegData, layout=c
 									goto .L276
 									.L278:
 								end
-								// @loc core.hydro:2601
+								// @loc core.hydro:2603
 								goto .L111
 							end
-							// @loc core.hydro:2603
+							// @loc core.hydro:2605
 							t0 = mem64[stack + frame.l2]
 							if t0 == 15 then
-								// @loc core.hydro:2604
+								// @loc core.hydro:2606
 								t0 = mem64[stack + frame.l1]
 								r_s2 := t0
-								// @loc core.hydro:2605
+								// @loc core.hydro:2607
 								a0 := r_s0
 								t0 = mem64[r_s2 + 16]
 								a1 := t0
 								invoke _gc_mark_val
-								// @loc core.hydro:2606
+								// @loc core.hydro:2608
 								t0 = mem64[r_s2 + 24]
 								if t0 ~= 0 then
-									// @loc core.hydro:2607
+									// @loc core.hydro:2609
 									t0 = 0
 									r_s1 := t0
 									t0 = mem32[r_s2 + 32]
@@ -9729,7 +9745,7 @@ struct JsFinRegData, layout=c
 									if r_s1 >=u t1 then
 										goto .L281
 									end
-									// @loc core.hydro:2608
+									// @loc core.hydro:2610
 									t0 = mem64[r_s2 + 24]
 									mem64[stack + frame.e1] = t0
 									t0 := r_s1
@@ -9738,7 +9754,7 @@ struct JsFinRegData, layout=c
 									t0 += t1
 									t0 = mem8[t0 + 24]
 									if t0 ~= 0 then
-										// @loc core.hydro:2609
+										// @loc core.hydro:2611
 										a0 := r_s0
 										t0 = mem64[r_s2 + 24]
 										mem64[stack + frame.e1] = t0
@@ -9755,19 +9771,19 @@ struct JsFinRegData, layout=c
 									goto .L279
 									.L281:
 								end
-								// @loc core.hydro:2613
+								// @loc core.hydro:2615
 							end
 							.L111:
 						end
 						ret
 					end
 
-				// @hydro-local _gc_drain_gray vm *VmState core.hydro 2618 1 0 0 8 7
-				// @hydro-local _gc_drain_gray ts *TimerState core.hydro 2619 1 3 0 8 6
-				// @hydro-local _gc_drain_gray h *GcHeader core.hydro 2623 1 1 0 8 6
-				// @hydro-local _gc_drain_gray found bool core.hydro 2633 1 2 0 1 6
-				// @hydro-local _gc_drain_gray cur *GcHeader core.hydro 2634 1 1 0 8 6
-				// @loc core.hydro:2618
+				// @hydro-local _gc_drain_gray vm *VmState core.hydro 2620 1 0 0 8 7
+				// @hydro-local _gc_drain_gray ts *TimerState core.hydro 2621 1 3 0 8 6
+				// @hydro-local _gc_drain_gray h *GcHeader core.hydro 2625 1 1 0 8 6
+				// @hydro-local _gc_drain_gray found bool core.hydro 2635 1 2 0 1 6
+				// @hydro-local _gc_drain_gray cur *GcHeader core.hydro 2636 1 1 0 8 6
+				// @loc core.hydro:2620
 				align 4
 				_gc_drain_gray:
 					do
@@ -9777,22 +9793,22 @@ struct JsFinRegData, layout=c
 						let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
 						frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(e0: u64), align 16
 							r_s0 := a0
-							// @loc core.hydro:2619
+							// @loc core.hydro:2621
 							t0 = mem64[r_s0 + 680]
 							r_s3 := t0
-							// @loc core.hydro:2620
+							// @loc core.hydro:2622
 							.L283:
-							// @loc core.hydro:2621
+							// @loc core.hydro:2623
 							.L285:
 							t0 = mem32[r_s0 + 120]
 							if t0 <=u 0 then
 								goto .L286
 							end
-							// @loc core.hydro:2622
+							// @loc core.hydro:2624
 							t0 = mem32[r_s0 + 120]
 							t0:32 -= 1
 							mem32[r_s0 + 120] = t0
-							// @loc core.hydro:2623
+							// @loc core.hydro:2625
 							t0 = mem64[r_s0 + 112]
 							mem64[stack + frame.e0] = t0
 							t0 = mem32[r_s0 + 120]
@@ -9801,13 +9817,13 @@ struct JsFinRegData, layout=c
 							t0 += t1
 							t0 = mem64[t0]
 							r_s1 := t0
-							// @loc core.hydro:2624
+							// @loc core.hydro:2626
 							a0 := r_s0
 							a1 := r_s1
 							invoke _gc_trace_one
 							goto .L285
 							.L286:
-							// @loc core.hydro:2626
+							// @loc core.hydro:2628
 							t0 := r_s3
 							if t0 == 0 then
 								goto .L287
@@ -9816,43 +9832,43 @@ struct JsFinRegData, layout=c
 							if t0 ~= 0 then
 								goto .L287
 							end
-							// @loc core.hydro:2627
+							// @loc core.hydro:2629
 							goto .L284
 							.L287:
-							// @loc core.hydro:2630
+							// @loc core.hydro:2632
 							t0 := r_s3
 							if t0 ~= 0 then
-								// @loc core.hydro:2631
+								// @loc core.hydro:2633
 								t0 = 0
 								mem8[r_s3 + 140] = t0
 							end
-							// @loc core.hydro:2633
+							// @loc core.hydro:2635
 							r_s2 = 0
-							// @loc core.hydro:2634
+							// @loc core.hydro:2636
 							t0 = mem64[r_s0 + 72]
 							r_s1 := t0
-							// @loc core.hydro:2635
+							// @loc core.hydro:2637
 							.L288:
 							t0 := r_s1
 							if t0 == 0 then
 								goto .L289
 							end
-							// @loc core.hydro:2636
+							// @loc core.hydro:2638
 							t0 = mem8[r_s1 + 9]
 							if t0 == 1 then
-								// @loc core.hydro:2637
+								// @loc core.hydro:2639
 								a0 := r_s0
 								a1 := r_s1
 								invoke _gc_trace_one
-								// @loc core.hydro:2638
+								// @loc core.hydro:2640
 								r_s2 = 1
 							end
-							// @loc core.hydro:2640
+							// @loc core.hydro:2642
 							t0 = mem64[r_s1]
 							r_s1 := t0
 							goto .L288
 							.L289:
-							// @loc core.hydro:2642
+							// @loc core.hydro:2644
 							if r_s2 ~= 0 then
 								goto .L290
 							end
@@ -9860,7 +9876,7 @@ struct JsFinRegData, layout=c
 							if t0 ~= 0 then
 								goto .L290
 							end
-							// @loc core.hydro:2643
+							// @loc core.hydro:2645
 							goto .L284
 							.L290:
 							goto .L283
@@ -9870,15 +9886,15 @@ struct JsFinRegData, layout=c
 						ret
 					end
 
-				// @hydro-local _gc_ephemeron_mark_weakmap vm *VmState core.hydro 2648 0 0 16 8 3
-				// @hydro-local _gc_ephemeron_mark_weakmap cur *GcHeader core.hydro 2648 1 0 0 8 7
-				// @hydro-local _gc_ephemeron_mark_weakmap changed bool core.hydro 2652 1 4 0 1 6
-				// @hydro-local _gc_ephemeron_mark_weakmap md *JsMapData core.hydro 2653 1 3 0 8 6
-				// @hydro-local _gc_ephemeron_mark_weakmap i u64 core.hydro 2655 1 1 0 8 4
-				// @hydro-local _gc_ephemeron_mark_weakmap me *MapEntry core.hydro 2656 1 0 0 8 6
-				// @hydro-local _gc_ephemeron_mark_weakmap kh *GcHeader core.hydro 2658 1 2 0 8 6
-				// @hydro-local _gc_ephemeron_mark_weakmap vh *GcHeader core.hydro 2661 1 0 0 8 6
-				// @loc core.hydro:2648
+				// @hydro-local _gc_ephemeron_mark_weakmap vm *VmState core.hydro 2650 0 0 16 8 3
+				// @hydro-local _gc_ephemeron_mark_weakmap cur *GcHeader core.hydro 2650 1 0 0 8 7
+				// @hydro-local _gc_ephemeron_mark_weakmap changed bool core.hydro 2654 1 4 0 1 6
+				// @hydro-local _gc_ephemeron_mark_weakmap md *JsMapData core.hydro 2655 1 3 0 8 6
+				// @hydro-local _gc_ephemeron_mark_weakmap i u64 core.hydro 2657 1 1 0 8 4
+				// @hydro-local _gc_ephemeron_mark_weakmap me *MapEntry core.hydro 2658 1 0 0 8 6
+				// @hydro-local _gc_ephemeron_mark_weakmap kh *GcHeader core.hydro 2660 1 2 0 8 6
+				// @hydro-local _gc_ephemeron_mark_weakmap vh *GcHeader core.hydro 2663 1 0 0 8 6
+				// @loc core.hydro:2650
 				align 4
 				_gc_ephemeron_mark_weakmap:
 					do
@@ -9889,7 +9905,7 @@ struct JsFinRegData, layout=c
 						frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, l0: u64), align 16
 							mem64[stack + frame.l0] = a0
 							r_s0 := a1
-							// @loc core.hydro:2649
+							// @loc core.hydro:2651
 							t0 = mem8[r_s0 + 9]
 							if t0 <u 2 then
 								goto .L293
@@ -9899,19 +9915,19 @@ struct JsFinRegData, layout=c
 								goto .L292
 							end
 							.L293:
-							// @loc core.hydro:2650
+							// @loc core.hydro:2652
 							r0 = 0
 							goto .L291
 							.L292:
-							// @loc core.hydro:2652
+							// @loc core.hydro:2654
 							r_s4 = 0
-							// @loc core.hydro:2653
+							// @loc core.hydro:2655
 							t0 := r_s0
 							r_s3 := t0
-							// @loc core.hydro:2654
+							// @loc core.hydro:2656
 							t0 = mem64[r_s3 + 16]
 							if t0 ~= 0 then
-								// @loc core.hydro:2655
+								// @loc core.hydro:2657
 								t0 = 0
 								r_s1 := t0
 								t0 = mem32[r_s3 + 32]
@@ -9921,7 +9937,7 @@ struct JsFinRegData, layout=c
 								if r_s1 >=u t1 then
 									goto .L296
 								end
-								// @loc core.hydro:2656
+								// @loc core.hydro:2658
 								t0 = mem64[r_s3 + 16]
 								mem64[stack + frame.e1] = t0
 								t0 := r_s1
@@ -9930,7 +9946,7 @@ struct JsFinRegData, layout=c
 								t1 = mem64[stack + frame.e1]
 								t0 += t1
 								r_s0 := t0
-								// @loc core.hydro:2657
+								// @loc core.hydro:2659
 								t0 = mem32[r_s0 + 16]
 								if t0 == 0 then
 									goto .L297
@@ -9941,36 +9957,36 @@ struct JsFinRegData, layout=c
 								if t0 <u t1 then
 									goto .L297
 								end
-								// @loc core.hydro:2658
+								// @loc core.hydro:2660
 								t0 = mem64[r_s0]
 								mem64[stack + frame.e1] = t0
 								movi @t1, 281474976710655
 								t0 &= t1
 								r_s2 := t0
-								// @loc core.hydro:2659
+								// @loc core.hydro:2661
 								t0 = mem8[r_s2 + 9]
 								if t0 ~= 0 then
-									// @loc core.hydro:2660
+									// @loc core.hydro:2662
 									t0 = mem64[r_s0 + 8]
 									mem64[stack + frame.e1] = t0
 									movi @t1, 18445336698825998336
 									if t0 <u t1 then
 										goto .L298
 									end
-									// @loc core.hydro:2661
+									// @loc core.hydro:2663
 									t0 = mem64[r_s0 + 8]
 									mem64[stack + frame.e1] = t0
 									movi @t1, 281474976710655
 									t0 &= t1
 									r_s0 := t0
-									// @loc core.hydro:2662
+									// @loc core.hydro:2664
 									t0 = mem8[r_s0 + 9]
 									if t0 == 0 then
-										// @loc core.hydro:2663
+										// @loc core.hydro:2665
 										a0 = mem64[stack + frame.l0]
 										a1 := r_s0
 										invoke _gc_mark_obj
-										// @loc core.hydro:2664
+										// @loc core.hydro:2666
 										r_s4 = 1
 									end
 									.L298:
@@ -9981,25 +9997,25 @@ struct JsFinRegData, layout=c
 								goto .L294
 								.L296:
 							end
-							// @loc core.hydro:2671
+							// @loc core.hydro:2673
 							r0 := r_s4
 							.L291:
 						end
 						ret
 					end
 
-				// @hydro-local _gc_clear_weak_one vm *VmState core.hydro 2674 1 1 0 8 7
-				// @hydro-local _gc_clear_weak_one cur *GcHeader core.hydro 2674 1 4 0 8 7
-				// @hydro-local _gc_clear_weak_one md *JsMapData core.hydro 2679 1 2 0 8 6
-				// @hydro-local _gc_clear_weak_one i u64 core.hydro 2681 1 3 0 8 4
-				// @hydro-local _gc_clear_weak_one me *MapEntry core.hydro 2682 1 0 0 8 6
-				// @hydro-local _gc_clear_weak_one wr *JsWeakRefData core.hydro 2696 1 0 0 8 6
-				// @hydro-local _gc_clear_weak_one fr *JsFinRegData core.hydro 2701 1 3 0 8 6
-				// @hydro-local _gc_clear_weak_one i u64 core.hydro 2703 1 2 0 8 4
-				// @hydro-local _gc_clear_weak_one cell *JsFinRegCell core.hydro 2704 1 0 0 8 6
-				// @hydro-local _gc_clear_weak_one hv u64 core.hydro 2710 1 4 0 8 6
-				// @hydro-local _gc_clear_weak_one job *JsJob core.hydro 2716 1 0 0 8 6
-				// @loc core.hydro:2674
+				// @hydro-local _gc_clear_weak_one vm *VmState core.hydro 2676 1 1 0 8 7
+				// @hydro-local _gc_clear_weak_one cur *GcHeader core.hydro 2676 1 4 0 8 7
+				// @hydro-local _gc_clear_weak_one md *JsMapData core.hydro 2681 1 2 0 8 6
+				// @hydro-local _gc_clear_weak_one i u64 core.hydro 2683 1 3 0 8 4
+				// @hydro-local _gc_clear_weak_one me *MapEntry core.hydro 2684 1 0 0 8 6
+				// @hydro-local _gc_clear_weak_one wr *JsWeakRefData core.hydro 2698 1 0 0 8 6
+				// @hydro-local _gc_clear_weak_one fr *JsFinRegData core.hydro 2703 1 3 0 8 6
+				// @hydro-local _gc_clear_weak_one i u64 core.hydro 2705 1 2 0 8 4
+				// @hydro-local _gc_clear_weak_one cell *JsFinRegCell core.hydro 2706 1 0 0 8 6
+				// @hydro-local _gc_clear_weak_one hv u64 core.hydro 2712 1 4 0 8 6
+				// @hydro-local _gc_clear_weak_one job *JsJob core.hydro 2718 1 0 0 8 6
+				// @loc core.hydro:2676
 				align 4
 				_gc_clear_weak_one:
 					do
@@ -10010,13 +10026,13 @@ struct JsFinRegData, layout=c
 						frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64), align 16
 							r_s1 := a0
 							r_s4 := a1
-							// @loc core.hydro:2675
+							// @loc core.hydro:2677
 							t0 = mem8[r_s4 + 9]
 							if t0 <u 2 then
-								// @loc core.hydro:2676
+								// @loc core.hydro:2678
 								goto .L299
 							end
-							// @loc core.hydro:2678
+							// @loc core.hydro:2680
 							t0 = mem8[r_s4 + 8]
 							if t0 == 12 then
 								goto .L301
@@ -10026,13 +10042,13 @@ struct JsFinRegData, layout=c
 								goto .L300
 							end
 							.L301:
-							// @loc core.hydro:2679
+							// @loc core.hydro:2681
 							t0 := r_s4
 							r_s2 := t0
-							// @loc core.hydro:2680
+							// @loc core.hydro:2682
 							t0 = mem64[r_s2 + 16]
 							if t0 ~= 0 then
-								// @loc core.hydro:2681
+								// @loc core.hydro:2683
 								t0 = 0
 								r_s3 := t0
 								t0 = mem32[r_s2 + 32]
@@ -10042,7 +10058,7 @@ struct JsFinRegData, layout=c
 								if r_s3 >=u t1 then
 									goto .L304
 								end
-								// @loc core.hydro:2682
+								// @loc core.hydro:2684
 								t0 = mem64[r_s2 + 16]
 								mem64[stack + frame.e1] = t0
 								t0 := r_s3
@@ -10051,7 +10067,7 @@ struct JsFinRegData, layout=c
 								t1 = mem64[stack + frame.e1]
 								t0 += t1
 								r_s0 := t0
-								// @loc core.hydro:2683
+								// @loc core.hydro:2685
 								t0 = mem32[r_s0 + 16]
 								if t0 == 0 then
 									goto .L305
@@ -10062,26 +10078,26 @@ struct JsFinRegData, layout=c
 								if t0 <u t1 then
 									goto .L305
 								end
-								// @loc core.hydro:2684
+								// @loc core.hydro:2686
 								t0 = mem64[r_s0]
 								mem64[stack + frame.e1] = t0
 								movi @t1, 281474976710655
 								t0 &= t1
 								t0 = mem8[t0 + 9]
 								if t0 == 0 then
-									// @loc core.hydro:2685
+									// @loc core.hydro:2687
 									t0 = 0
 									mem32[r_s0 + 16] = t0
-									// @loc core.hydro:2686
+									// @loc core.hydro:2688
 									movi @t0, 18444773748872577024
 									mem64[r_s0] = t0
-									// @loc core.hydro:2687
+									// @loc core.hydro:2689
 									movi @t0, 18444773748872577024
 									mem64[r_s0 + 8] = t0
-									// @loc core.hydro:2688
+									// @loc core.hydro:2690
 									t0 = mem32[r_s2 + 40]
 									if t0 >u 0 then
-										// @loc core.hydro:2689
+										// @loc core.hydro:2691
 										t0 = mem32[r_s2 + 40]
 										t0:32 -= 1
 										mem32[r_s2 + 40] = t0
@@ -10095,13 +10111,13 @@ struct JsFinRegData, layout=c
 							end
 							goto .L306
 							.L300:
-							// @loc core.hydro:2695
+							// @loc core.hydro:2697
 							t0 = mem8[r_s4 + 8]
 							if t0 == 14 then
-								// @loc core.hydro:2696
+								// @loc core.hydro:2698
 								t0 := r_s4
 								r_s0 := t0
-								// @loc core.hydro:2697
+								// @loc core.hydro:2699
 								t0 = mem64[r_s0 + 16]
 								mem64[stack + frame.e0] = t0
 								movi @t1, 18445336698825998336
@@ -10116,21 +10132,21 @@ struct JsFinRegData, layout=c
 								if t0 ~= 0 then
 									goto .L307
 								end
-								// @loc core.hydro:2698
+								// @loc core.hydro:2700
 								movi @t0, 18444773748872577024
 								mem64[r_s0 + 16] = t0
 								.L307:
 							else
-								// @loc core.hydro:2700
+								// @loc core.hydro:2702
 								t0 = mem8[r_s4 + 8]
 								if t0 == 15 then
-									// @loc core.hydro:2701
+									// @loc core.hydro:2703
 									t0 := r_s4
 									r_s3 := t0
-									// @loc core.hydro:2702
+									// @loc core.hydro:2704
 									t0 = mem64[r_s3 + 24]
 									if t0 ~= 0 then
-										// @loc core.hydro:2703
+										// @loc core.hydro:2705
 										t0 = 0
 										r_s2 := t0
 										t0 = mem32[r_s3 + 32]
@@ -10140,7 +10156,7 @@ struct JsFinRegData, layout=c
 										if r_s2 >=u t1 then
 											goto .L310
 										end
-										// @loc core.hydro:2704
+										// @loc core.hydro:2706
 										t0 = mem64[r_s3 + 24]
 										mem64[stack + frame.e1] = t0
 										t0 := r_s2
@@ -10148,10 +10164,10 @@ struct JsFinRegData, layout=c
 										t1 = mem64[stack + frame.e1]
 										t0 += t1
 										r_s0 := t0
-										// @loc core.hydro:2705
+										// @loc core.hydro:2707
 										t0 = mem8[r_s0 + 24]
 										if t0 ~= 0 then
-											// @loc core.hydro:2706
+											// @loc core.hydro:2708
 											t0 = mem64[r_s0 + 16]
 											mem64[stack + frame.e1] = t0
 											movi @t1, 18445336698825998336
@@ -10166,11 +10182,11 @@ struct JsFinRegData, layout=c
 											if t0 ~= 0 then
 												goto .L311
 											end
-											// @loc core.hydro:2707
+											// @loc core.hydro:2709
 											movi @t0, 18444773748872577024
 											mem64[r_s0 + 16] = t0
 											.L311:
-											// @loc core.hydro:2709
+											// @loc core.hydro:2711
 											t0 = mem64[r_s0]
 											mem64[stack + frame.e1] = t0
 											movi @t1, 18445336698825998336
@@ -10185,25 +10201,25 @@ struct JsFinRegData, layout=c
 											if t0 ~= 0 then
 												goto .L312
 											end
-											// @loc core.hydro:2710
+											// @loc core.hydro:2712
 											t0 = mem64[r_s0 + 8]
 											r_s4 := t0
-											// @loc core.hydro:2711
+											// @loc core.hydro:2713
 											t0 = 0
 											mem8[r_s0 + 24] = t0
-											// @loc core.hydro:2712
-											movi @t0, 18444773748872577024
-											mem64[r_s0] = t0
-											// @loc core.hydro:2713
-											movi @t0, 18444773748872577024
-											mem64[r_s0 + 8] = t0
 											// @loc core.hydro:2714
 											movi @t0, 18444773748872577024
-											mem64[r_s0 + 16] = t0
+											mem64[r_s0] = t0
+											// @loc core.hydro:2715
+											movi @t0, 18444773748872577024
+											mem64[r_s0 + 8] = t0
 											// @loc core.hydro:2716
+											movi @t0, 18444773748872577024
+											mem64[r_s0 + 16] = t0
+											// @loc core.hydro:2718
 											t0 = 0
 											r_s0 := t0
-											// @loc core.hydro:2717
+											// @loc core.hydro:2719
 											t0 = mem64[r_s1 + 680]
 											if t0 == 0 then
 												goto .L313
@@ -10213,11 +10229,11 @@ struct JsFinRegData, layout=c
 											if t0 == 0 then
 												goto .L313
 											end
-											// @loc core.hydro:2718
+											// @loc core.hydro:2720
 											t0 = mem64[r_s1 + 680]
 											t0 = mem64[t0 + 104]
 											r_s0 := t0
-											// @loc core.hydro:2719
+											// @loc core.hydro:2721
 											t0 = mem64[r_s1 + 680]
 											t0 += 104
 											t1 := t0
@@ -10225,7 +10241,7 @@ struct JsFinRegData, layout=c
 											mem64[t1] = t0
 											goto .L314
 											.L313:
-											// @loc core.hydro:2721
+											// @loc core.hydro:2723
 											a0 := r_s1
 											t0 = 48
 											a1 := t0
@@ -10233,46 +10249,46 @@ struct JsFinRegData, layout=c
 											t0 := r0
 											r_s0 := t0
 											.L314:
-											// @loc core.hydro:2723
+											// @loc core.hydro:2725
 											t0 := r_s0
 											if t0 ~= 0 then
-												// @loc core.hydro:2724
+												// @loc core.hydro:2726
 												t0 = 0
 												mem64[r_s0] = t0
-												// @loc core.hydro:2725
+												// @loc core.hydro:2727
 												t0 = mem64[r_s3 + 16]
 												mem64[r_s0 + 8] = t0
-												// @loc core.hydro:2726
-												movi @t0, 18444773748872577024
-												mem64[r_s0 + 32] = t0
-												// @loc core.hydro:2727
-												t0 := r_s4
-												mem64[r_s0 + 16] = t0
 												// @loc core.hydro:2728
 												movi @t0, 18444773748872577024
-												mem64[r_s0 + 24] = t0
+												mem64[r_s0 + 32] = t0
 												// @loc core.hydro:2729
+												t0 := r_s4
+												mem64[r_s0 + 16] = t0
+												// @loc core.hydro:2730
+												movi @t0, 18444773748872577024
+												mem64[r_s0 + 24] = t0
+												// @loc core.hydro:2731
 												t0 = 1
 												mem32[r_s0 + 40] = t0
-												// @loc core.hydro:2730
+												// @loc core.hydro:2732
 												t0 = 0
 												mem32[r_s0 + 44] = t0
-												// @loc core.hydro:2731
+												// @loc core.hydro:2733
 												t0 = mem64[r_s1 + 520]
 												if t0 ~= 0 then
-													// @loc core.hydro:2732
+													// @loc core.hydro:2734
 													t0 = mem64[r_s1 + 520]
 													t1 := t0
 													t0 := r_s0
 													mem64[t1] = t0
-													// @loc core.hydro:2733
+													// @loc core.hydro:2735
 													t0 := r_s0
 													mem64[r_s1 + 520] = t0
 												else
-													// @loc core.hydro:2735
+													// @loc core.hydro:2737
 													t0 := r_s0
 													mem64[r_s1 + 512] = t0
-													// @loc core.hydro:2736
+													// @loc core.hydro:2738
 													t0 := r_s0
 													mem64[r_s1 + 520] = t0
 												end
@@ -10292,17 +10308,17 @@ struct JsFinRegData, layout=c
 						ret
 					end
 
-				// @hydro-local _gc_ephemeron_fixpoint vm *VmState core.hydro 2746 1 1 0 8 7
-				// @hydro-local _gc_ephemeron_fixpoint ts *TimerState core.hydro 2747 1 2 0 8 6
-				// @hydro-local _gc_ephemeron_fixpoint changed bool core.hydro 2756 1 3 0 1 6
-				// @hydro-local _gc_ephemeron_fixpoint i u64 core.hydro 2757 1 0 0 8 4
-				// @hydro-local _gc_ephemeron_fixpoint out u32 core.hydro 2769 1 3 0 4 6
-				// @hydro-local _gc_ephemeron_fixpoint i u64 core.hydro 2770 1 4 0 8 4
-				// @hydro-local _gc_ephemeron_fixpoint h *GcHeader core.hydro 2771 1 0 0 8 6
-				// @hydro-local _gc_ephemeron_fixpoint changed bool core.hydro 2784 1 2 0 1 6
-				// @hydro-local _gc_ephemeron_fixpoint cur *GcHeader core.hydro 2785 1 0 0 8 6
-				// @hydro-local _gc_ephemeron_fixpoint cur *GcHeader core.hydro 2798 1 0 0 8 6
-				// @loc core.hydro:2746
+				// @hydro-local _gc_ephemeron_fixpoint vm *VmState core.hydro 2748 1 1 0 8 7
+				// @hydro-local _gc_ephemeron_fixpoint ts *TimerState core.hydro 2749 1 2 0 8 6
+				// @hydro-local _gc_ephemeron_fixpoint changed bool core.hydro 2758 1 3 0 1 6
+				// @hydro-local _gc_ephemeron_fixpoint i u64 core.hydro 2759 1 0 0 8 4
+				// @hydro-local _gc_ephemeron_fixpoint out u32 core.hydro 2771 1 3 0 4 6
+				// @hydro-local _gc_ephemeron_fixpoint i u64 core.hydro 2772 1 4 0 8 4
+				// @hydro-local _gc_ephemeron_fixpoint h *GcHeader core.hydro 2773 1 0 0 8 6
+				// @hydro-local _gc_ephemeron_fixpoint changed bool core.hydro 2786 1 2 0 1 6
+				// @hydro-local _gc_ephemeron_fixpoint cur *GcHeader core.hydro 2787 1 0 0 8 6
+				// @hydro-local _gc_ephemeron_fixpoint cur *GcHeader core.hydro 2800 1 0 0 8 6
+				// @loc core.hydro:2748
 				align 4
 				_gc_ephemeron_fixpoint:
 					do
@@ -10312,10 +10328,10 @@ struct JsFinRegData, layout=c
 						let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
 						frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64), align 16
 							r_s1 := a0
-							// @loc core.hydro:2747
+							// @loc core.hydro:2749
 							t0 = mem64[r_s1 + 680]
 							r_s2 := t0
-							// @loc core.hydro:2749
+							// @loc core.hydro:2751
 							t0 := r_s2
 							if t0 == 0 then
 								goto .L316
@@ -10328,10 +10344,10 @@ struct JsFinRegData, layout=c
 							if t0 ~= 0 then
 								goto .L316
 							end
-							// @loc core.hydro:2750
+							// @loc core.hydro:2752
 							goto .L315
 							.L316:
-							// @loc core.hydro:2754
+							// @loc core.hydro:2756
 							t0 := r_s2
 							if t0 == 0 then
 								goto .L317
@@ -10340,11 +10356,11 @@ struct JsFinRegData, layout=c
 							if t0 ~= 0 then
 								goto .L317
 							end
-							// @loc core.hydro:2755
-							.L318:
-							// @loc core.hydro:2756
-							r_s3 = 0
 							// @loc core.hydro:2757
+							.L318:
+							// @loc core.hydro:2758
+							r_s3 = 0
+							// @loc core.hydro:2759
 							t0 = 0
 							r_s0 := t0
 							t0 = mem32[r_s2 + 152]
@@ -10354,7 +10370,7 @@ struct JsFinRegData, layout=c
 							if r_s0 >=u t1 then
 								goto .L322
 							end
-							// @loc core.hydro:2758
+							// @loc core.hydro:2760
 							a0 := r_s1
 							t0 = mem64[r_s2 + 144]
 							t0 = mem64[t0 + r_s0 * 8]
@@ -10362,28 +10378,28 @@ struct JsFinRegData, layout=c
 							invoke _gc_ephemeron_mark_weakmap
 							t0 := r0
 							if t0 ~= 0 then
-								// @loc core.hydro:2759
+								// @loc core.hydro:2761
 								r_s3 = 1
 							end
 							.L321:
 							r_s0 += 1
 							goto .L320
 							.L322:
-							// @loc core.hydro:2762
+							// @loc core.hydro:2764
 							if r_s3 ~= 0 then
 								goto .L323
 							end
-							// @loc core.hydro:2763
+							// @loc core.hydro:2765
 							goto .L319
 							.L323:
-							// @loc core.hydro:2765
+							// @loc core.hydro:2767
 							a0 := r_s1
 							invoke _gc_drain_gray
 							goto .L318
 							.L319:
-							// @loc core.hydro:2769
+							// @loc core.hydro:2771
 							r_s3 = 0
-							// @loc core.hydro:2770
+							// @loc core.hydro:2772
 							t0 = 0
 							r_s4 := t0
 							t0 = mem32[r_s2 + 152]
@@ -10393,18 +10409,18 @@ struct JsFinRegData, layout=c
 							if r_s4 >=u t1 then
 								goto .L326
 							end
-							// @loc core.hydro:2771
+							// @loc core.hydro:2773
 							t0 = mem64[r_s2 + 144]
 							t0 = mem64[t0 + r_s4 * 8]
 							r_s0 := t0
-							// @loc core.hydro:2772
+							// @loc core.hydro:2774
 							t0 = mem8[r_s0 + 9]
 							if t0 >=u 2 then
-								// @loc core.hydro:2773
+								// @loc core.hydro:2775
 								a0 := r_s1
 								a1 := r_s0
 								invoke _gc_clear_weak_one
-								// @loc core.hydro:2774
+								// @loc core.hydro:2776
 								t0 = mem64[r_s2 + 144]
 								mem64[stack + frame.e1] = t0
 								t0 := r_s3
@@ -10414,72 +10430,72 @@ struct JsFinRegData, layout=c
 								t1 := t0
 								t0 := r_s0
 								mem64[t1] = t0
-								// @loc core.hydro:2775
+								// @loc core.hydro:2777
 								r_s3:32 += 1
 							end
 							.L325:
 							r_s4 += 1
 							goto .L324
 							.L326:
-							// @loc core.hydro:2778
+							// @loc core.hydro:2780
 							t0 := r_s3
 							mem32[r_s2 + 152] = t0
-							// @loc core.hydro:2779
+							// @loc core.hydro:2781
 							goto .L315
 							.L317:
-							// @loc core.hydro:2783
-							.L327:
-							// @loc core.hydro:2784
-							r_s2 = 0
 							// @loc core.hydro:2785
+							.L327:
+							// @loc core.hydro:2786
+							r_s2 = 0
+							// @loc core.hydro:2787
 							t0 = mem64[r_s1 + 72]
 							r_s0 := t0
-							// @loc core.hydro:2786
+							// @loc core.hydro:2788
 							.L329:
 							t0 := r_s0
 							if t0 == 0 then
 								goto .L330
 							end
-							// @loc core.hydro:2787
+							// @loc core.hydro:2789
 							a0 := r_s1
 							a1 := r_s0
 							invoke _gc_ephemeron_mark_weakmap
 							t0 := r0
 							if t0 ~= 0 then
-								// @loc core.hydro:2788
+								// @loc core.hydro:2790
 								r_s2 = 1
 							end
-							// @loc core.hydro:2790
+							// @loc core.hydro:2792
 							t0 = mem64[r_s0]
 							r_s0 := t0
 							goto .L329
 							.L330:
-							// @loc core.hydro:2792
+							// @loc core.hydro:2794
 							if r_s2 ~= 0 then
 								goto .L331
 							end
-							// @loc core.hydro:2793
+							// @loc core.hydro:2795
 							goto .L328
 							.L331:
-							// @loc core.hydro:2795
+							// @loc core.hydro:2797
 							a0 := r_s1
 							invoke _gc_drain_gray
 							goto .L327
 							.L328:
-							// @loc core.hydro:2798
+							// @loc core.hydro:2800
 							t0 = mem64[r_s1 + 72]
 							r_s0 := t0
-							// @loc core.hydro:2799
+							// @loc core.hydro:2801
 							.L332:
 							t0 := r_s0
 							if t0 == 0 then
 								goto .L333
 							end
-							// @loc core.hydro:2800
+							// @loc core.hydro:2802
 							a0 := r_s1
 							a1 := r_s0
 							invoke _gc_clear_weak_one
-							// @loc core.hydro:2801
+							// @loc core.hydro:2803
 							t0 = mem64[r_s0]
 							r_s0 := t0
 							goto .L332
@@ -10489,11 +10505,11 @@ struct JsFinRegData, layout=c
 						ret
 					end
 
-				// @hydro-local _shape_hash parent u32 core.hydro 2805 2 0 0 4 7
-				// @hydro-local _shape_hash key u64 core.hydro 2805 2 1 0 8 7
-				// @hydro-local _shape_hash attrs u32 core.hydro 2805 2 2 0 4 7
-				// @hydro-local _shape_hash h u64 core.hydro 2806 2 3 0 8 6
-				// @loc core.hydro:2805
+				// @hydro-local _shape_hash parent u32 core.hydro 2807 2 0 0 4 7
+				// @hydro-local _shape_hash key u64 core.hydro 2807 2 1 0 8 7
+				// @hydro-local _shape_hash attrs u32 core.hydro 2807 2 2 0 4 7
+				// @hydro-local _shape_hash h u64 core.hydro 2808 2 3 0 8 6
+				// @loc core.hydro:2807
 				align 4
 				_shape_hash:
 					do
@@ -10503,49 +10519,49 @@ struct JsFinRegData, layout=c
 						let r_s5 @ abi.arg0, r_s6 @ abi.arg1, r_s7 @ abi.arg2, r_s8 @ abi.arg3
 						r_s5:32 := a0:32
 						r_s7:32 := a2:32
-						// @loc core.hydro:2806
+						// @loc core.hydro:2808
 						t0 := r_s5
 						movi @t1, 2654435761
 						t0 *= t1
 						r_s8 := t0
-						// @loc core.hydro:2807
+						// @loc core.hydro:2809
 						t0 := r_s6
 						movi @t1, 11400714819323198485
 						t0 *= t1
 						r_s8 ~= t0
-						// @loc core.hydro:2808
+						// @loc core.hydro:2810
 						t0 := r_s7
 						t1 = 40503
 						t0 *= t1
 						r_s8 ~= t0
-						// @loc core.hydro:2809
+						// @loc core.hydro:2811
 						t0 := r_s8
 						t0 >>= 33
 						r_s8 ~= t0
-						// @loc core.hydro:2810
+						// @loc core.hydro:2812
 						r0 := r_s8
 						.L334:
 						ret
 					end
 
-				// @hydro-local _shape_tbl_sweep vm *VmState core.hydro 2813 0 0 16 8 3
-				// @hydro-local _shape_tbl_sweep tbl *ShapeTable core.hydro 2817 0 0 24 8 2
-				// @hydro-local _shape_tbl_sweep cap u64 core.hydro 2821 0 0 32 8 2
-				// @hydro-local _shape_tbl_sweep entries *ShapeTrans core.hydro 2822 1 2 0 8 6
-				// @hydro-local _shape_tbl_sweep any_dead bool core.hydro 2823 1 3 0 1 6
-				// @hydro-local _shape_tbl_sweep i u64 core.hydro 2824 1 0 0 8 4
-				// @hydro-local _shape_tbl_sweep k u64 core.hydro 2826 1 1 0 8 6
-				// @hydro-local _shape_tbl_sweep tmp *ShapeTrans core.hydro 2836 1 1 0 8 6
-				// @hydro-local _shape_tbl_sweep mask u64 core.hydro 2839 1 4 0 8 6
-				// @hydro-local _shape_tbl_sweep new_len u32 core.hydro 2840 0 0 40 4 2
-				// @hydro-local _shape_tbl_sweep i u64 core.hydro 2841 1 3 0 8 4
-				// @hydro-local _shape_tbl_sweep ps u32 core.hydro 2842 0 0 48 4 2
-				// @hydro-local _shape_tbl_sweep k u64 core.hydro 2844 0 0 56 8 2
-				// @hydro-local _shape_tbl_sweep dead bool core.hydro 2845 1 0 0 1 6
-				// @hydro-local _shape_tbl_sweep at u32 core.hydro 2847 0 0 64 4 2
-				// @hydro-local _shape_tbl_sweep cs u32 core.hydro 2848 0 0 72 4 2
-				// @hydro-local _shape_tbl_sweep slot u64 core.hydro 2849 1 0 0 8 6
-				// @loc core.hydro:2813
+				// @hydro-local _shape_tbl_sweep vm *VmState core.hydro 2815 0 0 16 8 3
+				// @hydro-local _shape_tbl_sweep tbl *ShapeTable core.hydro 2819 0 0 24 8 2
+				// @hydro-local _shape_tbl_sweep cap u64 core.hydro 2823 0 0 32 8 2
+				// @hydro-local _shape_tbl_sweep entries *ShapeTrans core.hydro 2824 1 2 0 8 6
+				// @hydro-local _shape_tbl_sweep any_dead bool core.hydro 2825 1 3 0 1 6
+				// @hydro-local _shape_tbl_sweep i u64 core.hydro 2826 1 0 0 8 4
+				// @hydro-local _shape_tbl_sweep k u64 core.hydro 2828 1 1 0 8 6
+				// @hydro-local _shape_tbl_sweep tmp *ShapeTrans core.hydro 2838 1 1 0 8 6
+				// @hydro-local _shape_tbl_sweep mask u64 core.hydro 2841 1 4 0 8 6
+				// @hydro-local _shape_tbl_sweep new_len u32 core.hydro 2842 0 0 40 4 2
+				// @hydro-local _shape_tbl_sweep i u64 core.hydro 2843 1 3 0 8 4
+				// @hydro-local _shape_tbl_sweep ps u32 core.hydro 2844 0 0 48 4 2
+				// @hydro-local _shape_tbl_sweep k u64 core.hydro 2846 0 0 56 8 2
+				// @hydro-local _shape_tbl_sweep dead bool core.hydro 2847 1 0 0 1 6
+				// @hydro-local _shape_tbl_sweep at u32 core.hydro 2849 0 0 64 4 2
+				// @hydro-local _shape_tbl_sweep cs u32 core.hydro 2850 0 0 72 4 2
+				// @hydro-local _shape_tbl_sweep slot u64 core.hydro 2851 1 0 0 8 6
+				// @loc core.hydro:2815
 				align 4
 				_shape_tbl_sweep:
 					do
@@ -10555,18 +10571,18 @@ struct JsFinRegData, layout=c
 						let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
 						frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, l0: u64, l1: u64, l2: u64, l9: u64, l11: u64, l12: u64, l14: u64, l15: u64), align 16
 							mem64[stack + frame.l0] = a0
-							// @loc core.hydro:2814
+							// @loc core.hydro:2816
 							t0 := a0
 							t0 = mem64[t0 + 688]
 							if t0 == 0 then
-								// @loc core.hydro:2815
+								// @loc core.hydro:2817
 								goto .L335
 							end
-							// @loc core.hydro:2817
+							// @loc core.hydro:2819
 							t0 = mem64[stack + frame.l0]
 							t0 = mem64[t0 + 688]
 							mem64[stack + frame.l1] = t0
-							// @loc core.hydro:2818
+							// @loc core.hydro:2820
 							t0 = mem32[t0 + 20]
 							if t0 == 0 then
 								goto .L337
@@ -10582,20 +10598,20 @@ struct JsFinRegData, layout=c
 								goto .L336
 							end
 							.L337:
-							// @loc core.hydro:2819
+							// @loc core.hydro:2821
 							goto .L335
 							.L336:
-							// @loc core.hydro:2821
+							// @loc core.hydro:2823
 							t0 = mem64[stack + frame.l1]
 							t0 = mem32[t0 + 16]
 							mem64[stack + frame.l2] = t0
-							// @loc core.hydro:2822
+							// @loc core.hydro:2824
 							t0 = mem64[stack + frame.l1]
 							t0 = mem64[t0]
 							r_s2 := t0
-							// @loc core.hydro:2823
+							// @loc core.hydro:2825
 							r_s3 = 0
-							// @loc core.hydro:2824
+							// @loc core.hydro:2826
 							t0 = 0
 							r_s0 := t0
 							t0 = mem64[stack + frame.l2]
@@ -10605,7 +10621,7 @@ struct JsFinRegData, layout=c
 							if r_s0 >=u t1 then
 								goto .L340
 							end
-							// @loc core.hydro:2825
+							// @loc core.hydro:2827
 							t0 := r_s0
 							t1 = 24
 							t0 *= t1
@@ -10613,7 +10629,7 @@ struct JsFinRegData, layout=c
 							t0 += t1
 							t0 = mem32[t0]
 							if t0 ~= 0 then
-								// @loc core.hydro:2826
+								// @loc core.hydro:2828
 								t0 := r_s0
 								t1 = 24
 								t0 *= t1
@@ -10621,7 +10637,7 @@ struct JsFinRegData, layout=c
 								t0 += t1
 								t0 = mem64[t0 + 8]
 								r_s1 := t0
-								// @loc core.hydro:2827
+								// @loc core.hydro:2829
 								movi @t0, 18445336698825998336
 								if r_s1 <u t0 then
 									goto .L341
@@ -10633,9 +10649,9 @@ struct JsFinRegData, layout=c
 								if t0 ~= 0 then
 									goto .L341
 								end
-								// @loc core.hydro:2828
+								// @loc core.hydro:2830
 								r_s3 = 1
-								// @loc core.hydro:2829
+								// @loc core.hydro:2831
 								goto .L340
 								.L341:
 							end
@@ -10643,14 +10659,14 @@ struct JsFinRegData, layout=c
 							r_s0 += 1
 							goto .L338
 							.L340:
-							// @loc core.hydro:2833
+							// @loc core.hydro:2835
 							if r_s3 ~= 0 then
 								goto .L342
 							end
-							// @loc core.hydro:2834
+							// @loc core.hydro:2836
 							goto .L335
 							.L342:
-							// @loc core.hydro:2836
+							// @loc core.hydro:2838
 							a0 = mem64[stack + frame.l0]
 							t0 = 24
 							t1 := t0
@@ -10660,10 +10676,10 @@ struct JsFinRegData, layout=c
 							invoke raw_alloc_no_gc
 							t0 := r0
 							r_s1 := t0
-							// @loc core.hydro:2837
+							// @loc core.hydro:2839
 							t0 := r_s1
 							if t0 ~= 0 then
-								// @loc core.hydro:2838
+								// @loc core.hydro:2840
 								t0 := r_s1
 								a0 := t0
 								t0 = 24
@@ -10673,14 +10689,14 @@ struct JsFinRegData, layout=c
 								a1 := t0
 								invoke smem.zero
 								t0 := r0
-								// @loc core.hydro:2839
+								// @loc core.hydro:2841
 								t0 = mem64[stack + frame.l2]
 								t0 -= 1
 								r_s4 := t0
-								// @loc core.hydro:2840
+								// @loc core.hydro:2842
 								t0 = 0
 								mem64[stack + frame.l9] = t0
-								// @loc core.hydro:2841
+								// @loc core.hydro:2843
 								t0 = 0
 								r_s3 := t0
 								t0 = mem64[stack + frame.l2]
@@ -10690,7 +10706,7 @@ struct JsFinRegData, layout=c
 								if r_s3 >=u t1 then
 									goto .L345
 								end
-								// @loc core.hydro:2842
+								// @loc core.hydro:2844
 								t0 := r_s3
 								t1 = 24
 								t0 *= t1
@@ -10698,9 +10714,9 @@ struct JsFinRegData, layout=c
 								t0 += t1
 								t0 = mem32[t0]
 								mem64[stack + frame.l11] = t0
-								// @loc core.hydro:2843
+								// @loc core.hydro:2845
 								if t0 ~= 0 then
-									// @loc core.hydro:2844
+									// @loc core.hydro:2846
 									t0 := r_s3
 									t1 = 24
 									t0 *= t1
@@ -10708,7 +10724,7 @@ struct JsFinRegData, layout=c
 									t0 += t1
 									t0 = mem64[t0 + 8]
 									mem64[stack + frame.l12] = t0
-									// @loc core.hydro:2845
+									// @loc core.hydro:2847
 									movi @t1, 18445336698825998336
 									if_arch aarch64
 										cmp @t0, @t1
@@ -10736,11 +10752,11 @@ struct JsFinRegData, layout=c
 									end
 									.L346:
 									r_s0 := t0
-									// @loc core.hydro:2846
+									// @loc core.hydro:2848
 									if r_s0 ~= 0 then
 										goto .L347
 									end
-									// @loc core.hydro:2847
+									// @loc core.hydro:2849
 									t0 := r_s3
 									t1 = 24
 									t0 *= t1
@@ -10748,7 +10764,7 @@ struct JsFinRegData, layout=c
 									t0 += t1
 									t0 = mem32[t0 + 16]
 									mem64[stack + frame.l14] = t0
-									// @loc core.hydro:2848
+									// @loc core.hydro:2850
 									t0 := r_s3
 									t1 = 24
 									t0 *= t1
@@ -10756,7 +10772,7 @@ struct JsFinRegData, layout=c
 									t0 += t1
 									t0 = mem32[t0 + 4]
 									mem64[stack + frame.l15] = t0
-									// @loc core.hydro:2849
+									// @loc core.hydro:2851
 									t0 = mem64[stack + frame.l11]
 									movi @t1, 2654435761
 									t0 *= t1
@@ -10783,7 +10799,7 @@ struct JsFinRegData, layout=c
 									.L348:
 									t0 &= r_s4
 									r_s0 := t0
-									// @loc core.hydro:2850
+									// @loc core.hydro:2852
 									.L349:
 									t0 := r_s0
 									t1 = 24
@@ -10794,14 +10810,14 @@ struct JsFinRegData, layout=c
 									if t0 == 0 then
 										goto .L350
 									end
-									// @loc core.hydro:2851
+									// @loc core.hydro:2853
 									t0 := r_s0
 									t0 += 1
 									t0 &= r_s4
 									r_s0 := t0
 									goto .L349
 									.L350:
-									// @loc core.hydro:2853
+									// @loc core.hydro:2855
 									t0 := r_s0
 									t1 = 24
 									t0 *= t1
@@ -10810,7 +10826,7 @@ struct JsFinRegData, layout=c
 									t1 := t0
 									t0 = mem64[stack + frame.l11]
 									mem32[t1] = t0
-									// @loc core.hydro:2854
+									// @loc core.hydro:2856
 									t0 := r_s0
 									t1 = 24
 									t0 *= t1
@@ -10820,7 +10836,7 @@ struct JsFinRegData, layout=c
 									t1 := t0
 									t0 = mem64[stack + frame.l15]
 									mem32[t1] = t0
-									// @loc core.hydro:2855
+									// @loc core.hydro:2857
 									t0 := r_s0
 									t1 = 24
 									t0 *= t1
@@ -10830,7 +10846,7 @@ struct JsFinRegData, layout=c
 									t1 := t0
 									t0 = mem64[stack + frame.l12]
 									mem64[t1] = t0
-									// @loc core.hydro:2856
+									// @loc core.hydro:2858
 									t0 := r_s0
 									t1 = 24
 									t0 *= t1
@@ -10840,7 +10856,7 @@ struct JsFinRegData, layout=c
 									t1 := t0
 									t0 = mem64[stack + frame.l14]
 									mem32[t1] = t0
-									// @loc core.hydro:2857
+									// @loc core.hydro:2859
 									t0 := r_s0
 									t1 = 24
 									t0 *= t1
@@ -10850,7 +10866,7 @@ struct JsFinRegData, layout=c
 									t1 := t0
 									t0 = 0
 									mem32[t1] = t0
-									// @loc core.hydro:2858
+									// @loc core.hydro:2860
 									t0 = mem64[stack + frame.l9]
 									t0:32 += 1
 									mem64[stack + frame.l9] = t0
@@ -10860,24 +10876,24 @@ struct JsFinRegData, layout=c
 								r_s3 += 1
 								goto .L343
 								.L345:
-								// @loc core.hydro:2862
+								// @loc core.hydro:2864
 								a0 = mem64[stack + frame.l0]
 								t0 := r_s2
 								a1 := t0
 								invoke raw_free
-								// @loc core.hydro:2863
+								// @loc core.hydro:2865
 								t0 = mem64[stack + frame.l1]
 								t1 := t0
 								t0 := r_s1
 								mem64[t1] = t0
-								// @loc core.hydro:2864
+								// @loc core.hydro:2866
 								t0 = mem64[stack + frame.l1]
 								t0 += 20
 								t1 := t0
 								t0 = mem64[stack + frame.l9]
 								mem32[t1] = t0
 							else
-								// @loc core.hydro:2867
+								// @loc core.hydro:2869
 								t0 := r_s2
 								a0 := t0
 								t0 = 24
@@ -10887,7 +10903,7 @@ struct JsFinRegData, layout=c
 								a1 := t0
 								invoke smem.zero
 								t0 := r0
-								// @loc core.hydro:2868
+								// @loc core.hydro:2870
 								t0 = mem64[stack + frame.l1]
 								t0 += 20
 								t1 := t0
@@ -10899,19 +10915,19 @@ struct JsFinRegData, layout=c
 						ret
 					end
 
-				// @hydro-local _shape_tbl_grow vm *VmState core.hydro 2872 0 0 16 8 3
-				// @hydro-local _shape_tbl_grow tbl *ShapeTable core.hydro 2872 1 2 0 8 7
-				// @hydro-local _shape_tbl_grow new_cap u32 core.hydro 2873 0 0 24 4 2
-				// @hydro-local _shape_tbl_grow nbytes u64 core.hydro 2877 1 0 0 8 6
-				// @hydro-local _shape_tbl_grow nb *ShapeTrans core.hydro 2878 1 1 0 8 6
-				// @hydro-local _shape_tbl_grow mask u64 core.hydro 2883 1 4 0 8 6
-				// @hydro-local _shape_tbl_grow i u64 core.hydro 2885 1 3 0 8 4
-				// @hydro-local _shape_tbl_grow ps u32 core.hydro 2886 0 0 32 4 2
-				// @hydro-local _shape_tbl_grow k u64 core.hydro 2888 0 0 40 8 2
-				// @hydro-local _shape_tbl_grow at u32 core.hydro 2889 0 0 48 4 2
-				// @hydro-local _shape_tbl_grow cs u32 core.hydro 2890 0 0 56 4 2
-				// @hydro-local _shape_tbl_grow slot u64 core.hydro 2891 1 0 0 8 6
-				// @loc core.hydro:2872
+				// @hydro-local _shape_tbl_grow vm *VmState core.hydro 2874 0 0 16 8 3
+				// @hydro-local _shape_tbl_grow tbl *ShapeTable core.hydro 2874 1 2 0 8 7
+				// @hydro-local _shape_tbl_grow new_cap u32 core.hydro 2875 0 0 24 4 2
+				// @hydro-local _shape_tbl_grow nbytes u64 core.hydro 2879 1 0 0 8 6
+				// @hydro-local _shape_tbl_grow nb *ShapeTrans core.hydro 2880 1 1 0 8 6
+				// @hydro-local _shape_tbl_grow mask u64 core.hydro 2885 1 4 0 8 6
+				// @hydro-local _shape_tbl_grow i u64 core.hydro 2887 1 3 0 8 4
+				// @hydro-local _shape_tbl_grow ps u32 core.hydro 2888 0 0 32 4 2
+				// @hydro-local _shape_tbl_grow k u64 core.hydro 2890 0 0 40 8 2
+				// @hydro-local _shape_tbl_grow at u32 core.hydro 2891 0 0 48 4 2
+				// @hydro-local _shape_tbl_grow cs u32 core.hydro 2892 0 0 56 4 2
+				// @hydro-local _shape_tbl_grow slot u64 core.hydro 2893 1 0 0 8 6
+				// @loc core.hydro:2874
 				align 4
 				_shape_tbl_grow:
 					do
@@ -10922,18 +10938,18 @@ struct JsFinRegData, layout=c
 						frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, l0: u64, l2: u64, l7: u64, l8: u64, l9: u64, l10: u64), align 16
 							mem64[stack + frame.l0] = a0
 							r_s2 := a1
-							// @loc core.hydro:2873
+							// @loc core.hydro:2875
 							t0 = 128
 							mem64[stack + frame.l2] = t0
-							// @loc core.hydro:2874
+							// @loc core.hydro:2876
 							t0 = mem32[r_s2 + 16]
 							if t0 >u 0 then
-								// @loc core.hydro:2875
+								// @loc core.hydro:2877
 								t0 = mem32[r_s2 + 16]
 								t0:32 <<= 1
 								mem64[stack + frame.l2] = t0
 							end
-							// @loc core.hydro:2877
+							// @loc core.hydro:2879
 							t0 = mem64[stack + frame.l2]
 							mem64[stack + frame.e0] = t0
 							t0 = 24
@@ -10941,34 +10957,34 @@ struct JsFinRegData, layout=c
 							t0 = mem64[stack + frame.e0]
 							t0 *= t1
 							r_s0 := t0
-							// @loc core.hydro:2878
+							// @loc core.hydro:2880
 							a0 = mem64[stack + frame.l0]
 							a1 := r_s0
 							invoke raw_alloc_no_gc
 							t0 := r0
 							r_s1 := t0
-							// @loc core.hydro:2879
+							// @loc core.hydro:2881
 							t0 := r_s1
 							if t0 == 0 then
-								// @loc core.hydro:2880
+								// @loc core.hydro:2882
 								r0 = 0
 								goto .L351
 							end
-							// @loc core.hydro:2882
+							// @loc core.hydro:2884
 							t0 := r_s1
 							a0 := t0
 							t0 := r_s0
 							a1 := t0
 							invoke smem.zero
 							t0 := r0
-							// @loc core.hydro:2883
+							// @loc core.hydro:2885
 							t0 = mem64[stack + frame.l2]
 							t0:32 -= 1
 							r_s4 := t0
-							// @loc core.hydro:2884
+							// @loc core.hydro:2886
 							t0 = mem64[r_s2]
 							if t0 ~= 0 then
-								// @loc core.hydro:2885
+								// @loc core.hydro:2887
 								t0 = 0
 								r_s3 := t0
 								t0 = mem32[r_s2 + 16]
@@ -10978,7 +10994,7 @@ struct JsFinRegData, layout=c
 								if r_s3 >=u t1 then
 									goto .L354
 								end
-								// @loc core.hydro:2886
+								// @loc core.hydro:2888
 								t0 = mem64[r_s2]
 								mem64[stack + frame.e1] = t0
 								t0 := r_s3
@@ -10988,9 +11004,9 @@ struct JsFinRegData, layout=c
 								t0 += t1
 								t0 = mem32[t0]
 								mem64[stack + frame.l7] = t0
-								// @loc core.hydro:2887
+								// @loc core.hydro:2889
 								if t0 ~= 0 then
-									// @loc core.hydro:2888
+									// @loc core.hydro:2890
 									t0 = mem64[r_s2]
 									mem64[stack + frame.e1] = t0
 									t0 := r_s3
@@ -11000,7 +11016,7 @@ struct JsFinRegData, layout=c
 									t0 += t1
 									t0 = mem64[t0 + 8]
 									mem64[stack + frame.l8] = t0
-									// @loc core.hydro:2889
+									// @loc core.hydro:2891
 									t0 = mem64[r_s2]
 									mem64[stack + frame.e1] = t0
 									t0 := r_s3
@@ -11010,7 +11026,7 @@ struct JsFinRegData, layout=c
 									t0 += t1
 									t0 = mem32[t0 + 16]
 									mem64[stack + frame.l9] = t0
-									// @loc core.hydro:2890
+									// @loc core.hydro:2892
 									t0 = mem64[r_s2]
 									mem64[stack + frame.e1] = t0
 									t0 := r_s3
@@ -11020,7 +11036,7 @@ struct JsFinRegData, layout=c
 									t0 += t1
 									t0 = mem32[t0 + 4]
 									mem64[stack + frame.l10] = t0
-									// @loc core.hydro:2891
+									// @loc core.hydro:2893
 									t0 = mem64[stack + frame.l7]
 									movi @t1, 2654435761
 									t0 *= t1
@@ -11047,7 +11063,7 @@ struct JsFinRegData, layout=c
 									.L355:
 									t0 &= r_s4
 									r_s0 := t0
-									// @loc core.hydro:2892
+									// @loc core.hydro:2894
 									.L356:
 									t0 := r_s0
 									t1 = 24
@@ -11058,14 +11074,14 @@ struct JsFinRegData, layout=c
 									if t0 == 0 then
 										goto .L357
 									end
-									// @loc core.hydro:2893
+									// @loc core.hydro:2895
 									t0 := r_s0
 									t0 += 1
 									t0 &= r_s4
 									r_s0 := t0
 									goto .L356
 									.L357:
-									// @loc core.hydro:2895
+									// @loc core.hydro:2897
 									t0 := r_s0
 									t1 = 24
 									t0 *= t1
@@ -11074,7 +11090,7 @@ struct JsFinRegData, layout=c
 									t1 := t0
 									t0 = mem64[stack + frame.l7]
 									mem32[t1] = t0
-									// @loc core.hydro:2896
+									// @loc core.hydro:2898
 									t0 := r_s0
 									t1 = 24
 									t0 *= t1
@@ -11084,7 +11100,7 @@ struct JsFinRegData, layout=c
 									t1 := t0
 									t0 = mem64[stack + frame.l10]
 									mem32[t1] = t0
-									// @loc core.hydro:2897
+									// @loc core.hydro:2899
 									t0 := r_s0
 									t1 = 24
 									t0 *= t1
@@ -11094,7 +11110,7 @@ struct JsFinRegData, layout=c
 									t1 := t0
 									t0 = mem64[stack + frame.l8]
 									mem64[t1] = t0
-									// @loc core.hydro:2898
+									// @loc core.hydro:2900
 									t0 := r_s0
 									t1 = 24
 									t0 *= t1
@@ -11104,7 +11120,7 @@ struct JsFinRegData, layout=c
 									t1 := t0
 									t0 = mem64[stack + frame.l9]
 									mem32[t1] = t0
-									// @loc core.hydro:2899
+									// @loc core.hydro:2901
 									t0 := r_s0
 									t1 = 24
 									t0 *= t1
@@ -11119,34 +11135,34 @@ struct JsFinRegData, layout=c
 								r_s3 += 1
 								goto .L352
 								.L354:
-								// @loc core.hydro:2902
+								// @loc core.hydro:2904
 								a0 = mem64[stack + frame.l0]
 								t0 = mem64[r_s2]
 								a1 := t0
 								invoke raw_free
 							end
-							// @loc core.hydro:2904
+							// @loc core.hydro:2906
 							t0 := r_s1
 							mem64[r_s2] = t0
-							// @loc core.hydro:2905
+							// @loc core.hydro:2907
 							t0 = mem64[stack + frame.l2]
 							mem32[r_s2 + 16] = t0
-							// @loc core.hydro:2906
+							// @loc core.hydro:2908
 							r0 = 1
 							.L351:
 						end
 						ret
 					end
 
-				// @hydro-local _shape_descs_ensure vm *VmState core.hydro 2909 0 0 8 8 3
-				// @hydro-local _shape_descs_ensure tbl *ShapeTable core.hydro 2909 1 1 0 8 7
-				// @hydro-local _shape_descs_ensure need_id u32 core.hydro 2909 1 2 0 4 7
-				// @hydro-local _shape_descs_ensure old_cap u32 core.hydro 2913 1 3 0 4 6
-				// @hydro-local _shape_descs_ensure new_cap u32 core.hydro 2914 1 0 0 4 6
-				// @hydro-local _shape_descs_ensure old_bytes u64 core.hydro 2924 1 2 0 8 6
-				// @hydro-local _shape_descs_ensure new_bytes u64 core.hydro 2925 1 4 0 8 6
-				// @hydro-local _shape_descs_ensure nb *ShapeDesc core.hydro 2926 1 3 0 8 6
-				// @loc core.hydro:2909
+				// @hydro-local _shape_descs_ensure vm *VmState core.hydro 2911 0 0 8 8 3
+				// @hydro-local _shape_descs_ensure tbl *ShapeTable core.hydro 2911 1 1 0 8 7
+				// @hydro-local _shape_descs_ensure need_id u32 core.hydro 2911 1 2 0 4 7
+				// @hydro-local _shape_descs_ensure old_cap u32 core.hydro 2915 1 3 0 4 6
+				// @hydro-local _shape_descs_ensure new_cap u32 core.hydro 2916 1 0 0 4 6
+				// @hydro-local _shape_descs_ensure old_bytes u64 core.hydro 2926 1 2 0 8 6
+				// @hydro-local _shape_descs_ensure new_bytes u64 core.hydro 2927 1 4 0 8 6
+				// @hydro-local _shape_descs_ensure nb *ShapeDesc core.hydro 2928 1 3 0 8 6
+				// @loc core.hydro:2911
 				align 4
 				_shape_descs_ensure:
 					do
@@ -11158,42 +11174,42 @@ struct JsFinRegData, layout=c
 							mem64[stack + frame.l0] = a0
 							r_s1 := a1
 							r_s2:32 := a2:32
-							// @loc core.hydro:2910
+							// @loc core.hydro:2912
 							t0 = mem32[r_s1 + 24]
 							if r_s2 <u t0 then
-								// @loc core.hydro:2911
+								// @loc core.hydro:2913
 								r0 = 1
 								goto .L358
 							end
-							// @loc core.hydro:2913
+							// @loc core.hydro:2915
 							t0 = mem32[r_s1 + 24]
 							r_s3 := t0
-							// @loc core.hydro:2914
+							// @loc core.hydro:2916
 							r_s0 := r_s3
-							// @loc core.hydro:2915
+							// @loc core.hydro:2917
 							if r_s0 == 0 then
-								// @loc core.hydro:2916
+								// @loc core.hydro:2918
 								r_s0 = 64
 							end
-							// @loc core.hydro:2918
+							// @loc core.hydro:2920
 							.L359:
 							if r_s0 >u r_s2 then
 								goto .L360
 							end
-							// @loc core.hydro:2919
+							// @loc core.hydro:2921
 							movi @t0, 1073741824
 							if r_s0 >=u t0 then
-								// @loc core.hydro:2920
+								// @loc core.hydro:2922
 								r0 = 0
 								goto .L358
 							end
-							// @loc core.hydro:2922
+							// @loc core.hydro:2924
 							t0 := r_s0
 							t0:32 <<= 1
 							r_s0 := t0
 							goto .L359
 							.L360:
-							// @loc core.hydro:2924
+							// @loc core.hydro:2926
 							t0 := r_s3
 							mem64[stack + frame.e0] = t0
 							t0 = 16
@@ -11201,7 +11217,7 @@ struct JsFinRegData, layout=c
 							t0 = mem64[stack + frame.e0]
 							t0 *= t1
 							r_s2 := t0
-							// @loc core.hydro:2925
+							// @loc core.hydro:2927
 							t0 := r_s0
 							mem64[stack + frame.e0] = t0
 							t0 = 16
@@ -11209,7 +11225,7 @@ struct JsFinRegData, layout=c
 							t0 = mem64[stack + frame.e0]
 							t0 *= t1
 							r_s4 := t0
-							// @loc core.hydro:2926
+							// @loc core.hydro:2928
 							a0 = mem64[stack + frame.l0]
 							t0 = mem64[r_s1 + 8]
 							a1 := t0
@@ -11218,14 +11234,14 @@ struct JsFinRegData, layout=c
 							invoke raw_realloc_no_gc
 							t0 := r0
 							r_s3 := t0
-							// @loc core.hydro:2927
+							// @loc core.hydro:2929
 							t0 := r_s3
 							if t0 == 0 then
-								// @loc core.hydro:2928
+								// @loc core.hydro:2930
 								r0 = 0
 								goto .L358
 							end
-							// @loc core.hydro:2930
+							// @loc core.hydro:2932
 							t0 := r_s3
 							t0 += r_s2
 							a0 := t0
@@ -11234,31 +11250,31 @@ struct JsFinRegData, layout=c
 							a1 := t0
 							invoke smem.zero
 							t0 := r0
-							// @loc core.hydro:2931
+							// @loc core.hydro:2933
 							t0 := r_s3
 							mem64[r_s1 + 8] = t0
-							// @loc core.hydro:2932
+							// @loc core.hydro:2934
 							t0 := r_s0
 							mem32[r_s1 + 24] = t0
-							// @loc core.hydro:2933
+							// @loc core.hydro:2935
 							r0 = 1
 							.L358:
 						end
 						ret
 					end
 
-				// @hydro-local shape_find_slot vm *VmState core.hydro 2936 1 0 0 8 7
-				// @hydro-local shape_find_slot shape_id u32 core.hydro 2936 1 1 0 4 7
-				// @hydro-local shape_find_slot key u64 core.hydro 2936 1 2 0 8 7
-				// @hydro-local shape_find_slot tbl *ShapeTable core.hydro 2940 1 0 0 8 6
-				// @hydro-local shape_find_slot cap u32 core.hydro 2941 1 3 0 4 6
-				// @hydro-local shape_find_slot descs *ShapeDesc core.hydro 2942 1 4 0 8 6
-				// @hydro-local shape_find_slot s u32 core.hydro 2943 1 0 0 4 6
-				// @hydro-local shape_find_slot non_intern_str bool core.hydro 2944 1 1 0 1 6
-				// @hydro-local shape_find_slot d *ShapeDesc core.hydro 2947 1 1 0 8 6
-				// @hydro-local shape_find_slot ks *JsString core.hydro 2958 0 0 0 8 2
-				// @hydro-local shape_find_slot d *ShapeDesc core.hydro 2960 1 1 0 8 6
-				// @loc core.hydro:2936
+				// @hydro-local shape_find_slot vm *VmState core.hydro 2938 1 0 0 8 7
+				// @hydro-local shape_find_slot shape_id u32 core.hydro 2938 1 1 0 4 7
+				// @hydro-local shape_find_slot key u64 core.hydro 2938 1 2 0 8 7
+				// @hydro-local shape_find_slot tbl *ShapeTable core.hydro 2942 1 0 0 8 6
+				// @hydro-local shape_find_slot cap u32 core.hydro 2943 1 3 0 4 6
+				// @hydro-local shape_find_slot descs *ShapeDesc core.hydro 2944 1 4 0 8 6
+				// @hydro-local shape_find_slot s u32 core.hydro 2945 1 0 0 4 6
+				// @hydro-local shape_find_slot non_intern_str bool core.hydro 2946 1 1 0 1 6
+				// @hydro-local shape_find_slot d *ShapeDesc core.hydro 2949 1 1 0 8 6
+				// @hydro-local shape_find_slot ks *JsString core.hydro 2960 0 0 0 8 2
+				// @hydro-local shape_find_slot d *ShapeDesc core.hydro 2962 1 1 0 8 6
+				// @loc core.hydro:2938
 				align 4
 				shape_find_slot:
 					do
@@ -11270,7 +11286,7 @@ struct JsFinRegData, layout=c
 							r_s0 := a0
 							r_s1:32 := a1:32
 							r_s2 := a2
-							// @loc core.hydro:2937
+							// @loc core.hydro:2939
 							if r_s1 == 0 then
 								goto .L363
 							end
@@ -11279,23 +11295,23 @@ struct JsFinRegData, layout=c
 								goto .L362
 							end
 							.L363:
-							// @loc core.hydro:2938
+							// @loc core.hydro:2940
 							movi @t0, 18446744073709551615
 							r0 := t0
 							goto .L361
 							.L362:
-							// @loc core.hydro:2940
+							// @loc core.hydro:2942
 							t0 = mem64[r_s0 + 688]
 							r_s0 := t0
-							// @loc core.hydro:2941
+							// @loc core.hydro:2943
 							t0 = mem32[r_s0 + 24]
 							r_s3 := t0
-							// @loc core.hydro:2942
+							// @loc core.hydro:2944
 							t0 = mem64[r_s0 + 8]
 							r_s4 := t0
-							// @loc core.hydro:2943
+							// @loc core.hydro:2945
 							r_s0 := r_s1
-							// @loc core.hydro:2944
+							// @loc core.hydro:2946
 							t0 := r_s2
 							movi @t1, 18446462598732840960
 							t0 &= t1
@@ -11328,11 +11344,11 @@ struct JsFinRegData, layout=c
 							end
 							.L364:
 							r_s1 := t0
-							// @loc core.hydro:2945
+							// @loc core.hydro:2947
 							if r_s1 ~= 0 then
 								goto .L365
 							end
-							// @loc core.hydro:2946
+							// @loc core.hydro:2948
 							.L366:
 							if r_s0 == 0 then
 								goto .L367
@@ -11340,44 +11356,44 @@ struct JsFinRegData, layout=c
 							if r_s0 >=u r_s3 then
 								goto .L367
 							end
-							// @loc core.hydro:2947
+							// @loc core.hydro:2949
 							t0 := r_s0
 							t0 <<= 4
 							t1 := r_s4
 							t0 += t1
 							r_s1 := t0
-							// @loc core.hydro:2948
+							// @loc core.hydro:2950
 							t0 = mem8[r_s1 + 13]
 							if t0 == 0 then
-								// @loc core.hydro:2949
+								// @loc core.hydro:2951
 								movi @t0, 18446744073709551615
 								r0 := t0
 								goto .L361
 							end
-							// @loc core.hydro:2951
+							// @loc core.hydro:2953
 							t0 = mem64[r_s1]
 							if t0 == r_s2 then
-								// @loc core.hydro:2952
+								// @loc core.hydro:2954
 								t0 = mem8[r_s1 + 12]
 								r0 := t0
 								goto .L361
 							end
-							// @loc core.hydro:2954
+							// @loc core.hydro:2956
 							t0 = mem32[r_s1 + 8]
 							r_s0 := t0
 							goto .L366
 							.L367:
-							// @loc core.hydro:2956
+							// @loc core.hydro:2958
 							movi @t0, 18446744073709551615
 							r0 := t0
 							goto .L361
 							.L365:
-							// @loc core.hydro:2958
+							// @loc core.hydro:2960
 							t0 := r_s2
 							movi @t1, 281474976710655
 							t0 &= t1
 							mem64[stack + frame.l9] = t0
-							// @loc core.hydro:2959
+							// @loc core.hydro:2961
 							.L368:
 							if r_s0 == 0 then
 								goto .L369
@@ -11385,27 +11401,27 @@ struct JsFinRegData, layout=c
 							if r_s0 >=u r_s3 then
 								goto .L369
 							end
-							// @loc core.hydro:2960
+							// @loc core.hydro:2962
 							t0 := r_s0
 							t0 <<= 4
 							t1 := r_s4
 							t0 += t1
 							r_s1 := t0
-							// @loc core.hydro:2961
+							// @loc core.hydro:2963
 							t0 = mem8[r_s1 + 13]
 							if t0 == 0 then
-								// @loc core.hydro:2962
+								// @loc core.hydro:2964
 								goto .L369
 							end
-							// @loc core.hydro:2964
+							// @loc core.hydro:2966
 							t0 = mem64[r_s1]
 							if t0 == r_s2 then
-								// @loc core.hydro:2965
+								// @loc core.hydro:2967
 								t0 = mem8[r_s1 + 12]
 								r0 := t0
 								goto .L361
 							end
-							// @loc core.hydro:2967
+							// @loc core.hydro:2969
 							t0 = mem64[r_s1]
 							movi @t1, 18446462598732840960
 							t0 &= t1
@@ -11423,17 +11439,17 @@ struct JsFinRegData, layout=c
 							if t0 == 0 then
 								goto .L370
 							end
-							// @loc core.hydro:2968
+							// @loc core.hydro:2970
 							t0 = mem8[r_s1 + 12]
 							r0 := t0
 							goto .L361
 							.L370:
-							// @loc core.hydro:2970
+							// @loc core.hydro:2972
 							t0 = mem32[r_s1 + 8]
 							r_s0 := t0
 							goto .L368
 							.L369:
-							// @loc core.hydro:2972
+							// @loc core.hydro:2974
 							movi @t0, 18446744073709551615
 							r0 := t0
 							.L361:
@@ -11441,9 +11457,9 @@ struct JsFinRegData, layout=c
 						ret
 					end
 
-				// @hydro-local _inline_key_hash key u64 core.hydro 2975 1 0 0 8 7
-				// @hydro-local _inline_key_hash sym *JsSymbol core.hydro 2980 1 1 0 8 6
-				// @loc core.hydro:2975
+				// @hydro-local _inline_key_hash key u64 core.hydro 2977 1 0 0 8 7
+				// @hydro-local _inline_key_hash sym *JsSymbol core.hydro 2982 1 1 0 8 6
+				// @loc core.hydro:2977
 				align 4
 				_inline_key_hash:
 					do
@@ -11453,7 +11469,7 @@ struct JsFinRegData, layout=c
 						let r_s0 @ abi.s0, r_s1 @ abi.s1
 						frame save abi.lr, abi.s0, abi.s1, align 16
 							r_s0 := a0
-							// @loc core.hydro:2976
+							// @loc core.hydro:2978
 							t0 := r_s0
 							movi @t1, 18446462598732840960
 							t0 &= t1
@@ -11461,7 +11477,7 @@ struct JsFinRegData, layout=c
 							if t0 ~= t1 then
 								goto .L372
 							end
-							// @loc core.hydro:2977
+							// @loc core.hydro:2979
 							t0 := r_s0
 							movi @t1, 281474976710655
 							t0 &= t1
@@ -11469,7 +11485,7 @@ struct JsFinRegData, layout=c
 							invoke str_hash
 							goto .L371
 							.L372:
-							// @loc core.hydro:2979
+							// @loc core.hydro:2981
 							t0 := r_s0
 							movi @t1, 18446462598732840960
 							t0 &= t1
@@ -11477,12 +11493,12 @@ struct JsFinRegData, layout=c
 							if t0 ~= t1 then
 								goto .L373
 							end
-							// @loc core.hydro:2980
+							// @loc core.hydro:2982
 							t0 := r_s0
 							movi @t1, 281474976710655
 							t0 &= t1
 							r_s1 := t0
-							// @loc core.hydro:2981
+							// @loc core.hydro:2983
 							t0 = mem64[r_s1 + 24]
 							movi @t1, 2654435761
 							t0 *= t1
@@ -11491,7 +11507,7 @@ struct JsFinRegData, layout=c
 							r0 := t0
 							goto .L371
 							.L373:
-							// @loc core.hydro:2983
+							// @loc core.hydro:2985
 							t0 := r_s0
 							t0 >>= 32
 							t1 := t0
@@ -11504,23 +11520,23 @@ struct JsFinRegData, layout=c
 						ret
 					end
 
-				// @hydro-local obj_spill_inline_to_props vm *VmState core.hydro 2986 0 0 24 8 3
-				// @hydro-local obj_spill_inline_to_props o *JsObject core.hydro 2986 1 2 0 8 7
-				// @hydro-local obj_spill_inline_to_props sid u32 core.hydro 2991 1 0 0 4 6
-				// @hydro-local obj_spill_inline_to_props new_sid u32 core.hydro 2992 1 1 0 4 6
-				// @hydro-local obj_spill_inline_to_props in_vals *u64 core.hydro 2997 1 4 0 8 6
-				// @hydro-local obj_spill_inline_to_props tbl *ShapeTable core.hydro 2999 1 3 0 8 6
-				// @hydro-local obj_spill_inline_to_props cnt u32 core.hydro 3001 0 0 32 4 2
-				// @hydro-local obj_spill_inline_to_props keys [8]u64 core.hydro 3006 0 0 40 64 2
-				// @hydro-local obj_spill_inline_to_props s u32 core.hydro 3007 1 1 0 4 6
-				// @hydro-local obj_spill_inline_to_props d *ShapeDesc core.hydro 3009 1 0 0 8 6
-				// @hydro-local obj_spill_inline_to_props raw *u8 core.hydro 3018 1 0 0 8 6
-				// @hydro-local obj_spill_inline_to_props hdr *PropBufHdr core.hydro 3020 1 1 0 8 6
-				// @hydro-local obj_spill_inline_to_props props *PropEntry core.hydro 3024 1 1 0 8 6
-				// @hydro-local obj_spill_inline_to_props i u64 core.hydro 3027 1 0 0 8 4
-				// @hydro-local obj_spill_inline_to_props k u64 core.hydro 3028 1 2 0 8 6
-				// @hydro-local obj_spill_inline_to_props i u64 core.hydro 3039 1 0 0 8 4
-				// @loc core.hydro:2986
+				// @hydro-local obj_spill_inline_to_props vm *VmState core.hydro 2988 0 0 24 8 3
+				// @hydro-local obj_spill_inline_to_props o *JsObject core.hydro 2988 1 2 0 8 7
+				// @hydro-local obj_spill_inline_to_props sid u32 core.hydro 2993 1 0 0 4 6
+				// @hydro-local obj_spill_inline_to_props new_sid u32 core.hydro 2994 1 1 0 4 6
+				// @hydro-local obj_spill_inline_to_props in_vals *u64 core.hydro 2999 1 4 0 8 6
+				// @hydro-local obj_spill_inline_to_props tbl *ShapeTable core.hydro 3001 1 3 0 8 6
+				// @hydro-local obj_spill_inline_to_props cnt u32 core.hydro 3003 0 0 32 4 2
+				// @hydro-local obj_spill_inline_to_props keys [8]u64 core.hydro 3008 0 0 40 64 2
+				// @hydro-local obj_spill_inline_to_props s u32 core.hydro 3009 1 1 0 4 6
+				// @hydro-local obj_spill_inline_to_props d *ShapeDesc core.hydro 3011 1 0 0 8 6
+				// @hydro-local obj_spill_inline_to_props raw *u8 core.hydro 3020 1 0 0 8 6
+				// @hydro-local obj_spill_inline_to_props hdr *PropBufHdr core.hydro 3022 1 1 0 8 6
+				// @hydro-local obj_spill_inline_to_props props *PropEntry core.hydro 3026 1 1 0 8 6
+				// @hydro-local obj_spill_inline_to_props i u64 core.hydro 3029 1 0 0 8 4
+				// @hydro-local obj_spill_inline_to_props k u64 core.hydro 3030 1 2 0 8 6
+				// @hydro-local obj_spill_inline_to_props i u64 core.hydro 3041 1 0 0 8 4
+				// @loc core.hydro:2988
 				align 4
 				obj_spill_inline_to_props:
 					do
@@ -11531,7 +11547,7 @@ struct JsFinRegData, layout=c
 						frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, e2: u64, l0: u64, l6: u64, l7: u8[64]), align 16
 							mem64[stack + frame.l0] = a0
 							r_s2 := a1
-							// @loc core.hydro:2987
+							// @loc core.hydro:2989
 							t0 := r_s2
 							if t0 == 0 then
 								goto .L376
@@ -11544,10 +11560,10 @@ struct JsFinRegData, layout=c
 								goto .L375
 							end
 							.L376:
-							// @loc core.hydro:2988
+							// @loc core.hydro:2990
 							goto .L374
 							.L375:
-							// @loc core.hydro:2990
+							// @loc core.hydro:2992
 							t0 := r_s2
 							t0 += 10
 							mem64[stack + frame.e0] = t0
@@ -11557,12 +11573,12 @@ struct JsFinRegData, layout=c
 							t0 &= t1
 							t1 = mem64[stack + frame.e0]
 							mem16[t1] = t0
-							// @loc core.hydro:2991
+							// @loc core.hydro:2993
 							t0 = mem32[r_s2 + 72]
 							r_s0 := t0
-							// @loc core.hydro:2992
+							// @loc core.hydro:2994
 							r_s1 = 0
-							// @loc core.hydro:2993
+							// @loc core.hydro:2995
 							if r_s0 == 0 then
 								goto .L377
 							end
@@ -11580,7 +11596,7 @@ struct JsFinRegData, layout=c
 							if t0 == 0 then
 								goto .L377
 							end
-							// @loc core.hydro:2994
+							// @loc core.hydro:2996
 							a0 = mem64[stack + frame.l0]
 							a1 := r_s0
 							movi @a2, 18444773748872577025
@@ -11589,10 +11605,10 @@ struct JsFinRegData, layout=c
 							t0:32 := r0:32
 							r_s1 := t0
 							.L377:
-							// @loc core.hydro:2996
+							// @loc core.hydro:2998
 							t0 := r_s1
 							mem32[r_s2 + 72] = t0
-							// @loc core.hydro:2997
+							// @loc core.hydro:2999
 							t0 := r_s2
 							mem64[stack + frame.e0] = t0
 							t0 = 80
@@ -11600,7 +11616,7 @@ struct JsFinRegData, layout=c
 							t0 = mem64[stack + frame.e0]
 							t0 += t1
 							r_s4 := t0
-							// @loc core.hydro:2998
+							// @loc core.hydro:3000
 							if r_s0 == 0 then
 								goto .L378
 							end
@@ -11609,14 +11625,14 @@ struct JsFinRegData, layout=c
 							if t0 == 0 then
 								goto .L378
 							end
-							// @loc core.hydro:2999
+							// @loc core.hydro:3001
 							t0 = mem64[stack + frame.l0]
 							t0 = mem64[t0 + 688]
 							r_s3 := t0
-							// @loc core.hydro:3000
+							// @loc core.hydro:3002
 							t0 = mem32[r_s3 + 24]
 							if r_s0 <u t0 then
-								// @loc core.hydro:3001
+								// @loc core.hydro:3003
 								t0 = mem64[r_s3 + 8]
 								mem64[stack + frame.e0] = t0
 								t0 := r_s0
@@ -11625,19 +11641,19 @@ struct JsFinRegData, layout=c
 								t0 += t1
 								t0 = mem8[t0 + 13]
 								mem64[stack + frame.l6] = t0
-								// @loc core.hydro:3002
+								// @loc core.hydro:3004
 								if t0 >u 0 then
-									// @loc core.hydro:3003
+									// @loc core.hydro:3005
 									t0 = mem64[stack + frame.l6]
 									if t0 >u 8 then
-										// @loc core.hydro:3004
+										// @loc core.hydro:3006
 										t0 = 8
 										mem64[stack + frame.l6] = t0
 									end
-									// @loc core.hydro:3006
-									// @loc core.hydro:3007
-									r_s1 := r_s0
 									// @loc core.hydro:3008
+									// @loc core.hydro:3009
+									r_s1 := r_s0
+									// @loc core.hydro:3010
 									.L379:
 									if r_s1 == 0 then
 										goto .L380
@@ -11646,7 +11662,7 @@ struct JsFinRegData, layout=c
 									if r_s1 >=u t0 then
 										goto .L380
 									end
-									// @loc core.hydro:3009
+									// @loc core.hydro:3011
 									t0 = mem64[r_s3 + 8]
 									mem64[stack + frame.e0] = t0
 									t0 := r_s1
@@ -11654,16 +11670,16 @@ struct JsFinRegData, layout=c
 									t1 = mem64[stack + frame.e0]
 									t0 += t1
 									r_s0 := t0
-									// @loc core.hydro:3010
+									// @loc core.hydro:3012
 									t0 = mem8[r_s0 + 13]
 									if t0 == 0 then
-										// @loc core.hydro:3011
+										// @loc core.hydro:3013
 										goto .L380
 									end
-									// @loc core.hydro:3013
+									// @loc core.hydro:3015
 									t0 = mem8[r_s0 + 12]
 									if t0 <u 8 then
-										// @loc core.hydro:3014
+										// @loc core.hydro:3016
 										addr_stack @t0, frame.l7
 										mem64[stack + frame.e0] = t0
 										t0 = mem8[r_s0 + 12]
@@ -11674,12 +11690,12 @@ struct JsFinRegData, layout=c
 										t0 = mem64[r_s0]
 										mem64[t1] = t0
 									end
-									// @loc core.hydro:3016
+									// @loc core.hydro:3018
 									t0 = mem32[r_s0 + 8]
 									r_s1 := t0
 									goto .L379
 									.L380:
-									// @loc core.hydro:3018
+									// @loc core.hydro:3020
 									a0 = mem64[stack + frame.l0]
 									t0 = 32
 									t1 := t0
@@ -11690,32 +11706,32 @@ struct JsFinRegData, layout=c
 									invoke raw_alloc_no_gc
 									t0 := r0
 									r_s0 := t0
-									// @loc core.hydro:3019
+									// @loc core.hydro:3021
 									t0 := r_s0
 									if t0 ~= 0 then
-										// @loc core.hydro:3020
+										// @loc core.hydro:3022
 										t0 := r_s0
 										r_s1 := t0
-										// @loc core.hydro:3021
+										// @loc core.hydro:3023
 										t0 = 0
 										mem64[r_s1] = t0
-										// @loc core.hydro:3022
+										// @loc core.hydro:3024
 										t0 = 8
 										mem32[r_s1 + 8] = t0
-										// @loc core.hydro:3023
+										// @loc core.hydro:3025
 										t0 = mem64[stack + frame.l6]
 										mem32[r_s1 + 12] = t0
-										// @loc core.hydro:3024
+										// @loc core.hydro:3026
 										t0 := r_s0
 										t0 += 16
 										r_s1 := t0
-										// @loc core.hydro:3025
+										// @loc core.hydro:3027
 										t0 := r_s1
 										mem64[r_s2 + 24] = t0
-										// @loc core.hydro:3026
+										// @loc core.hydro:3028
 										t0 = mem64[stack + frame.l6]
 										mem32[r_s2 + 56] = t0
-										// @loc core.hydro:3027
+										// @loc core.hydro:3029
 										t0 = 0
 										r_s0 := t0
 										t0 = mem64[stack + frame.l6]
@@ -11725,11 +11741,11 @@ struct JsFinRegData, layout=c
 										if r_s0 >=u t1 then
 											goto .L383
 										end
-										// @loc core.hydro:3028
+										// @loc core.hydro:3030
 										addr_stack @t1, frame.l7
 										t0 = mem64[t1 + r_s0 * 8]
 										r_s2 := t0
-										// @loc core.hydro:3029
+										// @loc core.hydro:3031
 										t0 := r_s0
 										t0 <<= 5
 										t1 := r_s1
@@ -11737,7 +11753,7 @@ struct JsFinRegData, layout=c
 										t1 := t0
 										t0 := r_s2
 										mem64[t1] = t0
-										// @loc core.hydro:3030
+										// @loc core.hydro:3032
 										t0 := r_s0
 										t0 <<= 5
 										t1 := r_s1
@@ -11747,7 +11763,7 @@ struct JsFinRegData, layout=c
 										t0 = mem64[r_s4 + r_s0 * 8]
 										t1 = mem64[stack + frame.e1]
 										mem64[t1] = t0
-										// @loc core.hydro:3031
+										// @loc core.hydro:3033
 										t0 := r_s0
 										t0 <<= 5
 										t1 := r_s1
@@ -11756,7 +11772,7 @@ struct JsFinRegData, layout=c
 										t1 := t0
 										movi @t0, 18444773748872577024
 										mem64[t1] = t0
-										// @loc core.hydro:3032
+										// @loc core.hydro:3034
 										t0 := r_s0
 										t0 <<= 5
 										t1 := r_s1
@@ -11765,7 +11781,7 @@ struct JsFinRegData, layout=c
 										t1 := t0
 										t0 = 7
 										mem32[t1] = t0
-										// @loc core.hydro:3033
+										// @loc core.hydro:3035
 										t0 := r_s0
 										t0 <<= 5
 										t1 := r_s1
@@ -11821,7 +11837,7 @@ struct JsFinRegData, layout=c
 								end
 							end
 							.L378:
-							// @loc core.hydro:3039
+							// @loc core.hydro:3041
 							t0 = 0
 							r_s0 := t0
 							t0 = 8
@@ -11831,7 +11847,7 @@ struct JsFinRegData, layout=c
 							if r_s0 >=u t1 then
 								goto .L389
 							end
-							// @loc core.hydro:3040
+							// @loc core.hydro:3042
 							movi @t0, 18444773748872577024
 							mem64[r_s4 + r_s0 * 8] = t0
 							.L388:
@@ -11843,20 +11859,20 @@ struct JsFinRegData, layout=c
 						ret
 					end
 
-				// @hydro-local shape_transition vm *VmState core.hydro 3044 0 0 8 8 3
-				// @hydro-local shape_transition parent_shape u32 core.hydro 3044 1 4 0 4 7
-				// @hydro-local shape_transition key u64 core.hydro 3044 0 0 16 8 3
-				// @hydro-local shape_transition attrs u32 core.hydro 3044 0 0 24 4 3
-				// @hydro-local shape_transition tbl *ShapeTable core.hydro 3058 1 3 0 8 6
-				// @hydro-local shape_transition mask u64 core.hydro 3064 0 0 32 8 2
-				// @hydro-local shape_transition slot u64 core.hydro 3065 1 0 0 8 6
-				// @hydro-local shape_transition entries *ShapeTrans core.hydro 3066 1 1 0 8 6
-				// @hydro-local shape_transition ps u32 core.hydro 3068 0 0 40 4 2
-				// @hydro-local shape_transition child u32 core.hydro 3073 0 0 48 4 2
-				// @hydro-local shape_transition p_inline u8 core.hydro 3078 0 0 56 1 2
-				// @hydro-local shape_transition p_cnt u8 core.hydro 3079 0 0 64 1 2
-				// @hydro-local shape_transition cd *ShapeDesc core.hydro 3084 1 2 0 8 6
-				// @loc core.hydro:3044
+				// @hydro-local shape_transition vm *VmState core.hydro 3046 0 0 8 8 3
+				// @hydro-local shape_transition parent_shape u32 core.hydro 3046 1 4 0 4 7
+				// @hydro-local shape_transition key u64 core.hydro 3046 0 0 16 8 3
+				// @hydro-local shape_transition attrs u32 core.hydro 3046 0 0 24 4 3
+				// @hydro-local shape_transition tbl *ShapeTable core.hydro 3060 1 3 0 8 6
+				// @hydro-local shape_transition mask u64 core.hydro 3066 0 0 32 8 2
+				// @hydro-local shape_transition slot u64 core.hydro 3067 1 0 0 8 6
+				// @hydro-local shape_transition entries *ShapeTrans core.hydro 3068 1 1 0 8 6
+				// @hydro-local shape_transition ps u32 core.hydro 3070 0 0 40 4 2
+				// @hydro-local shape_transition child u32 core.hydro 3075 0 0 48 4 2
+				// @hydro-local shape_transition p_inline u8 core.hydro 3080 0 0 56 1 2
+				// @hydro-local shape_transition p_cnt u8 core.hydro 3081 0 0 64 1 2
+				// @hydro-local shape_transition cd *ShapeDesc core.hydro 3086 1 2 0 8 6
+				// @loc core.hydro:3046
 				align 4
 				shape_transition:
 					do
@@ -11870,7 +11886,7 @@ struct JsFinRegData, layout=c
 							mem64[stack + frame.l2] = a2
 							t0:32 := a3:32
 							mem64[stack + frame.l3] = t0
-							// @loc core.hydro:3045
+							// @loc core.hydro:3047
 							if r_s4 == 0 then
 								goto .L392
 							end
@@ -11881,11 +11897,11 @@ struct JsFinRegData, layout=c
 								goto .L391
 							end
 							.L392:
-							// @loc core.hydro:3046
+							// @loc core.hydro:3048
 							r0 = 0
 							goto .L390
 							.L391:
-							// @loc core.hydro:3048
+							// @loc core.hydro:3050
 							t0 = mem64[stack + frame.l2]
 							movi @t1, 18446462598732840960
 							t0 &= t1
@@ -11893,7 +11909,7 @@ struct JsFinRegData, layout=c
 							if t0 ~= t1 then
 								goto .L393
 							end
-							// @loc core.hydro:3049
+							// @loc core.hydro:3051
 							t0 = mem64[stack + frame.l2]
 							movi @t1, 281474976710655
 							t0 &= t1
@@ -11901,13 +11917,13 @@ struct JsFinRegData, layout=c
 							t1 = 2
 							t0 &= t1
 							if t0 == 0 then
-								// @loc core.hydro:3050
+								// @loc core.hydro:3052
 								r0 = 0
 								goto .L390
 							end
 							goto .L394
 							.L393:
-							// @loc core.hydro:3052
+							// @loc core.hydro:3054
 							t0 = mem64[stack + frame.l2]
 							movi @t1, 18446462598732840960
 							t0 &= t1
@@ -11925,24 +11941,24 @@ struct JsFinRegData, layout=c
 								goto .L395
 							end
 							.L396:
-							// @loc core.hydro:3053
+							// @loc core.hydro:3055
 							r0 = 0
 							goto .L390
 							.L395:
 							.L394:
-							// @loc core.hydro:3055
+							// @loc core.hydro:3057
 							t0 = mem64[stack + frame.l0]
 							t0 = mem64[t0 + 688]
 							if t0 == 0 then
-								// @loc core.hydro:3056
+								// @loc core.hydro:3058
 								r0 = 0
 								goto .L390
 							end
-							// @loc core.hydro:3058
+							// @loc core.hydro:3060
 							t0 = mem64[stack + frame.l0]
 							t0 = mem64[t0 + 688]
 							r_s3 := t0
-							// @loc core.hydro:3059
+							// @loc core.hydro:3061
 							t0 = mem32[r_s3 + 16]
 							if t0 == 0 then
 								goto .L398
@@ -11961,7 +11977,7 @@ struct JsFinRegData, layout=c
 								goto .L397
 							end
 							.L398:
-							// @loc core.hydro:3060
+							// @loc core.hydro:3062
 							a0 = mem64[stack + frame.l0]
 							a1 := r_s3
 							invoke _shape_tbl_grow
@@ -11969,16 +11985,16 @@ struct JsFinRegData, layout=c
 							if t0 ~= 0 then
 								goto .L399
 							end
-							// @loc core.hydro:3061
+							// @loc core.hydro:3063
 							r0 = 0
 							goto .L390
 							.L399:
 							.L397:
-							// @loc core.hydro:3064
+							// @loc core.hydro:3066
 							t0 = mem32[r_s3 + 16]
 							t0:32 -= 1
 							mem64[stack + frame.l5] = t0
-							// @loc core.hydro:3065
+							// @loc core.hydro:3067
 							t0 := r_s4
 							movi @t1, 2654435761
 							t0 *= t1
@@ -12006,12 +12022,12 @@ struct JsFinRegData, layout=c
 							t1 = mem64[stack + frame.l5]
 							t0 &= t1
 							r_s0 := t0
-							// @loc core.hydro:3066
+							// @loc core.hydro:3068
 							t0 = mem64[r_s3]
 							r_s1 := t0
-							// @loc core.hydro:3067
+							// @loc core.hydro:3069
 							.L401:
-							// @loc core.hydro:3068
+							// @loc core.hydro:3070
 							t0 := r_s0
 							t1 = 24
 							t0 *= t1
@@ -12019,22 +12035,22 @@ struct JsFinRegData, layout=c
 							t0 += t1
 							t0 = mem32[t0]
 							mem64[stack + frame.l8] = t0
-							// @loc core.hydro:3069
+							// @loc core.hydro:3071
 							if t0 == 0 then
-								// @loc core.hydro:3070
+								// @loc core.hydro:3072
 								t0 = mem64[stack + frame.l0]
 								t0 = mem32[t0 + 696]
 								movi @t1, 4294967295
 								if t0 == t1 then
-									// @loc core.hydro:3071
+									// @loc core.hydro:3073
 									r0 = 0
 									goto .L390
 								end
-								// @loc core.hydro:3073
+								// @loc core.hydro:3075
 								t0 = mem64[stack + frame.l0]
 								t0 = mem32[t0 + 696]
 								mem64[stack + frame.l9] = t0
-								// @loc core.hydro:3074
+								// @loc core.hydro:3076
 								a0 = mem64[stack + frame.l0]
 								a1 := r_s3
 								a2 = mem64[stack + frame.l9]
@@ -12043,11 +12059,11 @@ struct JsFinRegData, layout=c
 								if t0 ~= 0 then
 									goto .L403
 								end
-								// @loc core.hydro:3075
+								// @loc core.hydro:3077
 								r0 = 0
 								goto .L390
 								.L403:
-								// @loc core.hydro:3077
+								// @loc core.hydro:3079
 								t0 = mem64[stack + frame.l0]
 								t0 += 696
 								mem64[stack + frame.e0] = t0
@@ -12055,16 +12071,16 @@ struct JsFinRegData, layout=c
 								t0:32 += 1
 								t1 = mem64[stack + frame.e0]
 								mem32[t1] = t0
-								// @loc core.hydro:3078
+								// @loc core.hydro:3080
 								t0 = 0
 								mem64[stack + frame.l10] = t0
-								// @loc core.hydro:3079
+								// @loc core.hydro:3081
 								t0 = 0
 								mem64[stack + frame.l11] = t0
-								// @loc core.hydro:3080
+								// @loc core.hydro:3082
 								t0 = mem32[r_s3 + 24]
 								if r_s4 <u t0 then
-									// @loc core.hydro:3081
+									// @loc core.hydro:3083
 									t0 = mem64[r_s3 + 8]
 									mem64[stack + frame.e0] = t0
 									t0 := r_s4
@@ -12073,7 +12089,7 @@ struct JsFinRegData, layout=c
 									t0 += t1
 									t0 = mem8[t0 + 14]
 									mem64[stack + frame.l10] = t0
-									// @loc core.hydro:3082
+									// @loc core.hydro:3084
 									t0 = mem64[r_s3 + 8]
 									mem64[stack + frame.e0] = t0
 									t0 := r_s4
@@ -12083,7 +12099,7 @@ struct JsFinRegData, layout=c
 									t0 = mem8[t0 + 13]
 									mem64[stack + frame.l11] = t0
 								end
-								// @loc core.hydro:3084
+								// @loc core.hydro:3086
 								t0 = mem64[r_s3 + 8]
 								mem64[stack + frame.e0] = t0
 								t0 = mem64[stack + frame.l9]
@@ -12091,16 +12107,16 @@ struct JsFinRegData, layout=c
 								t1 = mem64[stack + frame.e0]
 								t0 += t1
 								r_s2 := t0
-								// @loc core.hydro:3085
+								// @loc core.hydro:3087
 								t0 = mem64[stack + frame.l2]
 								mem64[r_s2] = t0
-								// @loc core.hydro:3086
+								// @loc core.hydro:3088
 								t0 := r_s4
 								mem32[r_s2 + 8] = t0
-								// @loc core.hydro:3087
+								// @loc core.hydro:3089
 								t0 = mem64[stack + frame.l11]
 								mem8[r_s2 + 12] = t0
-								// @loc core.hydro:3088
+								// @loc core.hydro:3090
 								t0 = mem64[stack + frame.l3]
 								if t0 ~= 7 then
 									goto .L404
@@ -12113,27 +12129,27 @@ struct JsFinRegData, layout=c
 								if t0 >=u 8 then
 									goto .L404
 								end
-								// @loc core.hydro:3089
+								// @loc core.hydro:3091
 								t0 = mem64[stack + frame.l11]
 								t0 += 1
 								t0 = zext8(t0)
 								mem8[r_s2 + 13] = t0
-								// @loc core.hydro:3090
+								// @loc core.hydro:3092
 								t0 = 1
 								mem8[r_s2 + 14] = t0
 								goto .L405
 								.L404:
-								// @loc core.hydro:3092
+								// @loc core.hydro:3094
 								t0 = 0
 								mem8[r_s2 + 13] = t0
-								// @loc core.hydro:3093
+								// @loc core.hydro:3095
 								t0 = 0
 								mem8[r_s2 + 14] = t0
 								.L405:
-								// @loc core.hydro:3095
+								// @loc core.hydro:3097
 								t0 = 0
 								mem8[r_s2 + 15] = t0
-								// @loc core.hydro:3096
+								// @loc core.hydro:3098
 								t0 := r_s0
 								t1 = 24
 								t0 *= t1
@@ -12142,7 +12158,7 @@ struct JsFinRegData, layout=c
 								t1 := t0
 								t0 := r_s4
 								mem32[t1] = t0
-								// @loc core.hydro:3097
+								// @loc core.hydro:3099
 								t0 := r_s0
 								t1 = 24
 								t0 *= t1
@@ -12152,7 +12168,7 @@ struct JsFinRegData, layout=c
 								t1 := t0
 								t0 = mem64[stack + frame.l9]
 								mem32[t1] = t0
-								// @loc core.hydro:3098
+								// @loc core.hydro:3100
 								t0 := r_s0
 								t1 = 24
 								t0 *= t1
@@ -12162,7 +12178,7 @@ struct JsFinRegData, layout=c
 								t1 := t0
 								t0 = mem64[stack + frame.l2]
 								mem64[t1] = t0
-								// @loc core.hydro:3099
+								// @loc core.hydro:3101
 								t0 := r_s0
 								t1 = 24
 								t0 *= t1
@@ -12172,7 +12188,7 @@ struct JsFinRegData, layout=c
 								t1 := t0
 								t0 = mem64[stack + frame.l3]
 								mem32[t1] = t0
-								// @loc core.hydro:3100
+								// @loc core.hydro:3102
 								t0 := r_s0
 								t1 = 24
 								t0 *= t1
@@ -12182,16 +12198,16 @@ struct JsFinRegData, layout=c
 								t1 := t0
 								t0 = 0
 								mem32[t1] = t0
-								// @loc core.hydro:3101
+								// @loc core.hydro:3103
 								t0 = mem32[r_s3 + 20]
 								t0:32 += 1
 								mem32[r_s3 + 20] = t0
-								// @loc core.hydro:3102
+								// @loc core.hydro:3104
 								t0 = mem64[stack + frame.l9]
 								r0 := t0
 								goto .L390
 							end
-							// @loc core.hydro:3104
+							// @loc core.hydro:3106
 							t0 = mem64[stack + frame.l8]
 							if t0 ~= r_s4 then
 								goto .L406
@@ -12216,7 +12232,7 @@ struct JsFinRegData, layout=c
 							if t0 ~= t1 then
 								goto .L406
 							end
-							// @loc core.hydro:3105
+							// @loc core.hydro:3107
 							t0 := r_s0
 							t1 = 24
 							t0 *= t1
@@ -12226,7 +12242,7 @@ struct JsFinRegData, layout=c
 							r0 := t0
 							goto .L390
 							.L406:
-							// @loc core.hydro:3107
+							// @loc core.hydro:3109
 							t0 := r_s0
 							t0 += 1
 							t1 = mem64[stack + frame.l5]
@@ -12234,27 +12250,27 @@ struct JsFinRegData, layout=c
 							r_s0 := t0
 							goto .L401
 							.L402:
-							// @loc core.hydro:3109
+							// @loc core.hydro:3111
 							r0 = 0
 							.L390:
 						end
 						ret
 					end
 
-				// @hydro-local _intern_sweep vm *VmState core.hydro 3112 1 1 0 8 7
-				// @hydro-local _intern_sweep any_dead bool core.hydro 3120 1 3 0 1 6
-				// @hydro-local _intern_sweep i u64 core.hydro 3121 1 0 0 8 4
-				// @hydro-local _intern_sweep s *JsString core.hydro 3122 1 2 0 8 6
-				// @hydro-local _intern_sweep mask u64 core.hydro 3133 1 3 0 8 6
-				// @hydro-local _intern_sweep i u64 core.hydro 3134 1 0 0 8 4
-				// @hydro-local _intern_sweep s *JsString core.hydro 3135 1 2 0 8 6
-				// @hydro-local _intern_sweep tmp **JsString core.hydro 3144 1 2 0 8 6
-				// @hydro-local _intern_sweep i u64 core.hydro 3147 0 0 16 8 0
-				// @hydro-local _intern_sweep s *JsString core.hydro 3148 1 4 0 8 6
-				// @hydro-local _intern_sweep slot u64 core.hydro 3150 1 0 0 8 6
-				// @hydro-local _intern_sweep i u64 core.hydro 3161 1 0 0 8 4
-				// @hydro-local _intern_sweep s *JsString core.hydro 3162 1 2 0 8 6
-				// @loc core.hydro:3112
+				// @hydro-local _intern_sweep vm *VmState core.hydro 3114 1 1 0 8 7
+				// @hydro-local _intern_sweep any_dead bool core.hydro 3122 1 3 0 1 6
+				// @hydro-local _intern_sweep i u64 core.hydro 3123 1 0 0 8 4
+				// @hydro-local _intern_sweep s *JsString core.hydro 3124 1 2 0 8 6
+				// @hydro-local _intern_sweep mask u64 core.hydro 3135 1 3 0 8 6
+				// @hydro-local _intern_sweep i u64 core.hydro 3136 1 0 0 8 4
+				// @hydro-local _intern_sweep s *JsString core.hydro 3137 1 2 0 8 6
+				// @hydro-local _intern_sweep tmp **JsString core.hydro 3146 1 2 0 8 6
+				// @hydro-local _intern_sweep i u64 core.hydro 3149 0 0 16 8 0
+				// @hydro-local _intern_sweep s *JsString core.hydro 3150 1 4 0 8 6
+				// @hydro-local _intern_sweep slot u64 core.hydro 3152 1 0 0 8 6
+				// @hydro-local _intern_sweep i u64 core.hydro 3163 1 0 0 8 4
+				// @hydro-local _intern_sweep s *JsString core.hydro 3164 1 2 0 8 6
+				// @loc core.hydro:3114
 				align 4
 				_intern_sweep:
 					do
@@ -12264,10 +12280,10 @@ struct JsFinRegData, layout=c
 						let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
 						frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, l8: u64), align 16
 							r_s1 := a0
-							// @loc core.hydro:3114
+							// @loc core.hydro:3116
 							a0 := r_s1
 							invoke _shape_tbl_sweep
-							// @loc core.hydro:3115
+							// @loc core.hydro:3117
 							t0 = mem64[r_s1 + 128]
 							if t0 == 0 then
 								goto .L409
@@ -12277,12 +12293,12 @@ struct JsFinRegData, layout=c
 								goto .L408
 							end
 							.L409:
-							// @loc core.hydro:3116
+							// @loc core.hydro:3118
 							goto .L407
 							.L408:
-							// @loc core.hydro:3120
+							// @loc core.hydro:3122
 							r_s3 = 0
-							// @loc core.hydro:3121
+							// @loc core.hydro:3123
 							t0 = 0
 							r_s0 := t0
 							t0 = mem32[r_s1 + 136]
@@ -12292,11 +12308,11 @@ struct JsFinRegData, layout=c
 							if r_s0 >=u t1 then
 								goto .L412
 							end
-							// @loc core.hydro:3122
+							// @loc core.hydro:3124
 							t0 = mem64[r_s1 + 128]
 							t0 = mem64[t0 + r_s0 * 8]
 							r_s2 := t0
-							// @loc core.hydro:3123
+							// @loc core.hydro:3125
 							t0 := r_s2
 							if t0 == 0 then
 								goto .L413
@@ -12306,27 +12322,27 @@ struct JsFinRegData, layout=c
 							if t0 ~= 0 then
 								goto .L413
 							end
-							// @loc core.hydro:3124
+							// @loc core.hydro:3126
 							r_s3 = 1
-							// @loc core.hydro:3125
+							// @loc core.hydro:3127
 							goto .L412
 							.L413:
 							.L411:
 							r_s0 += 1
 							goto .L410
 							.L412:
-							// @loc core.hydro:3128
+							// @loc core.hydro:3130
 							if r_s3 ~= 0 then
 								goto .L414
 							end
-							// @loc core.hydro:3129
+							// @loc core.hydro:3131
 							goto .L407
 							.L414:
-							// @loc core.hydro:3133
+							// @loc core.hydro:3135
 							t0 = mem32[r_s1 + 136]
 							t0:32 -= 1
 							r_s3 := t0
-							// @loc core.hydro:3134
+							// @loc core.hydro:3136
 							t0 = 0
 							r_s0 := t0
 							t0 = mem32[r_s1 + 136]
@@ -12336,11 +12352,11 @@ struct JsFinRegData, layout=c
 							if r_s0 >=u t1 then
 								goto .L417
 							end
-							// @loc core.hydro:3135
+							// @loc core.hydro:3137
 							t0 = mem64[r_s1 + 128]
 							t0 = mem64[t0 + r_s0 * 8]
 							r_s2 := t0
-							// @loc core.hydro:3136
+							// @loc core.hydro:3138
 							t0 := r_s2
 							if t0 == 0 then
 								goto .L418
@@ -12350,7 +12366,7 @@ struct JsFinRegData, layout=c
 							if t0 ~= 0 then
 								goto .L418
 							end
-							// @loc core.hydro:3137
+							// @loc core.hydro:3139
 							t0 = mem64[r_s1 + 128]
 							mem64[stack + frame.e1] = t0
 							t0 := r_s0
@@ -12361,10 +12377,10 @@ struct JsFinRegData, layout=c
 							t0 = 0
 							t1 = mem64[stack + frame.e1]
 							mem64[t1] = t0
-							// @loc core.hydro:3138
+							// @loc core.hydro:3140
 							t0 = mem32[r_s1 + 140]
 							if t0 >u 0 then
-								// @loc core.hydro:3139
+								// @loc core.hydro:3141
 								t0 = mem32[r_s1 + 140]
 								t0:32 -= 1
 								mem32[r_s1 + 140] = t0
@@ -12374,7 +12390,7 @@ struct JsFinRegData, layout=c
 							r_s0 += 1
 							goto .L415
 							.L417:
-							// @loc core.hydro:3144
+							// @loc core.hydro:3146
 							a0 := r_s1
 							t0 = mem32[r_s1 + 136]
 							t0 <<= 3
@@ -12382,10 +12398,10 @@ struct JsFinRegData, layout=c
 							invoke raw_alloc_no_gc
 							t0 := r0
 							r_s2 := t0
-							// @loc core.hydro:3145
+							// @loc core.hydro:3147
 							t0 := r_s2
 							if t0 ~= 0 then
-								// @loc core.hydro:3146
+								// @loc core.hydro:3148
 								t0 := r_s2
 								a0 := t0
 								t0 = mem32[r_s1 + 136]
@@ -12393,7 +12409,7 @@ struct JsFinRegData, layout=c
 								a1 := t0
 								invoke smem.zero
 								t0 := r0
-								// @loc core.hydro:3147
+								// @loc core.hydro:3149
 								t0 = 0
 								mem64[stack + frame.l8] = t0
 								t0 = mem32[r_s1 + 136]
@@ -12404,7 +12420,7 @@ struct JsFinRegData, layout=c
 								if t0 >=u t1 then
 									goto .L421
 								end
-								// @loc core.hydro:3148
+								// @loc core.hydro:3150
 								t0 = mem64[r_s1 + 128]
 								mem64[stack + frame.e1] = t0
 								t0 = mem64[stack + frame.l8]
@@ -12413,29 +12429,29 @@ struct JsFinRegData, layout=c
 								t0 += t1
 								t0 = mem64[t0]
 								r_s4 := t0
-								// @loc core.hydro:3149
+								// @loc core.hydro:3151
 								t0 := r_s4
 								if t0 ~= 0 then
-									// @loc core.hydro:3150
+									// @loc core.hydro:3152
 									a0 := r_s4
 									invoke str_hash
 									t0:32 := r0:32
 									t0 &= r_s3
 									r_s0 := t0
-									// @loc core.hydro:3151
+									// @loc core.hydro:3153
 									.L422:
 									t0 = mem64[r_s2 + r_s0 * 8]
 									if t0 == 0 then
 										goto .L423
 									end
-									// @loc core.hydro:3152
+									// @loc core.hydro:3154
 									t0 := r_s0
 									t0 += 1
 									t0 &= r_s3
 									r_s0 := t0
 									goto .L422
 									.L423:
-									// @loc core.hydro:3154
+									// @loc core.hydro:3156
 									t0 := r_s4
 									mem64[r_s2 + r_s0 * 8] = t0
 								end
@@ -12445,16 +12461,16 @@ struct JsFinRegData, layout=c
 								mem64[stack + frame.l8] = t0
 								goto .L419
 								.L421:
-								// @loc core.hydro:3157
+								// @loc core.hydro:3159
 								a0 := r_s1
 								t0 = mem64[r_s1 + 128]
 								a1 := t0
 								invoke raw_free
-								// @loc core.hydro:3158
+								// @loc core.hydro:3160
 								t0 := r_s2
 								mem64[r_s1 + 128] = t0
 							else
-								// @loc core.hydro:3161
+								// @loc core.hydro:3163
 								t0 = 0
 								r_s0 := t0
 								t0 = mem32[r_s1 + 136]
@@ -12464,14 +12480,14 @@ struct JsFinRegData, layout=c
 								if r_s0 >=u t1 then
 									goto .L426
 								end
-								// @loc core.hydro:3162
+								// @loc core.hydro:3164
 								t0 = mem64[r_s1 + 128]
 								t0 = mem64[t0 + r_s0 * 8]
 								r_s2 := t0
-								// @loc core.hydro:3163
+								// @loc core.hydro:3165
 								t0 := r_s2
 								if t0 ~= 0 then
-									// @loc core.hydro:3164
+									// @loc core.hydro:3166
 									t0 := r_s2
 									t0 += 10
 									mem64[stack + frame.e1] = t0
@@ -12481,7 +12497,7 @@ struct JsFinRegData, layout=c
 									t0 &= t1
 									t1 = mem64[stack + frame.e1]
 									mem16[t1] = t0
-									// @loc core.hydro:3165
+									// @loc core.hydro:3167
 									t0 = mem64[r_s1 + 128]
 									mem64[stack + frame.e1] = t0
 									t0 := r_s0
@@ -12497,7 +12513,7 @@ struct JsFinRegData, layout=c
 								r_s0 += 1
 								goto .L424
 								.L426:
-								// @loc core.hydro:3168
+								// @loc core.hydro:3170
 								t0 = 0
 								mem32[r_s1 + 140] = t0
 							end
@@ -12506,13 +12522,13 @@ struct JsFinRegData, layout=c
 						ret
 					end
 
-				// @hydro-local _unregister_jit_regex vm *VmState core.hydro 3172 2 0 0 8 7
-				// @hydro-local _unregister_jit_regex rx_ptr u64 core.hydro 3172 1 0 0 8 7
-				// @hydro-local _unregister_jit_regex ts *TimerState core.hydro 3173 2 3 0 8 6
-				// @hydro-local _unregister_jit_regex n u64 core.hydro 3183 2 0 0 8 6
-				// @hydro-local _unregister_jit_regex i u64 core.hydro 3184 2 2 0 8 4
-				// @hydro-local _unregister_jit_regex last u64 core.hydro 3187 2 1 0 8 6
-				// @loc core.hydro:3172
+				// @hydro-local _unregister_jit_regex vm *VmState core.hydro 3174 2 0 0 8 7
+				// @hydro-local _unregister_jit_regex rx_ptr u64 core.hydro 3174 1 0 0 8 7
+				// @hydro-local _unregister_jit_regex ts *TimerState core.hydro 3175 2 3 0 8 6
+				// @hydro-local _unregister_jit_regex n u64 core.hydro 3185 2 0 0 8 6
+				// @hydro-local _unregister_jit_regex i u64 core.hydro 3186 2 2 0 8 4
+				// @hydro-local _unregister_jit_regex last u64 core.hydro 3189 2 1 0 8 6
+				// @loc core.hydro:3174
 				align 4
 				_unregister_jit_regex:
 					do
@@ -12522,24 +12538,24 @@ struct JsFinRegData, layout=c
 						let r_s0 @ abi.s0, r_s5 @ abi.arg0, r_s6 @ abi.arg1, r_s7 @ abi.arg2, r_s8 @ abi.arg3
 						frame save abi.s0, locals(e0: u64, e1: u64, e2: u64), align 16
 							r_s0 := a1
-							// @loc core.hydro:3173
+							// @loc core.hydro:3175
 							t0 = mem64[r_s5 + 680]
 							r_s8 := t0
-							// @loc core.hydro:3174
+							// @loc core.hydro:3176
 							t0 := r_s8
 							if t0 == 0 then
-								// @loc core.hydro:3175
+								// @loc core.hydro:3177
 								goto .L427
 							end
-							// @loc core.hydro:3177
+							// @loc core.hydro:3179
 							t0 = mem32[r_s8 + 792]
 							if t0 >u 0 then
-								// @loc core.hydro:3178
+								// @loc core.hydro:3180
 								t0 = mem32[r_s8 + 792]
 								t0:32 -= 1
 								mem32[r_s8 + 792] = t0
 							end
-							// @loc core.hydro:3180
+							// @loc core.hydro:3182
 							if r_s0 == 0 then
 								goto .L429
 							end
@@ -12552,13 +12568,13 @@ struct JsFinRegData, layout=c
 								goto .L428
 							end
 							.L429:
-							// @loc core.hydro:3181
+							// @loc core.hydro:3183
 							goto .L427
 							.L428:
-							// @loc core.hydro:3183
+							// @loc core.hydro:3185
 							t0 = mem32[r_s8 + 912]
 							r_s5 := t0
-							// @loc core.hydro:3184
+							// @loc core.hydro:3186
 							t0 = 0
 							r_s7 := t0
 							t0 := r_s5
@@ -12568,7 +12584,7 @@ struct JsFinRegData, layout=c
 							if r_s7 >=u t1 then
 								goto .L432
 							end
-							// @loc core.hydro:3185
+							// @loc core.hydro:3187
 							t0 = mem64[r_s8 + 904]
 							mem64[stack + frame.e1] = t0
 							t0 := r_s7
@@ -12578,15 +12594,15 @@ struct JsFinRegData, layout=c
 							t0 += t1
 							t0 = mem64[t0]
 							if t0 == r_s0 then
-								// @loc core.hydro:3186
+								// @loc core.hydro:3188
 								t0 = mem32[r_s8 + 912]
 								t0:32 -= 1
 								mem32[r_s8 + 912] = t0
-								// @loc core.hydro:3187
+								// @loc core.hydro:3189
 								t0 = mem32[r_s8 + 912]
 								t0 <<= 1
 								r_s6 := t0
-								// @loc core.hydro:3188
+								// @loc core.hydro:3190
 								t0 = mem64[r_s8 + 904]
 								mem64[stack + frame.e1] = t0
 								t0 := r_s7
@@ -12599,7 +12615,7 @@ struct JsFinRegData, layout=c
 								t0 = mem64[t0 + r_s6 * 8]
 								t1 = mem64[stack + frame.e1]
 								mem64[t1] = t0
-								// @loc core.hydro:3189
+								// @loc core.hydro:3191
 								t0 = mem64[r_s8 + 904]
 								mem64[stack + frame.e1] = t0
 								t0 := r_s7
@@ -12619,7 +12635,7 @@ struct JsFinRegData, layout=c
 								t0 = mem64[t0]
 								t1 = mem64[stack + frame.e1]
 								mem64[t1] = t0
-								// @loc core.hydro:3190
+								// @loc core.hydro:3192
 								goto .L427
 							end
 							.L431:
@@ -12631,41 +12647,41 @@ struct JsFinRegData, layout=c
 						ret
 					end
 
-				// @hydro-local _gc_free_obj vm *VmState core.hydro 3195 1 0 0 8 7
-				// @hydro-local _gc_free_obj hdr *GcHeader core.hydro 3195 1 3 0 8 7
-				// @hydro-local _gc_free_obj kind u8 core.hydro 3196 0 0 24 1 2
-				// @hydro-local _gc_free_obj s *JsString core.hydro 3198 1 1 0 8 6
-				// @hydro-local _gc_free_obj shdr *u32 core.hydro 3201 1 2 0 8 6
-				// @hydro-local _gc_free_obj b *JsBigInt core.hydro 3211 1 1 0 8 6
-				// @hydro-local _gc_free_obj o *JsObject core.hydro 3216 1 2 0 8 6
-				// @hydro-local _gc_free_obj pd *JsPromiseData core.hydro 3218 1 1 0 8 6
-				// @hydro-local _gc_free_obj inline_addr u64 core.hydro 3219 0 0 32 8 2
-				// @hydro-local _gc_free_obj r *JsPromiseReaction core.hydro 3220 1 1 0 8 6
-				// @hydro-local _gc_free_obj nx *JsPromiseReaction core.hydro 3222 1 4 0 8 6
-				// @hydro-local _gc_free_obj fd *JsFuncData core.hydro 3229 1 1 0 8 6
-				// @hydro-local _gc_free_obj ph *PropBufHdr core.hydro 3237 1 1 0 8 6
-				// @hydro-local _gc_free_obj e *JsEnv core.hydro 3247 1 1 0 8 6
-				// @hydro-local _gc_free_obj pr *JsProto core.hydro 3255 1 1 0 8 6
-				// @hydro-local _gc_free_obj jt *u64 core.hydro 3258 1 2 0 8 6
-				// @hydro-local _gc_free_obj free_fn u64 core.hydro 3259 1 4 0 8 6
-				// @hydro-local _gc_free_obj jctx u64 core.hydro 3260 1 2 0 8 6
-				// @hydro-local _gc_free_obj _ u64 core.hydro 3262 0 0 40 8 2
-				// @hydro-local _gc_free_obj ts *TimerState core.hydro 3266 1 2 0 8 6
-				// @hydro-local _gc_free_obj jpi u64 core.hydro 3267 1 4 0 8 4
-				// @hydro-local _gc_free_obj md *JsMapData core.hydro 3288 1 1 0 8 6
-				// @hydro-local _gc_free_obj fr *JsFinRegData core.hydro 3292 1 1 0 8 6
-				// @hydro-local _gc_free_obj ab *JsArrayBufData core.hydro 3295 1 1 0 8 6
-				// @hydro-local _gc_free_obj gd *JsGeneratorData core.hydro 3303 1 1 0 8 6
-				// @hydro-local _gc_free_obj req *AsyncGenReq core.hydro 3306 1 1 0 8 6
-				// @hydro-local _gc_free_obj nxt *AsyncGenReq core.hydro 3308 1 2 0 8 6
-				// @hydro-local _gc_free_obj md *JsModuleData core.hydro 3313 1 1 0 8 6
-				// @hydro-local _gc_free_obj re *_ReData core.hydro 3322 1 1 0 8 6
-				// @hydro-local _gc_free_obj jt *u64 core.hydro 3326 1 2 0 8 6
-				// @hydro-local _gc_free_obj free_fn u64 core.hydro 3327 1 4 0 8 6
-				// @hydro-local _gc_free_obj jctx u64 core.hydro 3328 1 2 0 8 6
-				// @hydro-local _gc_free_obj _ u64 core.hydro 3330 0 0 48 8 2
-				// @hydro-local _gc_free_obj i u64 core.hydro 3344 1 2 0 8 4
-				// @loc core.hydro:3195
+				// @hydro-local _gc_free_obj vm *VmState core.hydro 3197 1 0 0 8 7
+				// @hydro-local _gc_free_obj hdr *GcHeader core.hydro 3197 1 3 0 8 7
+				// @hydro-local _gc_free_obj kind u8 core.hydro 3198 0 0 24 1 2
+				// @hydro-local _gc_free_obj s *JsString core.hydro 3200 1 1 0 8 6
+				// @hydro-local _gc_free_obj shdr *u32 core.hydro 3203 1 2 0 8 6
+				// @hydro-local _gc_free_obj b *JsBigInt core.hydro 3213 1 1 0 8 6
+				// @hydro-local _gc_free_obj o *JsObject core.hydro 3218 1 2 0 8 6
+				// @hydro-local _gc_free_obj pd *JsPromiseData core.hydro 3220 1 1 0 8 6
+				// @hydro-local _gc_free_obj inline_addr u64 core.hydro 3221 0 0 32 8 2
+				// @hydro-local _gc_free_obj r *JsPromiseReaction core.hydro 3222 1 1 0 8 6
+				// @hydro-local _gc_free_obj nx *JsPromiseReaction core.hydro 3224 1 4 0 8 6
+				// @hydro-local _gc_free_obj fd *JsFuncData core.hydro 3231 1 1 0 8 6
+				// @hydro-local _gc_free_obj ph *PropBufHdr core.hydro 3239 1 1 0 8 6
+				// @hydro-local _gc_free_obj e *JsEnv core.hydro 3249 1 1 0 8 6
+				// @hydro-local _gc_free_obj pr *JsProto core.hydro 3257 1 1 0 8 6
+				// @hydro-local _gc_free_obj jt *u64 core.hydro 3260 1 2 0 8 6
+				// @hydro-local _gc_free_obj free_fn u64 core.hydro 3261 1 4 0 8 6
+				// @hydro-local _gc_free_obj jctx u64 core.hydro 3262 1 2 0 8 6
+				// @hydro-local _gc_free_obj _ u64 core.hydro 3264 0 0 40 8 2
+				// @hydro-local _gc_free_obj ts *TimerState core.hydro 3268 1 2 0 8 6
+				// @hydro-local _gc_free_obj jpi u64 core.hydro 3269 1 4 0 8 4
+				// @hydro-local _gc_free_obj md *JsMapData core.hydro 3290 1 1 0 8 6
+				// @hydro-local _gc_free_obj fr *JsFinRegData core.hydro 3294 1 1 0 8 6
+				// @hydro-local _gc_free_obj ab *JsArrayBufData core.hydro 3297 1 1 0 8 6
+				// @hydro-local _gc_free_obj gd *JsGeneratorData core.hydro 3305 1 1 0 8 6
+				// @hydro-local _gc_free_obj req *AsyncGenReq core.hydro 3308 1 1 0 8 6
+				// @hydro-local _gc_free_obj nxt *AsyncGenReq core.hydro 3310 1 2 0 8 6
+				// @hydro-local _gc_free_obj md *JsModuleData core.hydro 3315 1 1 0 8 6
+				// @hydro-local _gc_free_obj re *_ReData core.hydro 3324 1 1 0 8 6
+				// @hydro-local _gc_free_obj jt *u64 core.hydro 3328 1 2 0 8 6
+				// @hydro-local _gc_free_obj free_fn u64 core.hydro 3329 1 4 0 8 6
+				// @hydro-local _gc_free_obj jctx u64 core.hydro 3330 1 2 0 8 6
+				// @hydro-local _gc_free_obj _ u64 core.hydro 3332 0 0 48 8 2
+				// @hydro-local _gc_free_obj i u64 core.hydro 3346 1 2 0 8 4
+				// @loc core.hydro:3197
 				align 4
 				_gc_free_obj:
 					do
@@ -12676,35 +12692,35 @@ struct JsFinRegData, layout=c
 						frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, e2: u64, l2: u64, l8: u64, l18: u64, l32: u64), align 16
 							r_s0 := a0
 							r_s3 := a1
-							// @loc core.hydro:3196
+							// @loc core.hydro:3198
 							t0 = mem8[r_s3 + 8]
 							mem64[stack + frame.l2] = t0
-							// @loc core.hydro:3197
+							// @loc core.hydro:3199
 							if t0 == 1 then
-								// @loc core.hydro:3198
+								// @loc core.hydro:3200
 								t0 := r_s3
 								r_s1 := t0
-								// @loc core.hydro:3199
+								// @loc core.hydro:3201
 								t0 := r_s1
 								t0 = mem16[t0 + 10]
 								t1 = 16
 								t0 &= t1
 								if t0 ~= 0 then
-									// @loc core.hydro:3200
+									// @loc core.hydro:3202
 									t0 = mem64[r_s1 + 24]
 									if t0 ~= 0 then
-										// @loc core.hydro:3201
+										// @loc core.hydro:3203
 										t0 = mem64[r_s1 + 24]
 										t0 -= 16
 										r_s2 := t0
-										// @loc core.hydro:3202
+										// @loc core.hydro:3204
 										t0 = mem32[r_s2 + 8]
 										t0:32 -= 1
 										mem32[r_s2 + 8] = t0
-										// @loc core.hydro:3203
+										// @loc core.hydro:3205
 										t0 = mem32[r_s2 + 8]
 										if t0 == 0 then
-											// @loc core.hydro:3204
+											// @loc core.hydro:3206
 											a0 := r_s0
 											t0 := r_s2
 											a1 := t0
@@ -12712,7 +12728,7 @@ struct JsFinRegData, layout=c
 										end
 									end
 								else
-									// @loc core.hydro:3207
+									// @loc core.hydro:3209
 									t0 := r_s1
 									t0 = mem16[t0 + 10]
 									t1 = 12
@@ -12724,7 +12740,7 @@ struct JsFinRegData, layout=c
 									if t0 == 0 then
 										goto .L434
 									end
-									// @loc core.hydro:3208
+									// @loc core.hydro:3210
 									a0 := r_s0
 									t0 = mem64[r_s1 + 24]
 									a1 := t0
@@ -12732,13 +12748,13 @@ struct JsFinRegData, layout=c
 									.L434:
 								end
 							else
-								// @loc core.hydro:3210
+								// @loc core.hydro:3212
 								t0 = mem64[stack + frame.l2]
 								if t0 == 3 then
-									// @loc core.hydro:3211
+									// @loc core.hydro:3213
 									t0 := r_s3
 									r_s1 := t0
-									// @loc core.hydro:3212
+									// @loc core.hydro:3214
 									t0 := r_s1
 									t0 = mem16[t0 + 10]
 									t0 &= 1
@@ -12750,20 +12766,20 @@ struct JsFinRegData, layout=c
 									if t0 == 0 then
 										goto .L435
 									end
-									// @loc core.hydro:3213
+									// @loc core.hydro:3215
 									a0 := r_s0
 									t0 = mem64[r_s1 + 16]
 									a1 := t0
 									invoke raw_free
 									.L435:
 								else
-									// @loc core.hydro:3215
+									// @loc core.hydro:3217
 									t0 = mem64[stack + frame.l2]
 									if t0 == 4 then
-										// @loc core.hydro:3216
+										// @loc core.hydro:3218
 										t0 := r_s3
 										r_s2 := t0
-										// @loc core.hydro:3217
+										// @loc core.hydro:3219
 										t0 = mem32[r_s3 + 12]
 										if t0 ~= 13 then
 											goto .L436
@@ -12772,42 +12788,42 @@ struct JsFinRegData, layout=c
 										if t0 == 0 then
 											goto .L436
 										end
-										// @loc core.hydro:3218
+										// @loc core.hydro:3220
 										t0 = mem64[r_s2 + 40]
 										r_s1 := t0
-										// @loc core.hydro:3219
+										// @loc core.hydro:3221
 										t0 := r_s1
 										t0 += 24
 										mem64[stack + frame.l8] = t0
-										// @loc core.hydro:3220
+										// @loc core.hydro:3222
 										t0 = mem64[r_s1 + 16]
 										r_s1 := t0
-										// @loc core.hydro:3221
+										// @loc core.hydro:3223
 										.L437:
 										t0 := r_s1
 										if t0 == 0 then
 											goto .L438
 										end
-										// @loc core.hydro:3222
+										// @loc core.hydro:3224
 										t0 = mem64[r_s1]
 										r_s4 := t0
-										// @loc core.hydro:3223
+										// @loc core.hydro:3225
 										t0 := r_s1
 										t1 = mem64[stack + frame.l8]
 										if t0 ~= t1 then
-											// @loc core.hydro:3224
+											// @loc core.hydro:3226
 											a0 := r_s0
 											t0 := r_s1
 											a1 := t0
 											invoke raw_free
 										end
-										// @loc core.hydro:3226
+										// @loc core.hydro:3228
 										r_s1 := r_s4
 										goto .L437
 										.L438:
 										goto .L439
 										.L436:
-										// @loc core.hydro:3228
+										// @loc core.hydro:3230
 										t0 = mem32[r_s3 + 12]
 										if t0 ~= 4 then
 											goto .L440
@@ -12816,13 +12832,13 @@ struct JsFinRegData, layout=c
 										if t0 == 0 then
 											goto .L440
 										end
-										// @loc core.hydro:3229
+										// @loc core.hydro:3231
 										t0 = mem64[r_s2 + 40]
 										r_s1 := t0
-										// @loc core.hydro:3230
+										// @loc core.hydro:3232
 										t0 = mem64[r_s1 + 32]
 										if t0 ~= 0 then
-											// @loc core.hydro:3231
+											// @loc core.hydro:3233
 											a0 := r_s0
 											t0 = mem64[r_s1 + 32]
 											a1 := t0
@@ -12830,7 +12846,7 @@ struct JsFinRegData, layout=c
 										end
 										goto .L441
 										.L440:
-										// @loc core.hydro:3233
+										// @loc core.hydro:3235
 										t0 = mem32[r_s3 + 12]
 										if t0 ~= 10 then
 											goto .L442
@@ -12839,7 +12855,7 @@ struct JsFinRegData, layout=c
 										if t0 == 0 then
 											goto .L442
 										end
-										// @loc core.hydro:3234
+										// @loc core.hydro:3236
 										a0 := r_s0
 										t0 = mem64[r_s2 + 40]
 										a1 := t0
@@ -12847,96 +12863,105 @@ struct JsFinRegData, layout=c
 										.L442:
 										.L441:
 										.L439:
-										// @loc core.hydro:3236
+										// @loc core.hydro:3238
 										t0 = mem64[r_s2 + 24]
 										if t0 ~= 0 then
-											// @loc core.hydro:3237
+											// @loc core.hydro:3239
 											t0 = mem64[r_s2 + 24]
 											t0 -= 16
 											r_s1 := t0
-											// @loc core.hydro:3238
+											// @loc core.hydro:3240
 											t0 = mem64[r_s1]
 											if t0 ~= 0 then
-												// @loc core.hydro:3239
+												// @loc core.hydro:3241
 												a0 := r_s0
 												t0 = mem64[r_s1]
 												a1 := t0
 												invoke raw_free
 											end
-											// @loc core.hydro:3241
+											// @loc core.hydro:3243
 											a0 := r_s0
 											t0 := r_s1
 											a1 := t0
 											invoke raw_free
 										end
-										// @loc core.hydro:3243
-										t0 = mem64[r_s2 + 32]
+										// @loc core.hydro:3245
+										t0 := r_s2
+										t0 = mem16[t0 + 10]
+										t1 = 8192
+										t0 &= t1
 										if t0 ~= 0 then
-											// @loc core.hydro:3244
-											a0 := r_s0
-											t0 = mem64[r_s2 + 32]
-											a1 := t0
-											invoke raw_free
+											goto .L443
 										end
-									else
+										t0 = mem64[r_s2 + 32]
+										if t0 == 0 then
+											goto .L443
+										end
 										// @loc core.hydro:3246
+										a0 := r_s0
+										t0 = mem64[r_s2 + 32]
+										a1 := t0
+										invoke raw_free
+										.L443:
+									else
+										// @loc core.hydro:3248
 										t0 = mem64[stack + frame.l2]
 										if t0 == 5 then
-											// @loc core.hydro:3247
+											// @loc core.hydro:3249
 											t0 := r_s3
 											r_s1 := t0
-											// @loc core.hydro:3248
+											// @loc core.hydro:3250
 											t0 := r_s1
 											t0 = mem16[t0 + 10]
 											t0 &= 1
 											t0 = zext16(t0)
 											if t0 ~= 0 then
-												goto .L443
+												goto .L444
 											end
 											t0 = mem64[r_s1 + 24]
 											if t0 == 0 then
-												goto .L443
+												goto .L444
 											end
-											// @loc core.hydro:3249
+											// @loc core.hydro:3251
 											a0 := r_s0
 											t0 = mem64[r_s1 + 24]
 											a1 := t0
 											invoke raw_free
-											.L443:
-											// @loc core.hydro:3251
+											.L444:
+											// @loc core.hydro:3253
 											t0 = mem64[r_s1 + 72]
 											if t0 ~= 0 then
-												// @loc core.hydro:3252
+												// @loc core.hydro:3254
 												a0 := r_s0
 												t0 = mem64[r_s1 + 72]
 												a1 := t0
 												invoke raw_free
 											end
 										else
-											// @loc core.hydro:3254
+											// @loc core.hydro:3256
 											t0 = mem64[stack + frame.l2]
 											if t0 == 6 then
-												// @loc core.hydro:3255
+												// @loc core.hydro:3257
 												t0 := r_s3
 												r_s1 := t0
-												// @loc core.hydro:3256
+												// @loc core.hydro:3258
 												t0 = mem64[r_s1 + 128]
 												if t0 ~= 0 then
-													// @loc core.hydro:3257
+													// @loc core.hydro:3259
 													t0 = mem64[r_s0 + 720]
 													if t0 ~= 0 then
-														// @loc core.hydro:3258
+														// @loc core.hydro:3260
 														t0 = mem64[r_s0 + 720]
 														r_s2 := t0
-														// @loc core.hydro:3259
+														// @loc core.hydro:3261
 														t0 = mem64[r_s2 + 8]
 														r_s4 := t0
-														// @loc core.hydro:3260
+														// @loc core.hydro:3262
 														t0 = mem64[r_s2 + 16]
 														r_s2 := t0
-														// @loc core.hydro:3261
+														// @loc core.hydro:3263
 														if r_s4 ~= 0 then
-															// @loc core.hydro:3262
+															// @loc core.hydro:3264
 															a0 := r_s4
 															a1 := r_s2
 															t0 = mem64[r_s1 + 128]
@@ -12948,38 +12973,38 @@ struct JsFinRegData, layout=c
 															mem64[stack + frame.l18] = t0
 														end
 													end
-													// @loc core.hydro:3265
+													// @loc core.hydro:3267
 													t0 = mem64[r_s0 + 680]
 													if t0 == 0 then
-														goto .L444
+														goto .L445
 													end
 													t0 = mem64[r_s0 + 680]
 													t0 = mem64[t0 + 632]
 													if t0 == 0 then
-														goto .L444
+														goto .L445
 													end
-													// @loc core.hydro:3266
+													// @loc core.hydro:3268
 													t0 = mem64[r_s0 + 680]
 													r_s2 := t0
-													// @loc core.hydro:3267
+													// @loc core.hydro:3269
 													t0 = 0
 													r_s4 := t0
 													t0 = mem32[r_s2 + 640]
 													mem64[stack + frame.e0] = t0
-													.L445:
+													.L446:
 													t1 = mem64[stack + frame.e0]
 													if r_s4 >=u t1 then
-														goto .L447
+														goto .L448
 													end
-													// @loc core.hydro:3268
+													// @loc core.hydro:3270
 													t0 = mem64[r_s2 + 632]
 													t0 = mem64[t0 + r_s4 * 8]
 													if t0 == r_s1 then
-														// @loc core.hydro:3269
+														// @loc core.hydro:3271
 														t0 = mem32[r_s2 + 640]
 														t0:32 -= 1
 														mem32[r_s2 + 640] = t0
-														// @loc core.hydro:3270
+														// @loc core.hydro:3272
 														t0 = mem64[r_s2 + 632]
 														mem64[stack + frame.e1] = t0
 														t0 := r_s4
@@ -12996,25 +13021,25 @@ struct JsFinRegData, layout=c
 														t0 = mem64[t0]
 														t1 = mem64[stack + frame.e1]
 														mem64[t1] = t0
-														// @loc core.hydro:3271
-														goto .L447
+														// @loc core.hydro:3273
+														goto .L448
 													end
-													.L446:
-													r_s4 += 1
-													goto .L445
 													.L447:
-													.L444:
-													// @loc core.hydro:3275
+													r_s4 += 1
+													goto .L446
+													.L448:
+													.L445:
+													// @loc core.hydro:3277
 													t0 = 0
 													mem64[r_s1 + 128] = t0
-													// @loc core.hydro:3276
+													// @loc core.hydro:3278
 													t0 = 0
 													mem64[r_s1 + 136] = t0
-													// @loc core.hydro:3277
+													// @loc core.hydro:3279
 													t0 = 0
 													mem64[r_s1 + 144] = t0
 												end
-												// @loc core.hydro:3279
+												// @loc core.hydro:3281
 												t0 = mem64[r_s1 + 152]
 												if t0 ~= 0 then
 													a0 := r_s0
@@ -13022,7 +13047,7 @@ struct JsFinRegData, layout=c
 													a1 := t0
 													invoke raw_free
 												end
-												// @loc core.hydro:3280
+												// @loc core.hydro:3282
 												t0 = mem64[r_s1 + 16]
 												if t0 ~= 0 then
 													a0 := r_s0
@@ -13030,7 +13055,7 @@ struct JsFinRegData, layout=c
 													a1 := t0
 													invoke raw_free
 												end
-												// @loc core.hydro:3281
+												// @loc core.hydro:3283
 												t0 = mem64[r_s1 + 24]
 												if t0 ~= 0 then
 													a0 := r_s0
@@ -13038,7 +13063,7 @@ struct JsFinRegData, layout=c
 													a1 := t0
 													invoke raw_free
 												end
-												// @loc core.hydro:3282
+												// @loc core.hydro:3284
 												t0 = mem64[r_s1 + 32]
 												if t0 ~= 0 then
 													a0 := r_s0
@@ -13046,7 +13071,7 @@ struct JsFinRegData, layout=c
 													a1 := t0
 													invoke raw_free
 												end
-												// @loc core.hydro:3283
+												// @loc core.hydro:3285
 												t0 = mem64[r_s1 + 40]
 												if t0 ~= 0 then
 													a0 := r_s0
@@ -13054,7 +13079,7 @@ struct JsFinRegData, layout=c
 													a1 := t0
 													invoke raw_free
 												end
-												// @loc core.hydro:3284
+												// @loc core.hydro:3286
 												t0 = mem64[r_s1 + 48]
 												if t0 ~= 0 then
 													a0 := r_s0
@@ -13062,7 +13087,7 @@ struct JsFinRegData, layout=c
 													a1 := t0
 													invoke raw_free
 												end
-												// @loc core.hydro:3285
+												// @loc core.hydro:3287
 												t0 = mem64[r_s1 + 72]
 												if t0 ~= 0 then
 													a0 := r_s0
@@ -13070,7 +13095,7 @@ struct JsFinRegData, layout=c
 													a1 := t0
 													invoke raw_free
 												end
-												// @loc core.hydro:3286
+												// @loc core.hydro:3288
 												t0 = mem64[r_s1 + 200]
 												if t0 ~= 0 then
 													a0 := r_s0
@@ -13079,28 +13104,28 @@ struct JsFinRegData, layout=c
 													invoke raw_free
 												end
 											else
-												// @loc core.hydro:3287
+												// @loc core.hydro:3289
 												t0 = mem64[stack + frame.l2]
 												if t0 == 10 then
-													goto .L449
+													goto .L450
 												end
 												t0 = mem64[stack + frame.l2]
 												if t0 == 11 then
-													goto .L449
+													goto .L450
 												end
 												t0 = mem64[stack + frame.l2]
 												if t0 == 12 then
-													goto .L449
+													goto .L450
 												end
 												t0 = mem64[stack + frame.l2]
 												if t0 ~= 13 then
-													goto .L448
+													goto .L449
 												end
-												.L449:
-												// @loc core.hydro:3288
+												.L450:
+												// @loc core.hydro:3290
 												t0 := r_s3
 												r_s1 := t0
-												// @loc core.hydro:3289
+												// @loc core.hydro:3291
 												t0 = mem64[r_s1 + 16]
 												if t0 ~= 0 then
 													a0 := r_s0
@@ -13108,7 +13133,7 @@ struct JsFinRegData, layout=c
 													a1 := t0
 													invoke raw_free
 												end
-												// @loc core.hydro:3290
+												// @loc core.hydro:3292
 												t0 = mem64[r_s1 + 24]
 												if t0 ~= 0 then
 													a0 := r_s0
@@ -13116,15 +13141,15 @@ struct JsFinRegData, layout=c
 													a1 := t0
 													invoke raw_free
 												end
-												goto .L450
-												.L448:
-												// @loc core.hydro:3291
+												goto .L451
+												.L449:
+												// @loc core.hydro:3293
 												t0 = mem64[stack + frame.l2]
 												if t0 == 15 then
-													// @loc core.hydro:3292
+													// @loc core.hydro:3294
 													t0 := r_s3
 													r_s1 := t0
-													// @loc core.hydro:3293
+													// @loc core.hydro:3295
 													t0 = mem64[r_s1 + 24]
 													if t0 ~= 0 then
 														a0 := r_s0
@@ -13133,50 +13158,50 @@ struct JsFinRegData, layout=c
 														invoke raw_free
 													end
 												else
-													// @loc core.hydro:3294
+													// @loc core.hydro:3296
 													t0 = mem64[stack + frame.l2]
 													if t0 == 9 then
-														// @loc core.hydro:3295
+														// @loc core.hydro:3297
 														t0 := r_s3
 														r_s1 := t0
-														// @loc core.hydro:3296
+														// @loc core.hydro:3298
 														t0 = mem32[r_s1 + 44]
 														if t0 == 0 then
-															goto .L451
+															goto .L452
 														end
 														t0 = mem64[r_s1 + 16]
 														if t0 == 0 then
-															goto .L451
+															goto .L452
 														end
-														// @loc core.hydro:3297
+														// @loc core.hydro:3299
 														a0 := r_s0
 														t0 = mem64[r_s1 + 16]
 														t0 -= 32
 														a1 := t0
 														invoke shared_buf_release
-														// @loc core.hydro:3298
+														// @loc core.hydro:3300
 														t0 = 0
 														mem64[r_s1 + 16] = t0
-														goto .L452
-														.L451:
-														// @loc core.hydro:3299
+														goto .L453
+														.L452:
+														// @loc core.hydro:3301
 														t0 = mem64[r_s1 + 16]
 														if t0 ~= 0 then
-															// @loc core.hydro:3300
+															// @loc core.hydro:3302
 															a0 := r_s0
 															t0 = mem64[r_s1 + 16]
 															a1 := t0
 															invoke raw_free
 														end
-														.L452:
+														.L453:
 													else
-														// @loc core.hydro:3302
+														// @loc core.hydro:3304
 														t0 = mem64[stack + frame.l2]
 														if t0 == 16 then
-															// @loc core.hydro:3303
+															// @loc core.hydro:3305
 															t0 := r_s3
 															r_s1 := t0
-															// @loc core.hydro:3304
+															// @loc core.hydro:3306
 															t0 = mem64[r_s1 + 104]
 															if t0 ~= 0 then
 																a0 := r_s0
@@ -13184,7 +13209,7 @@ struct JsFinRegData, layout=c
 																a1 := t0
 																invoke raw_free
 															end
-															// @loc core.hydro:3305
+															// @loc core.hydro:3307
 															t0 = mem64[r_s1 + 120]
 															if t0 ~= 0 then
 																a0 := r_s0
@@ -13192,35 +13217,35 @@ struct JsFinRegData, layout=c
 																a1 := t0
 																invoke raw_free
 															end
-															// @loc core.hydro:3306
+															// @loc core.hydro:3308
 															t0 = mem64[r_s1 + 160]
 															r_s1 := t0
-															// @loc core.hydro:3307
-															.L453:
+															// @loc core.hydro:3309
+															.L454:
 															t0 := r_s1
 															if t0 == 0 then
-																goto .L454
+																goto .L455
 															end
-															// @loc core.hydro:3308
+															// @loc core.hydro:3310
 															t0 = mem64[r_s1]
 															r_s2 := t0
-															// @loc core.hydro:3309
+															// @loc core.hydro:3311
 															a0 := r_s0
 															t0 := r_s1
 															a1 := t0
 															invoke raw_free
-															// @loc core.hydro:3310
-															r_s1 := r_s2
-															goto .L453
-															.L454:
-														else
 															// @loc core.hydro:3312
+															r_s1 := r_s2
+															goto .L454
+															.L455:
+														else
+															// @loc core.hydro:3314
 															t0 = mem64[stack + frame.l2]
 															if t0 == 17 then
-																// @loc core.hydro:3313
+																// @loc core.hydro:3315
 																t0 := r_s3
 																r_s1 := t0
-																// @loc core.hydro:3314
+																// @loc core.hydro:3316
 																t0 = mem64[r_s1 + 112]
 																if t0 ~= 0 then
 																	a0 := r_s0
@@ -13228,7 +13253,7 @@ struct JsFinRegData, layout=c
 																	a1 := t0
 																	invoke raw_free
 																end
-																// @loc core.hydro:3315
+																// @loc core.hydro:3317
 																t0 = mem64[r_s1 + 128]
 																if t0 ~= 0 then
 																	a0 := r_s0
@@ -13236,7 +13261,7 @@ struct JsFinRegData, layout=c
 																	a1 := t0
 																	invoke raw_free
 																end
-																// @loc core.hydro:3316
+																// @loc core.hydro:3318
 																t0 = mem64[r_s1 + 144]
 																if t0 ~= 0 then
 																	a0 := r_s0
@@ -13244,7 +13269,7 @@ struct JsFinRegData, layout=c
 																	a1 := t0
 																	invoke raw_free
 																end
-																// @loc core.hydro:3317
+																// @loc core.hydro:3319
 																t0 = mem64[r_s1 + 160]
 																if t0 ~= 0 then
 																	a0 := r_s0
@@ -13252,7 +13277,7 @@ struct JsFinRegData, layout=c
 																	a1 := t0
 																	invoke raw_free
 																end
-																// @loc core.hydro:3318
+																// @loc core.hydro:3320
 																t0 = mem64[r_s1 + 176]
 																if t0 ~= 0 then
 																	a0 := r_s0
@@ -13260,7 +13285,7 @@ struct JsFinRegData, layout=c
 																	a1 := t0
 																	invoke raw_free
 																end
-																// @loc core.hydro:3319
+																// @loc core.hydro:3321
 																t0 = mem64[r_s1 + 192]
 																if t0 ~= 0 then
 																	a0 := r_s0
@@ -13268,7 +13293,7 @@ struct JsFinRegData, layout=c
 																	a1 := t0
 																	invoke raw_free
 																end
-																// @loc core.hydro:3320
+																// @loc core.hydro:3322
 																t0 = mem64[r_s1 + 200]
 																if t0 ~= 0 then
 																	a0 := r_s0
@@ -13277,35 +13302,35 @@ struct JsFinRegData, layout=c
 																	invoke raw_free
 																end
 															else
-																// @loc core.hydro:3321
+																// @loc core.hydro:3323
 																t0 = mem64[stack + frame.l2]
 																if t0 == 8 then
-																	// @loc core.hydro:3322
+																	// @loc core.hydro:3324
 																	t0 := r_s3
 																	r_s1 := t0
-																	// @loc core.hydro:3323
+																	// @loc core.hydro:3325
 																	t0 = mem64[r_s1 + 112]
 																	if t0 ~= 0 then
-																		// @loc core.hydro:3324
+																		// @loc core.hydro:3326
 																		a0 := r_s0
 																		t0 = mem64[r_s1 + 112]
 																		a1 := t0
 																		invoke _unregister_jit_regex
-																		// @loc core.hydro:3325
+																		// @loc core.hydro:3327
 																		t0 = mem64[r_s0 + 720]
 																		if t0 ~= 0 then
-																			// @loc core.hydro:3326
+																			// @loc core.hydro:3328
 																			t0 = mem64[r_s0 + 720]
 																			r_s2 := t0
-																			// @loc core.hydro:3327
+																			// @loc core.hydro:3329
 																			t0 = mem64[r_s2 + 8]
 																			r_s4 := t0
-																			// @loc core.hydro:3328
+																			// @loc core.hydro:3330
 																			t0 = mem64[r_s2 + 16]
 																			r_s2 := t0
-																			// @loc core.hydro:3329
+																			// @loc core.hydro:3331
 																			if r_s4 ~= 0 then
-																				// @loc core.hydro:3330
+																				// @loc core.hydro:3332
 																				a0 := r_s4
 																				a1 := r_s2
 																				t0 = mem64[r_s1 + 112]
@@ -13317,30 +13342,30 @@ struct JsFinRegData, layout=c
 																				mem64[stack + frame.l32] = t0
 																			end
 																		end
-																		// @loc core.hydro:3333
+																		// @loc core.hydro:3335
 																		t0 = 0
 																		mem64[r_s1 + 112] = t0
-																		// @loc core.hydro:3334
+																		// @loc core.hydro:3336
 																		t0 = 0
 																		mem64[r_s1 + 120] = t0
 																	end
-																	// @loc core.hydro:3336
+																	// @loc core.hydro:3338
 																	t0 = mem64[r_s1 + 96]
 																	if t0 ~= 0 then
-																		// @loc core.hydro:3337
+																		// @loc core.hydro:3339
 																		t0 = mem64[r_s1 + 96]
 																		a0 := t0
 																		invoke stdre.cache_free
 																	end
-																	// @loc core.hydro:3339
+																	// @loc core.hydro:3341
 																	t0 = mem64[r_s1 + 88]
 																	if t0 ~= 0 then
-																		// @loc core.hydro:3340
+																		// @loc core.hydro:3342
 																		t0 = mem64[r_s1 + 88]
 																		a0 := t0
 																		invoke stdre.destroy
 																	end
-																	// @loc core.hydro:3342
+																	// @loc core.hydro:3344
 																	t0 = mem64[r_s1 + 32]
 																	if t0 ~= 0 then
 																		a0 := r_s0
@@ -13348,20 +13373,20 @@ struct JsFinRegData, layout=c
 																		a1 := t0
 																		invoke raw_free
 																	end
-																	// @loc core.hydro:3343
+																	// @loc core.hydro:3345
 																	t0 = mem64[r_s1 + 40]
 																	if t0 ~= 0 then
-																		// @loc core.hydro:3344
+																		// @loc core.hydro:3346
 																		t0 = 0
 																		r_s2 := t0
 																		t0 = mem32[r_s1 + 64]
 																		mem64[stack + frame.e0] = t0
-																		.L455:
+																		.L456:
 																		t1 = mem64[stack + frame.e0]
 																		if r_s2 >=u t1 then
-																			goto .L457
+																			goto .L458
 																		end
-																		// @loc core.hydro:3345
+																		// @loc core.hydro:3347
 																		t0 = mem64[r_s1 + 40]
 																		mem64[stack + frame.e1] = t0
 																		t0 := r_s2
@@ -13383,7 +13408,7 @@ struct JsFinRegData, layout=c
 																			a1 := t0
 																			invoke raw_free
 																		end
-																		// @loc core.hydro:3346
+																		// @loc core.hydro:3348
 																		t0 = mem64[r_s1 + 40]
 																		mem64[stack + frame.e1] = t0
 																		t0 := r_s2
@@ -13405,17 +13430,17 @@ struct JsFinRegData, layout=c
 																			a1 := t0
 																			invoke raw_free
 																		end
-																		.L456:
-																		r_s2 += 1
-																		goto .L455
 																		.L457:
-																		// @loc core.hydro:3348
+																		r_s2 += 1
+																		goto .L456
+																		.L458:
+																		// @loc core.hydro:3350
 																		a0 := r_s0
 																		t0 = mem64[r_s1 + 40]
 																		a1 := t0
 																		invoke raw_free
 																	end
-																	// @loc core.hydro:3350
+																	// @loc core.hydro:3352
 																	t0 = mem64[r_s1 + 48]
 																	if t0 ~= 0 then
 																		a0 := r_s0
@@ -13428,13 +13453,13 @@ struct JsFinRegData, layout=c
 														end
 													end
 												end
-												.L450:
+												.L451:
 											end
 										end
 									end
 								end
 							end
-							// @loc core.hydro:3352
+							// @loc core.hydro:3354
 							a0 := r_s0
 							t0 := r_s3
 							a1 := t0
@@ -13444,12 +13469,12 @@ struct JsFinRegData, layout=c
 						ret
 					end
 
-				// @hydro-local gc_remember vm *VmState core.hydro 3357 1 3 0 8 7
-				// @hydro-local gc_remember hdr *GcHeader core.hydro 3357 1 1 0 8 7
-				// @hydro-local gc_remember ts *TimerState core.hydro 3361 1 0 0 8 6
-				// @hydro-local gc_remember ncap u32 core.hydro 3370 1 2 0 4 6
-				// @hydro-local gc_remember np *u8 core.hydro 3374 1 3 0 8 6
-				// @loc core.hydro:3357
+				// @hydro-local gc_remember vm *VmState core.hydro 3359 1 3 0 8 7
+				// @hydro-local gc_remember hdr *GcHeader core.hydro 3359 1 1 0 8 7
+				// @hydro-local gc_remember ts *TimerState core.hydro 3363 1 0 0 8 6
+				// @hydro-local gc_remember ncap u32 core.hydro 3372 1 2 0 4 6
+				// @hydro-local gc_remember np *u8 core.hydro 3376 1 3 0 8 6
+				// @loc core.hydro:3359
 				align 4
 				gc_remember:
 					do
@@ -13460,52 +13485,52 @@ struct JsFinRegData, layout=c
 						frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(e0: u64), align 16
 							r_s3 := a0
 							r_s1 := a1
-							// @loc core.hydro:3358
+							// @loc core.hydro:3360
 							t0 := r_s1
 							if t0 == 0 then
-								goto .L460
+								goto .L461
 							end
 							t0 = mem8[r_s1 + 9]
 							if t0 == 2 then
-								goto .L459
+								goto .L460
 							end
-							.L460:
-							// @loc core.hydro:3359
-							goto .L458
-							.L459:
+							.L461:
 							// @loc core.hydro:3361
+							goto .L459
+							.L460:
+							// @loc core.hydro:3363
 							t0 = mem64[r_s3 + 680]
 							r_s0 := t0
-							// @loc core.hydro:3362
+							// @loc core.hydro:3364
 							t0 := r_s0
 							if t0 == 0 then
-								// @loc core.hydro:3363
-								goto .L458
+								// @loc core.hydro:3365
+								goto .L459
 							end
-							// @loc core.hydro:3365
+							// @loc core.hydro:3367
 							t0 = 3
 							mem8[r_s1 + 9] = t0
-							// @loc core.hydro:3366
+							// @loc core.hydro:3368
 							t0 = mem8[r_s0 + 836]
 							if t0 ~= 0 then
-								// @loc core.hydro:3367
-								goto .L458
+								// @loc core.hydro:3369
+								goto .L459
 							end
-							// @loc core.hydro:3369
+							// @loc core.hydro:3371
 							t0 = mem32[r_s0 + 816]
 							t1 = mem32[r_s0 + 820]
 							if t0 >=u t1 then
-								// @loc core.hydro:3370
+								// @loc core.hydro:3372
 								r_s2 = 256
-								// @loc core.hydro:3371
+								// @loc core.hydro:3373
 								t0 = mem32[r_s0 + 820]
 								if t0 >u 0 then
-									// @loc core.hydro:3372
+									// @loc core.hydro:3374
 									t0 = mem32[r_s0 + 820]
 									t0:32 <<= 1
 									r_s2 := t0
 								end
-								// @loc core.hydro:3374
+								// @loc core.hydro:3376
 								a0 := r_s3
 								t0 = mem64[r_s0 + 808]
 								a1 := t0
@@ -13518,23 +13543,23 @@ struct JsFinRegData, layout=c
 								invoke raw_realloc_no_gc
 								t0 := r0
 								r_s3 := t0
-								// @loc core.hydro:3375
+								// @loc core.hydro:3377
 								t0 := r_s3
 								if t0 == 0 then
-									// @loc core.hydro:3376
+									// @loc core.hydro:3378
 									t0 = 1
 									mem8[r_s0 + 836] = t0
-									// @loc core.hydro:3377
-									goto .L458
+									// @loc core.hydro:3379
+									goto .L459
 								end
-								// @loc core.hydro:3379
+								// @loc core.hydro:3381
 								t0 := r_s3
 								mem64[r_s0 + 808] = t0
-								// @loc core.hydro:3380
+								// @loc core.hydro:3382
 								t0 := r_s2
 								mem32[r_s0 + 820] = t0
 							end
-							// @loc core.hydro:3382
+							// @loc core.hydro:3384
 							t0 = mem64[r_s0 + 808]
 							mem64[stack + frame.e0] = t0
 							t0 = mem32[r_s0 + 816]
@@ -13544,18 +13569,18 @@ struct JsFinRegData, layout=c
 							t1 := t0
 							t0 := r_s1
 							mem64[t1] = t0
-							// @loc core.hydro:3383
+							// @loc core.hydro:3385
 							t0 = mem32[r_s0 + 816]
 							t0:32 += 1
 							mem32[r_s0 + 816] = t0
-							.L458:
+							.L459:
 						end
 						ret
 					end
 
-				// @hydro-local gc_barrier vm *VmState core.hydro 3386 1 1 0 8 7
-				// @hydro-local gc_barrier container *GcHeader core.hydro 3386 1 0 0 8 7
-				// @loc core.hydro:3386
+				// @hydro-local gc_barrier vm *VmState core.hydro 3388 1 1 0 8 7
+				// @hydro-local gc_barrier container *GcHeader core.hydro 3388 1 0 0 8 7
+				// @loc core.hydro:3388
 				align 4
 				gc_barrier:
 					do
@@ -13566,30 +13591,30 @@ struct JsFinRegData, layout=c
 						frame save abi.lr, abi.s0, abi.s1, align 16
 							r_s1 := a0
 							r_s0 := a1
-							// @loc core.hydro:3387
+							// @loc core.hydro:3389
 							t0 := r_s0
 							if t0 == 0 then
-								goto .L462
+								goto .L463
 							end
 							t0 = mem8[r_s0 + 9]
 							if t0 ~= 2 then
-								goto .L462
+								goto .L463
 							end
-							// @loc core.hydro:3388
+							// @loc core.hydro:3390
 							a0 := r_s1
 							a1 := r_s0
 							invoke gc_remember
+							.L463:
 							.L462:
-							.L461:
 						end
 						ret
 					end
 
-				// @hydro-local gc_barrier_val vm *VmState core.hydro 3392 1 2 0 8 7
-				// @hydro-local gc_barrier_val container *GcHeader core.hydro 3392 1 0 0 8 7
-				// @hydro-local gc_barrier_val val u64 core.hydro 3392 1 1 0 8 7
-				// @hydro-local gc_barrier_val vh *GcHeader core.hydro 3394 1 1 0 8 6
-				// @loc core.hydro:3392
+				// @hydro-local gc_barrier_val vm *VmState core.hydro 3394 1 2 0 8 7
+				// @hydro-local gc_barrier_val container *GcHeader core.hydro 3394 1 0 0 8 7
+				// @hydro-local gc_barrier_val val u64 core.hydro 3394 1 1 0 8 7
+				// @hydro-local gc_barrier_val vh *GcHeader core.hydro 3396 1 1 0 8 6
+				// @loc core.hydro:3394
 				align 4
 				gc_barrier_val:
 					do
@@ -13601,48 +13626,48 @@ struct JsFinRegData, layout=c
 							r_s2 := a0
 							r_s0 := a1
 							r_s1 := a2
-							// @loc core.hydro:3393
+							// @loc core.hydro:3395
 							movi @t0, 18445336698825998336
 							if r_s1 <u t0 then
-								goto .L464
+								goto .L465
 							end
 							t0 := r_s0
 							if t0 == 0 then
-								goto .L464
+								goto .L465
 							end
 							t0 = mem8[r_s0 + 9]
 							if t0 ~= 2 then
-								goto .L464
+								goto .L465
 							end
-							// @loc core.hydro:3394
+							// @loc core.hydro:3396
 							t0 := r_s1
 							movi @t1, 281474976710655
 							t0 &= t1
 							r_s1 := t0
-							// @loc core.hydro:3395
+							// @loc core.hydro:3397
 							t0 := r_s1
 							if t0 == 0 then
-								goto .L465
+								goto .L466
 							end
 							t0 = mem8[r_s1 + 9]
 							if t0 ~= 0 then
-								goto .L465
+								goto .L466
 							end
-							// @loc core.hydro:3396
+							// @loc core.hydro:3398
 							a0 := r_s2
 							a1 := r_s0
 							invoke gc_remember
+							.L466:
 							.L465:
 							.L464:
-							.L463:
 						end
 						ret
 					end
 
-				// @hydro-local gc_barrier_ptr vm *VmState core.hydro 3401 1 2 0 8 7
-				// @hydro-local gc_barrier_ptr container *GcHeader core.hydro 3401 1 0 0 8 7
-				// @hydro-local gc_barrier_ptr child *GcHeader core.hydro 3401 1 1 0 8 7
-				// @loc core.hydro:3401
+				// @hydro-local gc_barrier_ptr vm *VmState core.hydro 3403 1 2 0 8 7
+				// @hydro-local gc_barrier_ptr container *GcHeader core.hydro 3403 1 0 0 8 7
+				// @hydro-local gc_barrier_ptr child *GcHeader core.hydro 3403 1 1 0 8 7
+				// @loc core.hydro:3403
 				align 4
 				gc_barrier_ptr:
 					do
@@ -13654,35 +13679,35 @@ struct JsFinRegData, layout=c
 							r_s2 := a0
 							r_s0 := a1
 							r_s1 := a2
-							// @loc core.hydro:3402
+							// @loc core.hydro:3404
 							t0 := r_s0
 							if t0 == 0 then
-								goto .L467
+								goto .L468
 							end
 							t0 = mem8[r_s0 + 9]
 							if t0 ~= 2 then
-								goto .L467
+								goto .L468
 							end
 							t0 := r_s1
 							if t0 == 0 then
-								goto .L467
+								goto .L468
 							end
 							t0 = mem8[r_s1 + 9]
 							if t0 ~= 0 then
-								goto .L467
+								goto .L468
 							end
-							// @loc core.hydro:3403
+							// @loc core.hydro:3405
 							a0 := r_s2
 							a1 := r_s0
 							invoke gc_remember
+							.L468:
 							.L467:
-							.L466:
 						end
 						ret
 					end
 
-				// @hydro-local core_enable_gc_verify vm *VmState core.hydro 3407 2 0 0 8 7
-				// @loc core.hydro:3407
+				// @hydro-local core_enable_gc_verify vm *VmState core.hydro 3409 2 0 0 8 7
+				// @loc core.hydro:3409
 				align 4
 				core_enable_gc_verify:
 					do
@@ -13690,28 +13715,28 @@ struct JsFinRegData, layout=c
 						let r0 @ abi.ret0, r1 @ abi.ret1
 						let t0 @ abi.t0, t1 @ abi.t1
 						let r_s5 @ abi.arg0
-						// @loc core.hydro:3408
+						// @loc core.hydro:3410
 						t0 = mem64[r_s5 + 680]
 						if t0 ~= 0 then
-							// @loc core.hydro:3409
+							// @loc core.hydro:3411
 							t0 = mem64[r_s5 + 680]
 							t0 += 837
 							t1 := t0
 							t0 = 1
 							mem8[t1] = t0
 						end
-						.L468:
+						.L469:
 						ret
 					end
 
-				// @hydro-local _v_write_u32 buf *u8 core.hydro 3413 1 2 0 8 7
-				// @hydro-local _v_write_u32 pos u64 core.hydro 3413 1 1 0 8 7
-				// @hydro-local _v_write_u32 v u32 core.hydro 3413 1 0 0 4 7
-				// @hydro-local _v_write_u32 tmp [12]u8 core.hydro 3418 0 0 16 12 2
-				// @hydro-local _v_write_u32 n u64 core.hydro 3419 2 3 0 8 6
-				// @hydro-local _v_write_u32 x u32 core.hydro 3420 1 0 0 4 6
-				// @hydro-local _v_write_u32 i u64 core.hydro 3426 1 0 0 8 4
-				// @loc core.hydro:3413
+				// @hydro-local _v_write_u32 buf *u8 core.hydro 3415 1 2 0 8 7
+				// @hydro-local _v_write_u32 pos u64 core.hydro 3415 1 1 0 8 7
+				// @hydro-local _v_write_u32 v u32 core.hydro 3415 1 0 0 4 7
+				// @hydro-local _v_write_u32 tmp [12]u8 core.hydro 3420 0 0 16 12 2
+				// @hydro-local _v_write_u32 n u64 core.hydro 3421 2 3 0 8 6
+				// @hydro-local _v_write_u32 x u32 core.hydro 3422 1 0 0 4 6
+				// @hydro-local _v_write_u32 i u64 core.hydro 3428 1 0 0 8 4
+				// @loc core.hydro:3415
 				align 4
 				_v_write_u32:
 					do
@@ -13723,27 +13748,27 @@ struct JsFinRegData, layout=c
 							r_s2 := a0
 							r_s1 := a1
 							r_s0:32 := a2:32
-							// @loc core.hydro:3414
+							// @loc core.hydro:3416
 							if r_s0 == 0 then
-								// @loc core.hydro:3415
+								// @loc core.hydro:3417
 								t0 = 48
 								mem8[r_s2 + r_s1] = t0
-								// @loc core.hydro:3416
+								// @loc core.hydro:3418
 								t0 := r_s1
 								t0 += 1
 								r0 := t0
-								goto .L469
+								goto .L470
 							end
-							// @loc core.hydro:3418
-							// @loc core.hydro:3419
-							r_s8 = 0
 							// @loc core.hydro:3420
 							// @loc core.hydro:3421
-							.L470:
-							if r_s0 <=u 0 then
-								goto .L471
-							end
+							r_s8 = 0
 							// @loc core.hydro:3422
+							// @loc core.hydro:3423
+							.L471:
+							if r_s0 <=u 0 then
+								goto .L472
+							end
+							// @loc core.hydro:3424
 							t0 := r_s0
 							movi @t1, 2576980378
 							t1 *= t0
@@ -13760,7 +13785,7 @@ struct JsFinRegData, layout=c
 							t0 = zext8(t0)
 							addr_stack @t1, frame.l3
 							mem8[t1 + r_s8] = t0
-							// @loc core.hydro:3423
+							// @loc core.hydro:3425
 							t0 := r_s0
 							t1 = 10
 							if t1 == 0 then
@@ -13777,21 +13802,21 @@ struct JsFinRegData, layout=c
 							end
 							t0:32 := t0:32
 							r_s0 := t0
-							// @loc core.hydro:3424
-							r_s8 += 1
-							goto .L470
-							.L471:
 							// @loc core.hydro:3426
+							r_s8 += 1
+							goto .L471
+							.L472:
+							// @loc core.hydro:3428
 							t0 = 0
 							r_s0 := t0
 							t0 := r_s8
 							mem64[stack + frame.e0] = t0
-							.L472:
+							.L473:
 							t1 = mem64[stack + frame.e0]
 							if r_s0 >=u t1 then
-								goto .L474
+								goto .L475
 							end
-							// @loc core.hydro:3427
+							// @loc core.hydro:3429
 							t0 := r_s1
 							t0 += r_s0
 							t1 := r_s2
@@ -13804,28 +13829,28 @@ struct JsFinRegData, layout=c
 							t0 = mem8[t1 + t0]
 							t1 = mem64[stack + frame.e1]
 							mem8[t1] = t0
-							.L473:
-							r_s0 += 1
-							goto .L472
 							.L474:
-							// @loc core.hydro:3429
+							r_s0 += 1
+							goto .L473
+							.L475:
+							// @loc core.hydro:3431
 							t0 := r_s1
 							t0 += r_s8
 							r0 := t0
-							.L469:
+							.L470:
 						end
 						ret
 					end
 
-				// @hydro-local _v_check_ptr vm *VmState core.hydro 3432 1 1 0 8 7
-				// @hydro-local _v_check_ptr parent *GcHeader core.hydro 3432 1 3 0 8 7
-				// @hydro-local _v_check_ptr child *GcHeader core.hydro 3432 1 2 0 8 7
-				// @hydro-local _v_check_ptr tag u32 core.hydro 3432 1 4 0 4 7
-				// @hydro-local _v_check_ptr ts *TimerState core.hydro 3434 1 0 0 8 6
-				// @hydro-local _v_check_ptr b [96]u8 core.hydro 3438 0 0 16 96 2
-				// @hydro-local _v_check_ptr p u64 core.hydro 3442 1 0 0 8 6
-				// @hydro-local _v_check_ptr _ u64 core.hydro 3452 0 0 8 8 2
-				// @loc core.hydro:3432
+				// @hydro-local _v_check_ptr vm *VmState core.hydro 3434 1 1 0 8 7
+				// @hydro-local _v_check_ptr parent *GcHeader core.hydro 3434 1 3 0 8 7
+				// @hydro-local _v_check_ptr child *GcHeader core.hydro 3434 1 2 0 8 7
+				// @hydro-local _v_check_ptr tag u32 core.hydro 3434 1 4 0 4 7
+				// @hydro-local _v_check_ptr ts *TimerState core.hydro 3436 1 0 0 8 6
+				// @hydro-local _v_check_ptr b [96]u8 core.hydro 3440 0 0 16 96 2
+				// @hydro-local _v_check_ptr p u64 core.hydro 3444 1 0 0 8 6
+				// @hydro-local _v_check_ptr _ u64 core.hydro 3454 0 0 8 8 2
+				// @loc core.hydro:3434
 				align 4
 				_v_check_ptr:
 					do
@@ -13838,36 +13863,36 @@ struct JsFinRegData, layout=c
 							r_s3 := a1
 							r_s2 := a2
 							r_s4:32 := a3:32
-							// @loc core.hydro:3433
+							// @loc core.hydro:3435
 							t0 := r_s2
 							if t0 == 0 then
-								goto .L476
+								goto .L477
 							end
 							t0 = mem8[r_s2 + 9]
 							if t0 ~= 0 then
-								goto .L476
+								goto .L477
 							end
-							// @loc core.hydro:3434
+							// @loc core.hydro:3436
 							t0 = mem64[r_s1 + 680]
 							r_s0 := t0
-							// @loc core.hydro:3435
+							// @loc core.hydro:3437
 							t0 := r_s0
 							if t0 ~= 0 then
-								// @loc core.hydro:3436
+								// @loc core.hydro:3438
 								t0 = mem32[r_s0 + 844]
 								t0:32 += 1
 								mem32[r_s0 + 844] = t0
-								// @loc core.hydro:3437
+								// @loc core.hydro:3439
 								t0 = mem32[r_s0 + 844]
 								if t0 >u 16 then
-									goto .L477
+									goto .L478
 								end
 								t0 = mem64[r_s1 + 552]
 								if t0 == 0 then
-									goto .L477
+									goto .L478
 								end
-								// @loc core.hydro:3438
 								// @loc core.hydro:3440
+								// @loc core.hydro:3442
 								addr_stack @t0, frame.l5
 								mem64[stack + frame.e0] = t0
 								t0 = 0
@@ -13964,7 +13989,7 @@ struct JsFinRegData, layout=c
 								t1 := t0
 								t0 = 32
 								mem8[t1] = t0
-								// @loc core.hydro:3441
+								// @loc core.hydro:3443
 								addr_stack @t0, frame.l5
 								mem64[stack + frame.e0] = t0
 								t0 = 12
@@ -13981,7 +14006,7 @@ struct JsFinRegData, layout=c
 								t1 := t0
 								t0 = 61
 								mem8[t1] = t0
-								// @loc core.hydro:3442
+								// @loc core.hydro:3444
 								addr_stack @t0, frame.l5
 								mem64[stack + frame.e0] = t0
 								t0 = 0
@@ -13994,12 +14019,12 @@ struct JsFinRegData, layout=c
 								invoke _v_write_u32
 								t0 := r0
 								r_s0 := t0
-								// @loc core.hydro:3443
+								// @loc core.hydro:3445
 								t0 = 58
 								addr_stack @t1, frame.l5
 								mem8[t1 + r_s0] = t0
 								r_s0 += 1
-								// @loc core.hydro:3444
+								// @loc core.hydro:3446
 								addr_stack @t0, frame.l5
 								mem64[stack + frame.e0] = t0
 								t0 = 0
@@ -14012,7 +14037,7 @@ struct JsFinRegData, layout=c
 								invoke _v_write_u32
 								t0 := r0
 								r_s0 := t0
-								// @loc core.hydro:3445
+								// @loc core.hydro:3447
 								t0 = 32
 								addr_stack @t1, frame.l5
 								mem8[t1 + r_s0] = t0
@@ -14025,7 +14050,7 @@ struct JsFinRegData, layout=c
 								addr_stack @t1, frame.l5
 								mem8[t1 + r_s0] = t0
 								r_s0 += 1
-								// @loc core.hydro:3446
+								// @loc core.hydro:3448
 								addr_stack @t0, frame.l5
 								mem64[stack + frame.e0] = t0
 								t0 = 0
@@ -14038,12 +14063,12 @@ struct JsFinRegData, layout=c
 								invoke _v_write_u32
 								t0 := r0
 								r_s0 := t0
-								// @loc core.hydro:3447
+								// @loc core.hydro:3449
 								t0 = 58
 								addr_stack @t1, frame.l5
 								mem8[t1 + r_s0] = t0
 								r_s0 += 1
-								// @loc core.hydro:3448
+								// @loc core.hydro:3450
 								addr_stack @t0, frame.l5
 								mem64[stack + frame.e0] = t0
 								t0 = 0
@@ -14056,7 +14081,7 @@ struct JsFinRegData, layout=c
 								invoke _v_write_u32
 								t0 := r0
 								r_s0 := t0
-								// @loc core.hydro:3449
+								// @loc core.hydro:3451
 								t0 = 32
 								addr_stack @t1, frame.l5
 								mem8[t1 + r_s0] = t0
@@ -14069,7 +14094,7 @@ struct JsFinRegData, layout=c
 								addr_stack @t1, frame.l5
 								mem8[t1 + r_s0] = t0
 								r_s0 += 1
-								// @loc core.hydro:3450
+								// @loc core.hydro:3452
 								addr_stack @t0, frame.l5
 								mem64[stack + frame.e0] = t0
 								t0 = 0
@@ -14081,7 +14106,7 @@ struct JsFinRegData, layout=c
 								invoke _v_write_u32
 								t0 := r0
 								r_s0 := t0
-								// @loc core.hydro:3451
+								// @loc core.hydro:3453
 								t0 = 93
 								addr_stack @t1, frame.l5
 								mem8[t1 + r_s0] = t0
@@ -14090,7 +14115,7 @@ struct JsFinRegData, layout=c
 								addr_stack @t1, frame.l5
 								mem8[t1 + r_s0] = t0
 								r_s0 += 1
-								// @loc core.hydro:3452
+								// @loc core.hydro:3454
 								t0 = mem64[r_s1 + 552]
 								a0 := t0
 								t0 = mem64[r_s1 + 64]
@@ -14105,24 +14130,24 @@ struct JsFinRegData, layout=c
 								invoke rt.call3
 								t0 := r0
 								mem64[stack + frame.l7] = t0
-								.L477:
+								.L478:
 							end
-							// @loc core.hydro:3455
-							r0 = 1
-							goto .L475
-							.L476:
 							// @loc core.hydro:3457
+							r0 = 1
+							goto .L476
+							.L477:
+							// @loc core.hydro:3459
 							r0 = 0
-							.L475:
+							.L476:
 						end
 						ret
 					end
 
-				// @hydro-local _v_check_val vm *VmState core.hydro 3460 1 1 0 8 7
-				// @hydro-local _v_check_val parent *GcHeader core.hydro 3460 1 2 0 8 7
-				// @hydro-local _v_check_val v u64 core.hydro 3460 1 0 0 8 7
-				// @hydro-local _v_check_val tag u32 core.hydro 3460 1 3 0 4 7
-				// @loc core.hydro:3460
+				// @hydro-local _v_check_val vm *VmState core.hydro 3462 1 1 0 8 7
+				// @hydro-local _v_check_val parent *GcHeader core.hydro 3462 1 2 0 8 7
+				// @hydro-local _v_check_val v u64 core.hydro 3462 1 0 0 8 7
+				// @hydro-local _v_check_val tag u32 core.hydro 3462 1 3 0 4 7
+				// @loc core.hydro:3462
 				align 4
 				_v_check_val:
 					do
@@ -14135,10 +14160,10 @@ struct JsFinRegData, layout=c
 							r_s2 := a1
 							r_s0 := a2
 							r_s3:32 := a3:32
-							// @loc core.hydro:3461
+							// @loc core.hydro:3463
 							movi @t0, 18445336698825998336
 							if r_s0 >=u t0 then
-								// @loc core.hydro:3462
+								// @loc core.hydro:3464
 								a0 := r_s1
 								a1 := r_s2
 								t0 := r_s0
@@ -14147,56 +14172,56 @@ struct JsFinRegData, layout=c
 								a2 := t0
 								a3 := r_s3
 								invoke _v_check_ptr
-								goto .L478
+								goto .L479
 							end
-							// @loc core.hydro:3464
+							// @loc core.hydro:3466
 							r0 = 0
-							.L478:
+							.L479:
 						end
 						ret
 					end
 
-				// @hydro-local gc_verify_barriers vm *VmState core.hydro 3467 1 2 0 8 7
-				// @hydro-local gc_verify_barriers ts *TimerState core.hydro 3468 1 1 0 8 6
-				// @hydro-local gc_verify_barriers fails u32 core.hydro 3470 1 0 0 4 6
-				// @hydro-local gc_verify_barriers cur *GcHeader core.hydro 3471 1 1 0 8 6
-				// @hydro-local gc_verify_barriers kind u8 core.hydro 3474 0 0 16 1 2
-				// @hydro-local gc_verify_barriers obj *JsObject core.hydro 3476 0 0 24 8 2
-				// @hydro-local gc_verify_barriers sid u32 core.hydro 3480 1 3 0 4 6
-				// @hydro-local gc_verify_barriers cnt u8 core.hydro 3482 0 0 32 1 2
-				// @hydro-local gc_verify_barriers in_vals *u64 core.hydro 3483 1 4 0 8 6
-				// @hydro-local gc_verify_barriers i u64 core.hydro 3484 1 3 0 8 4
-				// @hydro-local gc_verify_barriers i u64 core.hydro 3490 1 4 0 8 4
-				// @hydro-local gc_verify_barriers pe *PropEntry core.hydro 3491 1 3 0 8 6
-				// @hydro-local gc_verify_barriers i u64 core.hydro 3502 1 3 0 8 4
-				// @hydro-local gc_verify_barriers cid u32 core.hydro 3506 1 3 0 4 6
-				// @hydro-local gc_verify_barriers fd *JsFuncData core.hydro 3509 1 4 0 8 6
-				// @hydro-local gc_verify_barriers i u64 core.hydro 3518 0 0 40 8 0
-				// @hydro-local gc_verify_barriers pd *JsPromiseData core.hydro 3523 1 4 0 8 6
-				// @hydro-local gc_verify_barriers r *JsPromiseReaction core.hydro 3525 1 4 0 8 6
-				// @hydro-local gc_verify_barriers pd *JsProxyData core.hydro 3533 1 4 0 8 6
-				// @hydro-local gc_verify_barriers es *u64 core.hydro 3537 0 0 48 8 2
-				// @hydro-local gc_verify_barriers ecnt u64 core.hydro 3538 0 0 56 8 2
-				// @hydro-local gc_verify_barriers ei u64 core.hydro 3541 1 4 0 8 4
-				// @hydro-local gc_verify_barriers env *JsEnv core.hydro 3549 1 3 0 8 6
-				// @hydro-local gc_verify_barriers i u64 core.hydro 3553 1 4 0 8 4
-				// @hydro-local gc_verify_barriers i u64 core.hydro 3558 1 4 0 8 4
-				// @hydro-local gc_verify_barriers pr *JsProto core.hydro 3563 1 3 0 8 6
-				// @hydro-local gc_verify_barriers i u64 core.hydro 3569 1 4 0 8 4
-				// @hydro-local gc_verify_barriers i u64 core.hydro 3574 1 4 0 8 4
-				// @hydro-local gc_verify_barriers i u64 core.hydro 3579 1 4 0 8 4
-				// @hydro-local gc_verify_barriers md *JsMapData core.hydro 3584 1 4 0 8 6
-				// @hydro-local gc_verify_barriers i u64 core.hydro 3586 1 3 0 8 4
-				// @hydro-local gc_verify_barriers fr *JsFinRegData core.hydro 3594 1 4 0 8 6
-				// @hydro-local gc_verify_barriers i u64 core.hydro 3597 1 3 0 8 4
-				// @hydro-local gc_verify_barriers gd *JsGeneratorData core.hydro 3604 1 3 0 8 6
-				// @hydro-local gc_verify_barriers i u64 core.hydro 3615 1 4 0 8 4
-				// @hydro-local gc_verify_barriers i u64 core.hydro 3620 1 4 0 8 4
-				// @hydro-local gc_verify_barriers req *AsyncGenReq core.hydro 3624 1 3 0 8 6
-				// @hydro-local gc_verify_barriers px *JsProxyData core.hydro 3631 1 3 0 8 6
-				// @hydro-local gc_verify_barriers re *_ReData core.hydro 3635 1 3 0 8 6
-				// @hydro-local gc_verify_barriers sym *JsSymbol core.hydro 3639 1 3 0 8 6
-				// @loc core.hydro:3467
+				// @hydro-local gc_verify_barriers vm *VmState core.hydro 3469 1 2 0 8 7
+				// @hydro-local gc_verify_barriers ts *TimerState core.hydro 3470 1 1 0 8 6
+				// @hydro-local gc_verify_barriers fails u32 core.hydro 3472 1 0 0 4 6
+				// @hydro-local gc_verify_barriers cur *GcHeader core.hydro 3473 1 1 0 8 6
+				// @hydro-local gc_verify_barriers kind u8 core.hydro 3476 0 0 16 1 2
+				// @hydro-local gc_verify_barriers obj *JsObject core.hydro 3478 0 0 24 8 2
+				// @hydro-local gc_verify_barriers sid u32 core.hydro 3482 1 3 0 4 6
+				// @hydro-local gc_verify_barriers cnt u8 core.hydro 3484 0 0 32 1 2
+				// @hydro-local gc_verify_barriers in_vals *u64 core.hydro 3485 1 4 0 8 6
+				// @hydro-local gc_verify_barriers i u64 core.hydro 3486 1 3 0 8 4
+				// @hydro-local gc_verify_barriers i u64 core.hydro 3492 1 4 0 8 4
+				// @hydro-local gc_verify_barriers pe *PropEntry core.hydro 3493 1 3 0 8 6
+				// @hydro-local gc_verify_barriers i u64 core.hydro 3504 1 3 0 8 4
+				// @hydro-local gc_verify_barriers cid u32 core.hydro 3508 1 3 0 4 6
+				// @hydro-local gc_verify_barriers fd *JsFuncData core.hydro 3511 1 4 0 8 6
+				// @hydro-local gc_verify_barriers i u64 core.hydro 3520 0 0 40 8 0
+				// @hydro-local gc_verify_barriers pd *JsPromiseData core.hydro 3525 1 4 0 8 6
+				// @hydro-local gc_verify_barriers r *JsPromiseReaction core.hydro 3527 1 4 0 8 6
+				// @hydro-local gc_verify_barriers pd *JsProxyData core.hydro 3535 1 4 0 8 6
+				// @hydro-local gc_verify_barriers es *u64 core.hydro 3539 0 0 48 8 2
+				// @hydro-local gc_verify_barriers ecnt u64 core.hydro 3540 0 0 56 8 2
+				// @hydro-local gc_verify_barriers ei u64 core.hydro 3543 1 4 0 8 4
+				// @hydro-local gc_verify_barriers env *JsEnv core.hydro 3551 1 3 0 8 6
+				// @hydro-local gc_verify_barriers i u64 core.hydro 3555 1 4 0 8 4
+				// @hydro-local gc_verify_barriers i u64 core.hydro 3560 1 4 0 8 4
+				// @hydro-local gc_verify_barriers pr *JsProto core.hydro 3565 1 3 0 8 6
+				// @hydro-local gc_verify_barriers i u64 core.hydro 3571 1 4 0 8 4
+				// @hydro-local gc_verify_barriers i u64 core.hydro 3576 1 4 0 8 4
+				// @hydro-local gc_verify_barriers i u64 core.hydro 3581 1 4 0 8 4
+				// @hydro-local gc_verify_barriers md *JsMapData core.hydro 3586 1 4 0 8 6
+				// @hydro-local gc_verify_barriers i u64 core.hydro 3588 1 3 0 8 4
+				// @hydro-local gc_verify_barriers fr *JsFinRegData core.hydro 3596 1 4 0 8 6
+				// @hydro-local gc_verify_barriers i u64 core.hydro 3599 1 3 0 8 4
+				// @hydro-local gc_verify_barriers gd *JsGeneratorData core.hydro 3606 1 3 0 8 6
+				// @hydro-local gc_verify_barriers i u64 core.hydro 3617 1 4 0 8 4
+				// @hydro-local gc_verify_barriers i u64 core.hydro 3622 1 4 0 8 4
+				// @hydro-local gc_verify_barriers req *AsyncGenReq core.hydro 3626 1 3 0 8 6
+				// @hydro-local gc_verify_barriers px *JsProxyData core.hydro 3633 1 3 0 8 6
+				// @hydro-local gc_verify_barriers re *_ReData core.hydro 3637 1 3 0 8 6
+				// @hydro-local gc_verify_barriers sym *JsSymbol core.hydro 3641 1 3 0 8 6
+				// @loc core.hydro:3469
 				align 4
 				gc_verify_barriers:
 					do
@@ -14206,38 +14231,38 @@ struct JsFinRegData, layout=c
 						let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
 						frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, l4: u64, l5: u64, l7: u64, l15: u64, l19: u64, l20: u64), align 16
 							r_s2 := a0
-							// @loc core.hydro:3468
+							// @loc core.hydro:3470
 							t0 = mem64[r_s2 + 680]
 							r_s1 := t0
-							// @loc core.hydro:3469
+							// @loc core.hydro:3471
 							t0 := r_s1
 							if t0 == 0 then
 								r0 = 0
-								goto .L479
+								goto .L480
 							end
-							// @loc core.hydro:3470
+							// @loc core.hydro:3472
 							r_s0 = 0
-							// @loc core.hydro:3471
+							// @loc core.hydro:3473
 							t0 = mem64[r_s1 + 800]
 							r_s1 := t0
-							// @loc core.hydro:3472
-							.L480:
+							// @loc core.hydro:3474
+							.L481:
 							t0 := r_s1
 							if t0 == 0 then
-								goto .L481
+								goto .L482
 							end
-							// @loc core.hydro:3473
+							// @loc core.hydro:3475
 							t0 = mem8[r_s1 + 9]
 							if t0 == 2 then
-								// @loc core.hydro:3474
+								// @loc core.hydro:3476
 								t0 = mem8[r_s1 + 8]
 								mem64[stack + frame.l4] = t0
-								// @loc core.hydro:3475
+								// @loc core.hydro:3477
 								if t0 == 4 then
-									// @loc core.hydro:3476
+									// @loc core.hydro:3478
 									t0 := r_s1
 									mem64[stack + frame.l5] = t0
-									// @loc core.hydro:3477
+									// @loc core.hydro:3479
 									a0 := r_s2
 									a1 := r_s1
 									t0 = mem64[stack + frame.l5]
@@ -14247,7 +14272,7 @@ struct JsFinRegData, layout=c
 									invoke _v_check_ptr
 									t0:32 := r0:32
 									r_s0:32 += t0:32
-									// @loc core.hydro:3478
+									// @loc core.hydro:3480
 									t0 = mem64[stack + frame.l5]
 									t0 = mem64[t0 + 48]
 									mem64[stack + frame.e0] = t0
@@ -14262,36 +14287,36 @@ struct JsFinRegData, layout=c
 										a3 = 2
 										invoke _v_check_ptr
 										t0:32 := r0:32
-										goto .L482
+										goto .L483
 									end
 									t0 = 0
-									.L482:
+									.L483:
 									r_s0:32 += t0:32
-									// @loc core.hydro:3479
+									// @loc core.hydro:3481
 									t0 = mem16[r_s1 + 10]
 									t1 = 256
 									t0 &= t1
 									if t0 == 0 then
-										goto .L483
+										goto .L484
 									end
 									t0 = mem64[stack + frame.l5]
 									t0 = mem32[t0 + 72]
 									if t0 == 0 then
-										goto .L483
+										goto .L484
 									end
 									t0 = mem64[r_s2 + 688]
 									if t0 == 0 then
-										goto .L483
+										goto .L484
 									end
-									// @loc core.hydro:3480
+									// @loc core.hydro:3482
 									t0 = mem64[stack + frame.l5]
 									t0 = mem32[t0 + 72]
 									r_s3 := t0
-									// @loc core.hydro:3481
+									// @loc core.hydro:3483
 									t0 = mem64[r_s2 + 688]
 									t0 = mem32[t0 + 24]
 									if r_s3 <u t0 then
-										// @loc core.hydro:3482
+										// @loc core.hydro:3484
 										t0 = mem64[r_s2 + 688]
 										t0 = mem64[t0 + 8]
 										mem64[stack + frame.e0] = t0
@@ -14301,7 +14326,7 @@ struct JsFinRegData, layout=c
 										t0 += t1
 										t0 = mem8[t0 + 13]
 										mem64[stack + frame.l7] = t0
-										// @loc core.hydro:3483
+										// @loc core.hydro:3485
 										t0 = mem64[stack + frame.l5]
 										mem64[stack + frame.e0] = t0
 										t0 = 80
@@ -14309,17 +14334,17 @@ struct JsFinRegData, layout=c
 										t0 = mem64[stack + frame.e0]
 										t0 += t1
 										r_s4 := t0
-										// @loc core.hydro:3484
+										// @loc core.hydro:3486
 										t0 = 0
 										r_s3 := t0
 										t0 = mem64[stack + frame.l7]
 										mem64[stack + frame.e0] = t0
-										.L484:
+										.L485:
 										t1 = mem64[stack + frame.e0]
 										if r_s3 >=u t1 then
-											goto .L486
+											goto .L487
 										end
-										// @loc core.hydro:3485
+										// @loc core.hydro:3487
 										t0 = mem64[r_s4 + r_s3 * 8]
 										mem64[stack + frame.e1] = t0
 										movi @t1, 18445336698825998336
@@ -14333,33 +14358,33 @@ struct JsFinRegData, layout=c
 											a3 = 3
 											invoke _v_check_ptr
 											t0:32 := r0:32
-											goto .L487
+											goto .L488
 										end
 										t0 = 0
-										.L487:
+										.L488:
 										r_s0:32 += t0:32
-										.L485:
-										r_s3 += 1
-										goto .L484
 										.L486:
+										r_s3 += 1
+										goto .L485
+										.L487:
 									end
-									.L483:
-									// @loc core.hydro:3489
+									.L484:
+									// @loc core.hydro:3491
 									t0 = mem64[stack + frame.l5]
 									t0 = mem64[t0 + 24]
 									if t0 ~= 0 then
-										// @loc core.hydro:3490
+										// @loc core.hydro:3492
 										t0 = 0
 										r_s4 := t0
 										t0 = mem64[stack + frame.l5]
 										t0 = mem32[t0 + 56]
 										mem64[stack + frame.e0] = t0
-										.L488:
+										.L489:
 										t1 = mem64[stack + frame.e0]
 										if r_s4 >=u t1 then
-											goto .L490
+											goto .L491
 										end
-										// @loc core.hydro:3491
+										// @loc core.hydro:3493
 										t0 = mem64[stack + frame.l5]
 										t0 = mem64[t0 + 24]
 										mem64[stack + frame.e1] = t0
@@ -14368,12 +14393,12 @@ struct JsFinRegData, layout=c
 										t1 = mem64[stack + frame.e1]
 										t0 += t1
 										r_s3 := t0
-										// @loc core.hydro:3492
+										// @loc core.hydro:3494
 										t0 = mem32[r_s3 + 24]
 										t1 = 16
 										t0:32 &= t1:32
 										if t0 == 0 then
-											// @loc core.hydro:3493
+											// @loc core.hydro:3495
 											t0 = mem64[r_s3]
 											mem64[stack + frame.e1] = t0
 											movi @t1, 18445336698825998336
@@ -14387,12 +14412,12 @@ struct JsFinRegData, layout=c
 												a3 = 4
 												invoke _v_check_ptr
 												t0:32 := r0:32
-												goto .L491
+												goto .L492
 											end
 											t0 = 0
-											.L491:
+											.L492:
 											r_s0:32 += t0:32
-											// @loc core.hydro:3494
+											// @loc core.hydro:3496
 											t0 = mem64[r_s3 + 8]
 											mem64[stack + frame.e1] = t0
 											movi @t1, 18445336698825998336
@@ -14406,17 +14431,17 @@ struct JsFinRegData, layout=c
 												a3 = 5
 												invoke _v_check_ptr
 												t0:32 := r0:32
-												goto .L492
+												goto .L493
 											end
 											t0 = 0
-											.L492:
+											.L493:
 											r_s0:32 += t0:32
-											// @loc core.hydro:3495
+											// @loc core.hydro:3497
 											t0 = mem32[r_s3 + 24]
 											t1 = 8
 											t0:32 &= t1:32
 											if t0 ~= 0 then
-												// @loc core.hydro:3496
+												// @loc core.hydro:3498
 												t0 = mem64[r_s3 + 16]
 												mem64[stack + frame.e1] = t0
 												movi @t1, 18445336698825998336
@@ -14430,34 +14455,34 @@ struct JsFinRegData, layout=c
 													a3 = 6
 													invoke _v_check_ptr
 													t0:32 := r0:32
-													goto .L493
+													goto .L494
 												end
 												t0 = 0
-												.L493:
+												.L494:
 												r_s0:32 += t0:32
 											end
 										end
-										.L489:
-										r_s4 += 1
-										goto .L488
 										.L490:
+										r_s4 += 1
+										goto .L489
+										.L491:
 									end
-									// @loc core.hydro:3501
+									// @loc core.hydro:3503
 									t0 = mem64[stack + frame.l5]
 									t0 = mem64[t0 + 32]
 									if t0 ~= 0 then
-										// @loc core.hydro:3502
+										// @loc core.hydro:3504
 										t0 = 0
 										r_s3 := t0
 										t0 = mem64[stack + frame.l5]
 										t0 = mem32[t0 + 60]
 										mem64[stack + frame.e0] = t0
-										.L494:
+										.L495:
 										t1 = mem64[stack + frame.e0]
 										if r_s3 >=u t1 then
-											goto .L496
+											goto .L497
 										end
-										// @loc core.hydro:3503
+										// @loc core.hydro:3505
 										t0 = mem64[stack + frame.l5]
 										t0 = mem64[t0 + 32]
 										t0 = mem64[t0 + r_s3 * 8]
@@ -14473,42 +14498,42 @@ struct JsFinRegData, layout=c
 											a3 = 7
 											invoke _v_check_ptr
 											t0:32 := r0:32
-											goto .L497
+											goto .L498
 										end
 										t0 = 0
-										.L497:
+										.L498:
 										r_s0:32 += t0:32
-										.L495:
-										r_s3 += 1
-										goto .L494
 										.L496:
+										r_s3 += 1
+										goto .L495
+										.L497:
 									end
-									// @loc core.hydro:3506
+									// @loc core.hydro:3508
 									t0 = mem32[r_s1 + 12]
 									r_s3 := t0
-									// @loc core.hydro:3507
+									// @loc core.hydro:3509
 									t0 = mem64[stack + frame.l5]
 									t0 = mem64[t0 + 40]
 									if t0 ~= 0 then
-										// @loc core.hydro:3508
+										// @loc core.hydro:3510
 										if r_s3 == 2 then
-											goto .L499
+											goto .L500
 										end
 										if r_s3 == 3 then
-											goto .L499
+											goto .L500
 										end
 										if r_s3 == 4 then
-											goto .L499
+											goto .L500
 										end
 										if r_s3 ~= 39 then
-											goto .L498
+											goto .L499
 										end
-										.L499:
-										// @loc core.hydro:3509
+										.L500:
+										// @loc core.hydro:3511
 										t0 = mem64[stack + frame.l5]
 										t0 = mem64[t0 + 40]
 										r_s4 := t0
-										// @loc core.hydro:3510
+										// @loc core.hydro:3512
 										a0 := r_s2
 										a1 := r_s1
 										t0 = mem64[r_s4]
@@ -14517,7 +14542,7 @@ struct JsFinRegData, layout=c
 										invoke _v_check_ptr
 										t0:32 := r0:32
 										r_s0:32 += t0:32
-										// @loc core.hydro:3511
+										// @loc core.hydro:3513
 										a0 := r_s2
 										a1 := r_s1
 										t0 = mem64[r_s4 + 8]
@@ -14526,7 +14551,7 @@ struct JsFinRegData, layout=c
 										invoke _v_check_ptr
 										t0:32 := r0:32
 										r_s0:32 += t0:32
-										// @loc core.hydro:3512
+										// @loc core.hydro:3514
 										a0 := r_s2
 										a1 := r_s1
 										t0 = mem64[r_s4 + 16]
@@ -14535,7 +14560,7 @@ struct JsFinRegData, layout=c
 										invoke _v_check_ptr
 										t0:32 := r0:32
 										r_s0:32 += t0:32
-										// @loc core.hydro:3513
+										// @loc core.hydro:3515
 										a0 := r_s2
 										a1 := r_s1
 										t0 = mem64[r_s4 + 56]
@@ -14544,7 +14569,7 @@ struct JsFinRegData, layout=c
 										invoke _v_check_ptr
 										t0:32 := r0:32
 										r_s0:32 += t0:32
-										// @loc core.hydro:3514
+										// @loc core.hydro:3516
 										a0 := r_s2
 										a1 := r_s1
 										t0 = mem64[r_s4 + 64]
@@ -14553,7 +14578,7 @@ struct JsFinRegData, layout=c
 										invoke _v_check_ptr
 										t0:32 := r0:32
 										r_s0:32 += t0:32
-										// @loc core.hydro:3515
+										// @loc core.hydro:3517
 										a0 := r_s2
 										a1 := r_s1
 										t0 = mem64[r_s4 + 72]
@@ -14562,7 +14587,7 @@ struct JsFinRegData, layout=c
 										invoke _v_check_ptr
 										t0:32 := r0:32
 										r_s0:32 += t0:32
-										// @loc core.hydro:3516
+										// @loc core.hydro:3518
 										t0 = mem64[r_s4 + 24]
 										mem64[stack + frame.e0] = t0
 										movi @t1, 18445336698825998336
@@ -14576,26 +14601,26 @@ struct JsFinRegData, layout=c
 											a3 = 16
 											invoke _v_check_ptr
 											t0:32 := r0:32
-											goto .L500
+											goto .L501
 										end
 										t0 = 0
-										.L500:
+										.L501:
 										r_s0:32 += t0:32
-										// @loc core.hydro:3517
+										// @loc core.hydro:3519
 										t0 = mem64[r_s4 + 32]
 										if t0 ~= 0 then
-											// @loc core.hydro:3518
+											// @loc core.hydro:3520
 											t0 = 0
 											mem64[stack + frame.l15] = t0
 											t0 = mem32[r_s4 + 40]
 											mem64[stack + frame.e0] = t0
-											.L501:
+											.L502:
 											t1 = mem64[stack + frame.e0]
 											t0 = mem64[stack + frame.l15]
 											if t0 >=u t1 then
-												goto .L503
+												goto .L504
 											end
-											// @loc core.hydro:3519
+											// @loc core.hydro:3521
 											t0 = mem64[r_s4 + 32]
 											mem64[stack + frame.e1] = t0
 											t0 = mem64[stack + frame.l15]
@@ -14615,27 +14640,27 @@ struct JsFinRegData, layout=c
 												a3 = 17
 												invoke _v_check_ptr
 												t0:32 := r0:32
-												goto .L504
+												goto .L505
 											end
 											t0 = 0
-											.L504:
+											.L505:
 											r_s0:32 += t0:32
-											.L502:
+											.L503:
 											t0 = mem64[stack + frame.l15]
 											t0 += 1
 											mem64[stack + frame.l15] = t0
-											goto .L501
-											.L503:
+											goto .L502
+											.L504:
 										end
-										goto .L505
-										.L498:
-										// @loc core.hydro:3522
+										goto .L506
+										.L499:
+										// @loc core.hydro:3524
 										if r_s3 == 13 then
-											// @loc core.hydro:3523
+											// @loc core.hydro:3525
 											t0 = mem64[stack + frame.l5]
 											t0 = mem64[t0 + 40]
 											r_s4 := t0
-											// @loc core.hydro:3524
+											// @loc core.hydro:3526
 											t0 = mem64[r_s4 + 8]
 											mem64[stack + frame.e0] = t0
 											movi @t1, 18445336698825998336
@@ -14649,21 +14674,21 @@ struct JsFinRegData, layout=c
 												a3 = 18
 												invoke _v_check_ptr
 												t0:32 := r0:32
-												goto .L506
+												goto .L507
 											end
 											t0 = 0
-											.L506:
+											.L507:
 											r_s0:32 += t0:32
-											// @loc core.hydro:3525
+											// @loc core.hydro:3527
 											t0 = mem64[r_s4 + 16]
 											r_s4 := t0
-											// @loc core.hydro:3526
-											.L507:
+											// @loc core.hydro:3528
+											.L508:
 											t0 := r_s4
 											if t0 == 0 then
-												goto .L508
+												goto .L509
 											end
-											// @loc core.hydro:3527
+											// @loc core.hydro:3529
 											a0 := r_s2
 											a1 := r_s1
 											t0 = mem64[r_s4 + 8]
@@ -14672,7 +14697,7 @@ struct JsFinRegData, layout=c
 											invoke _v_check_val
 											t0:32 := r0:32
 											r_s0:32 += t0:32
-											// @loc core.hydro:3528
+											// @loc core.hydro:3530
 											a0 := r_s2
 											a1 := r_s1
 											t0 = mem64[r_s4 + 16]
@@ -14681,7 +14706,7 @@ struct JsFinRegData, layout=c
 											invoke _v_check_val
 											t0:32 := r0:32
 											r_s0:32 += t0:32
-											// @loc core.hydro:3529
+											// @loc core.hydro:3531
 											a0 := r_s2
 											a1 := r_s1
 											t0 = mem64[r_s4 + 24]
@@ -14690,19 +14715,19 @@ struct JsFinRegData, layout=c
 											invoke _v_check_ptr
 											t0:32 := r0:32
 											r_s0:32 += t0:32
-											// @loc core.hydro:3530
+											// @loc core.hydro:3532
 											t0 = mem64[r_s4]
 											r_s4 := t0
-											goto .L507
-											.L508:
+											goto .L508
+											.L509:
 										else
-											// @loc core.hydro:3532
+											// @loc core.hydro:3534
 											if r_s3 == 24 then
-												// @loc core.hydro:3533
+												// @loc core.hydro:3535
 												t0 = mem64[stack + frame.l5]
 												t0 = mem64[t0 + 40]
 												r_s4 := t0
-												// @loc core.hydro:3534
+												// @loc core.hydro:3536
 												a0 := r_s2
 												a1 := r_s1
 												t0 = mem64[r_s4 + 16]
@@ -14711,7 +14736,7 @@ struct JsFinRegData, layout=c
 												invoke _v_check_ptr
 												t0:32 := r0:32
 												r_s0:32 += t0:32
-												// @loc core.hydro:3535
+												// @loc core.hydro:3537
 												a0 := r_s2
 												a1 := r_s1
 												t0 = mem64[r_s4 + 24]
@@ -14721,16 +14746,16 @@ struct JsFinRegData, layout=c
 												t0:32 := r0:32
 												r_s0:32 += t0:32
 											else
-												// @loc core.hydro:3536
+												// @loc core.hydro:3538
 												if r_s3 == 10 then
-													// @loc core.hydro:3537
+													// @loc core.hydro:3539
 													t0 = mem64[stack + frame.l5]
 													t0 = mem64[t0 + 40]
 													mem64[stack + frame.l19] = t0
-													// @loc core.hydro:3538
+													// @loc core.hydro:3540
 													t0 = mem64[t0]
 													mem64[stack + frame.l20] = t0
-													// @loc core.hydro:3539
+													// @loc core.hydro:3541
 													a0 := r_s2
 													a1 := r_s1
 													t0 = mem64[stack + frame.l19]
@@ -14740,7 +14765,7 @@ struct JsFinRegData, layout=c
 													invoke _v_check_ptr
 													t0:32 := r0:32
 													r_s0:32 += t0:32
-													// @loc core.hydro:3540
+													// @loc core.hydro:3542
 													a0 := r_s2
 													a1 := r_s1
 													t0 = mem64[stack + frame.l19]
@@ -14750,17 +14775,17 @@ struct JsFinRegData, layout=c
 													invoke _v_check_ptr
 													t0:32 := r0:32
 													r_s0:32 += t0:32
-													// @loc core.hydro:3541
+													// @loc core.hydro:3543
 													t0 = 0
 													r_s4 := t0
 													t0 = mem64[stack + frame.l20]
 													mem64[stack + frame.e0] = t0
-													.L509:
+													.L510:
 													t1 = mem64[stack + frame.e0]
 													if r_s4 >=u t1 then
-														goto .L511
+														goto .L512
 													end
-													// @loc core.hydro:3542
+													// @loc core.hydro:3544
 													a0 := r_s2
 													a1 := r_s1
 													t0 := r_s4
@@ -14772,84 +14797,84 @@ struct JsFinRegData, layout=c
 													invoke _v_check_ptr
 													t0:32 := r0:32
 													r_s0:32 += t0:32
-													.L510:
-													r_s4 += 1
-													goto .L509
 													.L511:
+													r_s4 += 1
+													goto .L510
+													.L512:
 												else
-													// @loc core.hydro:3544
+													// @loc core.hydro:3546
 													if r_s3 == 14 then
-														goto .L513
-													end
-													if r_s3 == 15 then
-														goto .L513
-													end
-													if r_s3 == 16 then
-														goto .L513
-													end
-													if r_s3 == 17 then
-														goto .L513
-													end
-													if r_s3 == 18 then
-														goto .L513
-													end
-													if r_s3 == 19 then
-														goto .L513
-													end
-													if r_s3 == 20 then
-														goto .L513
-													end
-													if r_s3 == 21 then
-														goto .L513
-													end
-													if r_s3 == 11 then
-														goto .L513
-													end
-													if r_s3 == 25 then
-														goto .L513
-													end
-													if r_s3 == 26 then
-														goto .L513
-													end
-													if r_s3 == 23 then
-														goto .L513
-													end
-													if r_s3 == 22 then
-														goto .L513
-													end
-													if r_s3 == 34 then
-														goto .L513
-													end
-													if r_s3 == 27 then
-														goto .L513
-													end
-													if r_s3 == 36 then
-														goto .L513
-													end
-													if r_s3 == 29 then
-														goto .L513
-													end
-													if r_s3 == 37 then
-														goto .L513
-													end
-													if r_s3 == 38 then
-														goto .L513
-													end
-													if r_s3 <u 42 then
 														goto .L514
 													end
+													if r_s3 == 15 then
+														goto .L514
+													end
+													if r_s3 == 16 then
+														goto .L514
+													end
+													if r_s3 == 17 then
+														goto .L514
+													end
+													if r_s3 == 18 then
+														goto .L514
+													end
+													if r_s3 == 19 then
+														goto .L514
+													end
+													if r_s3 == 20 then
+														goto .L514
+													end
+													if r_s3 == 21 then
+														goto .L514
+													end
+													if r_s3 == 11 then
+														goto .L514
+													end
+													if r_s3 == 25 then
+														goto .L514
+													end
+													if r_s3 == 26 then
+														goto .L514
+													end
+													if r_s3 == 23 then
+														goto .L514
+													end
+													if r_s3 == 22 then
+														goto .L514
+													end
+													if r_s3 == 34 then
+														goto .L514
+													end
+													if r_s3 == 27 then
+														goto .L514
+													end
+													if r_s3 == 36 then
+														goto .L514
+													end
+													if r_s3 == 29 then
+														goto .L514
+													end
+													if r_s3 == 37 then
+														goto .L514
+													end
+													if r_s3 == 38 then
+														goto .L514
+													end
+													if r_s3 <u 42 then
+														goto .L515
+													end
 													if r_s3 <=u 53 then
+														goto .L514
+													end
+													.L515:
+													if r_s3 <u 55 then
+														goto .L513
+													end
+													if r_s3 >u 62 then
 														goto .L513
 													end
 													.L514:
-													if r_s3 <u 55 then
-														goto .L512
-													end
-													if r_s3 >u 62 then
-														goto .L512
-													end
-													.L513:
-													// @loc core.hydro:3545
+													// @loc core.hydro:3547
 													a0 := r_s2
 													a1 := r_s1
 													t0 = mem64[stack + frame.l5]
@@ -14859,20 +14884,20 @@ struct JsFinRegData, layout=c
 													invoke _v_check_ptr
 													t0:32 := r0:32
 													r_s0:32 += t0:32
-													.L512:
+													.L513:
 												end
 											end
 										end
-										.L505:
+										.L506:
 									end
 								else
-									// @loc core.hydro:3548
+									// @loc core.hydro:3550
 									t0 = mem64[stack + frame.l4]
 									if t0 == 5 then
-										// @loc core.hydro:3549
+										// @loc core.hydro:3551
 										t0 := r_s1
 										r_s3 := t0
-										// @loc core.hydro:3550
+										// @loc core.hydro:3552
 										a0 := r_s2
 										a1 := r_s1
 										t0 = mem64[r_s3 + 16]
@@ -14881,7 +14906,7 @@ struct JsFinRegData, layout=c
 										invoke _v_check_ptr
 										t0:32 := r0:32
 										r_s0:32 += t0:32
-										// @loc core.hydro:3551
+										// @loc core.hydro:3553
 										a0 := r_s2
 										a1 := r_s1
 										t0 = mem64[r_s3 + 40]
@@ -14890,20 +14915,20 @@ struct JsFinRegData, layout=c
 										invoke _v_check_ptr
 										t0:32 := r0:32
 										r_s0:32 += t0:32
-										// @loc core.hydro:3552
+										// @loc core.hydro:3554
 										t0 = mem64[r_s3 + 24]
 										if t0 ~= 0 then
-											// @loc core.hydro:3553
+											// @loc core.hydro:3555
 											t0 = 0
 											r_s4 := t0
 											t0 = mem32[r_s3 + 48]
 											mem64[stack + frame.e0] = t0
-											.L515:
+											.L516:
 											t1 = mem64[stack + frame.e0]
 											if r_s4 >=u t1 then
-												goto .L517
+												goto .L518
 											end
-											// @loc core.hydro:3554
+											// @loc core.hydro:3556
 											a0 := r_s2
 											a1 := r_s1
 											t0 = mem64[r_s3 + 24]
@@ -14913,25 +14938,25 @@ struct JsFinRegData, layout=c
 											invoke _v_check_val
 											t0:32 := r0:32
 											r_s0:32 += t0:32
-											.L516:
-											r_s4 += 1
-											goto .L515
 											.L517:
+											r_s4 += 1
+											goto .L516
+											.L518:
 										end
-										// @loc core.hydro:3557
+										// @loc core.hydro:3559
 										t0 = mem64[r_s3 + 32]
 										if t0 ~= 0 then
-											// @loc core.hydro:3558
+											// @loc core.hydro:3560
 											t0 = 0
 											r_s4 := t0
 											t0 = mem32[r_s3 + 48]
 											mem64[stack + frame.e0] = t0
-											.L518:
+											.L519:
 											t1 = mem64[stack + frame.e0]
 											if r_s4 >=u t1 then
-												goto .L520
+												goto .L521
 											end
-											// @loc core.hydro:3559
+											// @loc core.hydro:3561
 											a0 := r_s2
 											a1 := r_s1
 											t0 = mem64[r_s3 + 32]
@@ -14941,19 +14966,19 @@ struct JsFinRegData, layout=c
 											invoke _v_check_ptr
 											t0:32 := r0:32
 											r_s0:32 += t0:32
-											.L519:
-											r_s4 += 1
-											goto .L518
 											.L520:
+											r_s4 += 1
+											goto .L519
+											.L521:
 										end
 									else
-										// @loc core.hydro:3562
+										// @loc core.hydro:3564
 										t0 = mem64[stack + frame.l4]
 										if t0 == 6 then
-											// @loc core.hydro:3563
+											// @loc core.hydro:3565
 											t0 := r_s1
 											r_s3 := t0
-											// @loc core.hydro:3564
+											// @loc core.hydro:3566
 											a0 := r_s2
 											a1 := r_s1
 											t0 = mem64[r_s3 + 56]
@@ -14962,7 +14987,7 @@ struct JsFinRegData, layout=c
 											invoke _v_check_ptr
 											t0:32 := r0:32
 											r_s0:32 += t0:32
-											// @loc core.hydro:3565
+											// @loc core.hydro:3567
 											a0 := r_s2
 											a1 := r_s1
 											t0 = mem64[r_s3 + 64]
@@ -14971,7 +14996,7 @@ struct JsFinRegData, layout=c
 											invoke _v_check_ptr
 											t0:32 := r0:32
 											r_s0:32 += t0:32
-											// @loc core.hydro:3566
+											// @loc core.hydro:3568
 											a0 := r_s2
 											a1 := r_s1
 											t0 = mem64[r_s3 + 176]
@@ -14980,7 +15005,7 @@ struct JsFinRegData, layout=c
 											invoke _v_check_ptr
 											t0:32 := r0:32
 											r_s0:32 += t0:32
-											// @loc core.hydro:3567
+											// @loc core.hydro:3569
 											a0 := r_s2
 											a1 := r_s1
 											t0 = mem64[r_s3 + 184]
@@ -14989,20 +15014,20 @@ struct JsFinRegData, layout=c
 											invoke _v_check_ptr
 											t0:32 := r0:32
 											r_s0:32 += t0:32
-											// @loc core.hydro:3568
+											// @loc core.hydro:3570
 											t0 = mem64[r_s3 + 24]
 											if t0 ~= 0 then
-												// @loc core.hydro:3569
+												// @loc core.hydro:3571
 												t0 = 0
 												r_s4 := t0
 												t0 = mem32[r_s3 + 88]
 												mem64[stack + frame.e0] = t0
-												.L521:
+												.L522:
 												t1 = mem64[stack + frame.e0]
 												if r_s4 >=u t1 then
-													goto .L523
+													goto .L524
 												end
-												// @loc core.hydro:3570
+												// @loc core.hydro:3572
 												a0 := r_s2
 												a1 := r_s1
 												t0 = mem64[r_s3 + 24]
@@ -15012,27 +15037,27 @@ struct JsFinRegData, layout=c
 												invoke _v_check_val
 												t0:32 := r0:32
 												r_s0:32 += t0:32
-												.L522:
-												r_s4 += 1
-												goto .L521
 												.L523:
+												r_s4 += 1
+												goto .L522
+												.L524:
 											end
-											// @loc core.hydro:3573
+											// @loc core.hydro:3575
 											t0 = mem64[r_s3 + 40]
 											if t0 ~= 0 then
-												// @loc core.hydro:3574
+												// @loc core.hydro:3576
 												t0 = 0
 												r_s4 := t0
 												t0 = mem32[r_s3 + 108]
 												t1 = mem32[r_s3 + 112]
 												t0:32 += t1:32
 												mem64[stack + frame.e0] = t0
-												.L524:
+												.L525:
 												t1 = mem64[stack + frame.e0]
 												if r_s4 >=u t1 then
-													goto .L526
+													goto .L527
 												end
-												// @loc core.hydro:3575
+												// @loc core.hydro:3577
 												a0 := r_s2
 												a1 := r_s1
 												t0 = mem64[r_s3 + 40]
@@ -15042,25 +15067,25 @@ struct JsFinRegData, layout=c
 												invoke _v_check_ptr
 												t0:32 := r0:32
 												r_s0:32 += t0:32
-												.L525:
-												r_s4 += 1
-												goto .L524
 												.L526:
+												r_s4 += 1
+												goto .L525
+												.L527:
 											end
-											// @loc core.hydro:3578
+											// @loc core.hydro:3580
 											t0 = mem64[r_s3 + 72]
 											if t0 ~= 0 then
-												// @loc core.hydro:3579
+												// @loc core.hydro:3581
 												t0 = 0
 												r_s4 := t0
 												t0 = mem32[r_s3 + 120]
 												mem64[stack + frame.e0] = t0
-												.L527:
+												.L528:
 												t1 = mem64[stack + frame.e0]
 												if r_s4 >=u t1 then
-													goto .L529
+													goto .L530
 												end
-												// @loc core.hydro:3580
+												// @loc core.hydro:3582
 												a0 := r_s2
 												a1 := r_s1
 												t0 = mem64[r_s3 + 72]
@@ -15076,39 +15101,39 @@ struct JsFinRegData, layout=c
 												invoke _v_check_val
 												t0:32 := r0:32
 												r_s0:32 += t0:32
-												.L528:
-												r_s4 += 1
-												goto .L527
 												.L529:
+												r_s4 += 1
+												goto .L528
+												.L530:
 											end
 										else
-											// @loc core.hydro:3583
+											// @loc core.hydro:3585
 											t0 = mem64[stack + frame.l4]
 											if t0 == 10 then
-												goto .L531
+												goto .L532
 											end
 											t0 = mem64[stack + frame.l4]
 											if t0 ~= 11 then
-												goto .L530
+												goto .L531
 											end
-											.L531:
-											// @loc core.hydro:3584
+											.L532:
+											// @loc core.hydro:3586
 											t0 := r_s1
 											r_s4 := t0
-											// @loc core.hydro:3585
+											// @loc core.hydro:3587
 											t0 = mem64[r_s4 + 16]
 											if t0 ~= 0 then
-												// @loc core.hydro:3586
+												// @loc core.hydro:3588
 												t0 = 0
 												r_s3 := t0
 												t0 = mem32[r_s4 + 32]
 												mem64[stack + frame.e0] = t0
-												.L532:
+												.L533:
 												t1 = mem64[stack + frame.e0]
 												if r_s3 >=u t1 then
-													goto .L534
+													goto .L535
 												end
-												// @loc core.hydro:3587
+												// @loc core.hydro:3589
 												t0 = mem64[r_s4 + 16]
 												mem64[stack + frame.e1] = t0
 												t0 := r_s3
@@ -15118,7 +15143,7 @@ struct JsFinRegData, layout=c
 												t0 += t1
 												t0 = mem32[t0 + 16]
 												if t0 ~= 0 then
-													// @loc core.hydro:3588
+													// @loc core.hydro:3590
 													a0 := r_s2
 													a1 := r_s1
 													t0 = mem64[r_s4 + 16]
@@ -15134,7 +15159,7 @@ struct JsFinRegData, layout=c
 													invoke _v_check_val
 													t0:32 := r0:32
 													r_s0:32 += t0:32
-													// @loc core.hydro:3589
+													// @loc core.hydro:3591
 													a0 := r_s2
 													a1 := r_s1
 													t0 = mem64[r_s4 + 16]
@@ -15151,20 +15176,20 @@ struct JsFinRegData, layout=c
 													t0:32 := r0:32
 													r_s0:32 += t0:32
 												end
-												.L533:
-												r_s3 += 1
-												goto .L532
 												.L534:
+												r_s3 += 1
+												goto .L533
+												.L535:
 											end
-											goto .L535
-											.L530:
-											// @loc core.hydro:3593
+											goto .L536
+											.L531:
+											// @loc core.hydro:3595
 											t0 = mem64[stack + frame.l4]
 											if t0 == 15 then
-												// @loc core.hydro:3594
+												// @loc core.hydro:3596
 												t0 := r_s1
 												r_s4 := t0
-												// @loc core.hydro:3595
+												// @loc core.hydro:3597
 												a0 := r_s2
 												a1 := r_s1
 												t0 = mem64[r_s4 + 16]
@@ -15173,20 +15198,20 @@ struct JsFinRegData, layout=c
 												invoke _v_check_val
 												t0:32 := r0:32
 												r_s0:32 += t0:32
-												// @loc core.hydro:3596
+												// @loc core.hydro:3598
 												t0 = mem64[r_s4 + 24]
 												if t0 ~= 0 then
-													// @loc core.hydro:3597
+													// @loc core.hydro:3599
 													t0 = 0
 													r_s3 := t0
 													t0 = mem32[r_s4 + 32]
 													mem64[stack + frame.e0] = t0
-													.L536:
+													.L537:
 													t1 = mem64[stack + frame.e0]
 													if r_s3 >=u t1 then
-														goto .L538
+														goto .L539
 													end
-													// @loc core.hydro:3598
+													// @loc core.hydro:3600
 													t0 = mem64[r_s4 + 24]
 													mem64[stack + frame.e1] = t0
 													t0 := r_s3
@@ -15195,7 +15220,7 @@ struct JsFinRegData, layout=c
 													t0 += t1
 													t0 = mem8[t0 + 24]
 													if t0 ~= 0 then
-														// @loc core.hydro:3599
+														// @loc core.hydro:3601
 														a0 := r_s2
 														a1 := r_s1
 														t0 = mem64[r_s4 + 24]
@@ -15211,19 +15236,19 @@ struct JsFinRegData, layout=c
 														t0:32 := r0:32
 														r_s0:32 += t0:32
 													end
-													.L537:
-													r_s3 += 1
-													goto .L536
 													.L538:
+													r_s3 += 1
+													goto .L537
+													.L539:
 												end
 											else
-												// @loc core.hydro:3603
+												// @loc core.hydro:3605
 												t0 = mem64[stack + frame.l4]
 												if t0 == 16 then
-													// @loc core.hydro:3604
+													// @loc core.hydro:3606
 													t0 := r_s1
 													r_s3 := t0
-													// @loc core.hydro:3605
+													// @loc core.hydro:3607
 													a0 := r_s2
 													a1 := r_s1
 													t0 = mem64[r_s3 + 184]
@@ -15232,7 +15257,7 @@ struct JsFinRegData, layout=c
 													invoke _v_check_ptr
 													t0:32 := r0:32
 													r_s0:32 += t0:32
-													// @loc core.hydro:3606
+													// @loc core.hydro:3608
 													a0 := r_s2
 													a1 := r_s1
 													t0 := r_s3
@@ -15243,7 +15268,7 @@ struct JsFinRegData, layout=c
 													invoke _v_check_ptr
 													t0:32 := r0:32
 													r_s0:32 += t0:32
-													// @loc core.hydro:3607
+													// @loc core.hydro:3609
 													a0 := r_s2
 													a1 := r_s1
 													t0 := r_s3
@@ -15254,7 +15279,7 @@ struct JsFinRegData, layout=c
 													invoke _v_check_ptr
 													t0:32 := r0:32
 													r_s0:32 += t0:32
-													// @loc core.hydro:3608
+													// @loc core.hydro:3610
 													a0 := r_s2
 													a1 := r_s1
 													t0 := r_s3
@@ -15265,7 +15290,7 @@ struct JsFinRegData, layout=c
 													invoke _v_check_ptr
 													t0:32 := r0:32
 													r_s0:32 += t0:32
-													// @loc core.hydro:3609
+													// @loc core.hydro:3611
 													a0 := r_s2
 													a1 := r_s1
 													t0 := r_s3
@@ -15276,7 +15301,7 @@ struct JsFinRegData, layout=c
 													invoke _v_check_val
 													t0:32 := r0:32
 													r_s0:32 += t0:32
-													// @loc core.hydro:3610
+													// @loc core.hydro:3612
 													a0 := r_s2
 													a1 := r_s1
 													t0 := r_s3
@@ -15287,7 +15312,7 @@ struct JsFinRegData, layout=c
 													invoke _v_check_val
 													t0:32 := r0:32
 													r_s0:32 += t0:32
-													// @loc core.hydro:3611
+													// @loc core.hydro:3613
 													a0 := r_s2
 													a1 := r_s1
 													t0 := r_s3
@@ -15298,7 +15323,7 @@ struct JsFinRegData, layout=c
 													invoke _v_check_ptr
 													t0:32 := r0:32
 													r_s0:32 += t0:32
-													// @loc core.hydro:3612
+													// @loc core.hydro:3614
 													a0 := r_s2
 													a1 := r_s1
 													t0 = mem64[r_s3 + 136]
@@ -15307,7 +15332,7 @@ struct JsFinRegData, layout=c
 													invoke _v_check_val
 													t0:32 := r0:32
 													r_s0:32 += t0:32
-													// @loc core.hydro:3613
+													// @loc core.hydro:3615
 													a0 := r_s2
 													a1 := r_s1
 													t0 = mem64[r_s3 + 144]
@@ -15316,20 +15341,20 @@ struct JsFinRegData, layout=c
 													invoke _v_check_ptr
 													t0:32 := r0:32
 													r_s0:32 += t0:32
-													// @loc core.hydro:3614
+													// @loc core.hydro:3616
 													t0 = mem64[r_s3 + 104]
 													if t0 ~= 0 then
-														// @loc core.hydro:3615
+														// @loc core.hydro:3617
 														t0 = 0
 														r_s4 := t0
 														t0 = mem32[r_s3 + 112]
 														mem64[stack + frame.e0] = t0
-														.L539:
+														.L540:
 														t1 = mem64[stack + frame.e0]
 														if r_s4 >=u t1 then
-															goto .L541
+															goto .L542
 														end
-														// @loc core.hydro:3616
+														// @loc core.hydro:3618
 														a0 := r_s2
 														a1 := r_s1
 														t0 = mem64[r_s3 + 104]
@@ -15339,25 +15364,25 @@ struct JsFinRegData, layout=c
 														invoke _v_check_val
 														t0:32 := r0:32
 														r_s0:32 += t0:32
-														.L540:
-														r_s4 += 1
-														goto .L539
 														.L541:
+														r_s4 += 1
+														goto .L540
+														.L542:
 													end
-													// @loc core.hydro:3619
+													// @loc core.hydro:3621
 													t0 = mem64[r_s3 + 120]
 													if t0 ~= 0 then
-														// @loc core.hydro:3620
+														// @loc core.hydro:3622
 														t0 = 0
 														r_s4 := t0
 														t0 = mem32[r_s3 + 128]
 														mem64[stack + frame.e0] = t0
-														.L542:
+														.L543:
 														t1 = mem64[stack + frame.e0]
 														if r_s4 >=u t1 then
-															goto .L544
+															goto .L545
 														end
-														// @loc core.hydro:3621
+														// @loc core.hydro:3623
 														a0 := r_s2
 														a1 := r_s1
 														t0 = mem64[r_s3 + 120]
@@ -15372,21 +15397,21 @@ struct JsFinRegData, layout=c
 														invoke _v_check_val
 														t0:32 := r0:32
 														r_s0:32 += t0:32
-														.L543:
-														r_s4 += 1
-														goto .L542
 														.L544:
-													end
-													// @loc core.hydro:3624
-													t0 = mem64[r_s3 + 160]
-													r_s3 := t0
-													// @loc core.hydro:3625
-													.L545:
-													t0 := r_s3
-													if t0 == 0 then
-														goto .L546
+														r_s4 += 1
+														goto .L543
+														.L545:
 													end
 													// @loc core.hydro:3626
+													t0 = mem64[r_s3 + 160]
+													r_s3 := t0
+													// @loc core.hydro:3627
+													.L546:
+													t0 := r_s3
+													if t0 == 0 then
+														goto .L547
+													end
+													// @loc core.hydro:3628
 													a0 := r_s2
 													a1 := r_s1
 													t0 = mem64[r_s3 + 8]
@@ -15395,7 +15420,7 @@ struct JsFinRegData, layout=c
 													invoke _v_check_ptr
 													t0:32 := r0:32
 													r_s0:32 += t0:32
-													// @loc core.hydro:3627
+													// @loc core.hydro:3629
 													a0 := r_s2
 													a1 := r_s1
 													t0 = mem64[r_s3 + 16]
@@ -15404,19 +15429,19 @@ struct JsFinRegData, layout=c
 													invoke _v_check_val
 													t0:32 := r0:32
 													r_s0:32 += t0:32
-													// @loc core.hydro:3628
+													// @loc core.hydro:3630
 													t0 = mem64[r_s3]
 													r_s3 := t0
-													goto .L545
-													.L546:
+													goto .L546
+													.L547:
 												else
-													// @loc core.hydro:3630
+													// @loc core.hydro:3632
 													t0 = mem64[stack + frame.l4]
 													if t0 == 19 then
-														// @loc core.hydro:3631
+														// @loc core.hydro:3633
 														t0 := r_s1
 														r_s3 := t0
-														// @loc core.hydro:3632
+														// @loc core.hydro:3634
 														a0 := r_s2
 														a1 := r_s1
 														t0 = mem64[r_s3 + 16]
@@ -15425,7 +15450,7 @@ struct JsFinRegData, layout=c
 														invoke _v_check_ptr
 														t0:32 := r0:32
 														r_s0:32 += t0:32
-														// @loc core.hydro:3633
+														// @loc core.hydro:3635
 														a0 := r_s2
 														a1 := r_s1
 														t0 = mem64[r_s3 + 24]
@@ -15435,13 +15460,13 @@ struct JsFinRegData, layout=c
 														t0:32 := r0:32
 														r_s0:32 += t0:32
 													else
-														// @loc core.hydro:3634
+														// @loc core.hydro:3636
 														t0 = mem64[stack + frame.l4]
 														if t0 == 8 then
-															// @loc core.hydro:3635
+															// @loc core.hydro:3637
 															t0 := r_s1
 															r_s3 := t0
-															// @loc core.hydro:3636
+															// @loc core.hydro:3638
 															a0 := r_s2
 															a1 := r_s1
 															t0 = mem64[r_s3 + 16]
@@ -15450,7 +15475,7 @@ struct JsFinRegData, layout=c
 															invoke _v_check_ptr
 															t0:32 := r0:32
 															r_s0:32 += t0:32
-															// @loc core.hydro:3637
+															// @loc core.hydro:3639
 															a0 := r_s2
 															a1 := r_s1
 															t0 = mem64[r_s3 + 24]
@@ -15460,13 +15485,13 @@ struct JsFinRegData, layout=c
 															t0:32 := r0:32
 															r_s0:32 += t0:32
 														else
-															// @loc core.hydro:3638
+															// @loc core.hydro:3640
 															t0 = mem64[stack + frame.l4]
 															if t0 == 2 then
-																// @loc core.hydro:3639
+																// @loc core.hydro:3641
 																t0 := r_s1
 																r_s3 := t0
-																// @loc core.hydro:3640
+																// @loc core.hydro:3642
 																a0 := r_s2
 																a1 := r_s1
 																t0 = mem64[r_s3 + 16]
@@ -15480,59 +15505,59 @@ struct JsFinRegData, layout=c
 													end
 												end
 											end
-											.L535:
+											.L536:
 										end
 									end
 								end
 							end
-							// @loc core.hydro:3643
+							// @loc core.hydro:3645
 							t0 = mem64[r_s1]
 							r_s1 := t0
-							goto .L480
-							.L481:
-							// @loc core.hydro:3645
+							goto .L481
+							.L482:
+							// @loc core.hydro:3647
 							r0 := r_s0
-							.L479:
+							.L480:
 						end
 						ret
 					end
 
-				// @hydro-local _gc_mark_roots vm *VmState core.hydro 3648 1 0 0 8 7
-				// @hydro-local _gc_mark_roots rl *JsRealm core.hydro 3653 1 1 0 8 6
-				// @hydro-local _gc_mark_roots i u64 core.hydro 3661 1 2 0 8 4
-				// @hydro-local _gc_mark_roots i u64 core.hydro 3708 1 1 0 8 4
-				// @hydro-local _gc_mark_roots roots *u64 core.hydro 3715 1 3 0 8 6
-				// @hydro-local _gc_mark_roots i u64 core.hydro 3716 1 2 0 8 4
-				// @hydro-local _gc_mark_roots v u64 core.hydro 3717 1 1 0 8 6
-				// @hydro-local _gc_mark_roots h *GcHeader core.hydro 3719 1 1 0 8 6
-				// @hydro-local _gc_mark_roots stack *u64 core.hydro 3733 1 3 0 8 6
-				// @hydro-local _gc_mark_roots i u64 core.hydro 3734 1 2 0 8 4
-				// @hydro-local _gc_mark_roots v u64 core.hydro 3735 1 1 0 8 6
-				// @hydro-local _gc_mark_roots h *GcHeader core.hydro 3737 1 1 0 8 6
-				// @hydro-local _gc_mark_roots frames *JsCallFrame core.hydro 3751 1 4 0 8 6
-				// @hydro-local _gc_mark_roots i u64 core.hydro 3752 1 3 0 8 4
-				// @hydro-local _gc_mark_roots fr *JsCallFrame core.hydro 3753 1 1 0 8 6
-				// @hydro-local _gc_mark_roots tv u64 core.hydro 3763 1 2 0 8 6
-				// @hydro-local _gc_mark_roots h *GcHeader core.hydro 3765 1 2 0 8 6
-				// @hydro-local _gc_mark_roots nt u64 core.hydro 3774 1 2 0 8 6
-				// @hydro-local _gc_mark_roots h *GcHeader core.hydro 3776 1 2 0 8 6
-				// @hydro-local _gc_mark_roots cstk *CompletionRec core.hydro 3793 1 3 0 8 6
-				// @hydro-local _gc_mark_roots i u64 core.hydro 3794 1 2 0 8 4
-				// @hydro-local _gc_mark_roots v u64 core.hydro 3795 1 1 0 8 6
-				// @hydro-local _gc_mark_roots h *GcHeader core.hydro 3797 1 1 0 8 6
-				// @hydro-local _gc_mark_roots job *JsJob core.hydro 3810 1 1 0 8 6
-				// @hydro-local _gc_mark_roots ts *TimerState core.hydro 3821 1 1 0 8 6
-				// @hydro-local _gc_mark_roots ti u64 core.hydro 3844 1 2 0 8 4
-				// @hydro-local _gc_mark_roots ri u64 core.hydro 3847 1 2 0 8 4
-				// @hydro-local _gc_mark_roots ac **JsString core.hydro 3853 1 4 0 8 6
-				// @hydro-local _gc_mark_roots i u64 core.hydro 3854 1 3 0 8 4
-				// @hydro-local _gc_mark_roots h *GcHeader core.hydro 3855 1 2 0 8 6
-				// @hydro-local _gc_mark_roots i u64 core.hydro 3862 1 4 0 8 4
-				// @hydro-local _gc_mark_roots tm *JsTimer core.hydro 3863 1 3 0 8 6
-				// @hydro-local _gc_mark_roots j u64 core.hydro 3867 1 2 0 8 4
-				// @hydro-local _gc_mark_roots i u64 core.hydro 3875 1 3 0 8 4
-				// @hydro-local _gc_mark_roots aw *AsyncWaiter core.hydro 3876 1 2 0 8 6
-				// @loc core.hydro:3648
+				// @hydro-local _gc_mark_roots vm *VmState core.hydro 3650 1 0 0 8 7
+				// @hydro-local _gc_mark_roots rl *JsRealm core.hydro 3655 1 1 0 8 6
+				// @hydro-local _gc_mark_roots i u64 core.hydro 3663 1 2 0 8 4
+				// @hydro-local _gc_mark_roots i u64 core.hydro 3710 1 1 0 8 4
+				// @hydro-local _gc_mark_roots roots *u64 core.hydro 3717 1 3 0 8 6
+				// @hydro-local _gc_mark_roots i u64 core.hydro 3718 1 2 0 8 4
+				// @hydro-local _gc_mark_roots v u64 core.hydro 3719 1 1 0 8 6
+				// @hydro-local _gc_mark_roots h *GcHeader core.hydro 3721 1 1 0 8 6
+				// @hydro-local _gc_mark_roots stack *u64 core.hydro 3735 1 3 0 8 6
+				// @hydro-local _gc_mark_roots i u64 core.hydro 3736 1 2 0 8 4
+				// @hydro-local _gc_mark_roots v u64 core.hydro 3737 1 1 0 8 6
+				// @hydro-local _gc_mark_roots h *GcHeader core.hydro 3739 1 1 0 8 6
+				// @hydro-local _gc_mark_roots frames *JsCallFrame core.hydro 3753 1 4 0 8 6
+				// @hydro-local _gc_mark_roots i u64 core.hydro 3754 1 3 0 8 4
+				// @hydro-local _gc_mark_roots fr *JsCallFrame core.hydro 3755 1 1 0 8 6
+				// @hydro-local _gc_mark_roots tv u64 core.hydro 3765 1 2 0 8 6
+				// @hydro-local _gc_mark_roots h *GcHeader core.hydro 3767 1 2 0 8 6
+				// @hydro-local _gc_mark_roots nt u64 core.hydro 3776 1 2 0 8 6
+				// @hydro-local _gc_mark_roots h *GcHeader core.hydro 3778 1 2 0 8 6
+				// @hydro-local _gc_mark_roots cstk *CompletionRec core.hydro 3795 1 3 0 8 6
+				// @hydro-local _gc_mark_roots i u64 core.hydro 3796 1 2 0 8 4
+				// @hydro-local _gc_mark_roots v u64 core.hydro 3797 1 1 0 8 6
+				// @hydro-local _gc_mark_roots h *GcHeader core.hydro 3799 1 1 0 8 6
+				// @hydro-local _gc_mark_roots job *JsJob core.hydro 3812 1 1 0 8 6
+				// @hydro-local _gc_mark_roots ts *TimerState core.hydro 3823 1 1 0 8 6
+				// @hydro-local _gc_mark_roots ti u64 core.hydro 3846 1 2 0 8 4
+				// @hydro-local _gc_mark_roots ri u64 core.hydro 3849 1 2 0 8 4
+				// @hydro-local _gc_mark_roots ac **JsString core.hydro 3855 1 4 0 8 6
+				// @hydro-local _gc_mark_roots i u64 core.hydro 3856 1 3 0 8 4
+				// @hydro-local _gc_mark_roots h *GcHeader core.hydro 3857 1 2 0 8 6
+				// @hydro-local _gc_mark_roots i u64 core.hydro 3864 1 4 0 8 4
+				// @hydro-local _gc_mark_roots tm *JsTimer core.hydro 3865 1 3 0 8 6
+				// @hydro-local _gc_mark_roots j u64 core.hydro 3869 1 2 0 8 4
+				// @hydro-local _gc_mark_roots i u64 core.hydro 3877 1 3 0 8 4
+				// @hydro-local _gc_mark_roots aw *AsyncWaiter core.hydro 3878 1 2 0 8 6
+				// @loc core.hydro:3650
 				align 4
 				_gc_mark_roots:
 					do
@@ -15542,60 +15567,60 @@ struct JsFinRegData, layout=c
 						let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
 						frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64), align 16
 							r_s0 := a0
-							// @loc core.hydro:3650
+							// @loc core.hydro:3652
 							a0 := r_s0
 							t0 = mem64[r_s0 + 760]
 							a1 := t0
 							invoke _gc_mark_obj
-							// @loc core.hydro:3651
+							// @loc core.hydro:3653
 							t0 = mem64[r_s0 + 760]
 							if t0 ~= 0 then
-								// @loc core.hydro:3653
+								// @loc core.hydro:3655
 								t0 = mem64[r_s0 + 760]
 								r_s1 := t0
-								// @loc core.hydro:3654
+								// @loc core.hydro:3656
 								a0 := r_s0
 								t0 = mem64[r_s1 + 464]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:3655
+								// @loc core.hydro:3657
 								a0 := r_s0
 								t0 = mem64[r_s1 + 472]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:3656
+								// @loc core.hydro:3658
 								a0 := r_s0
 								t0 = mem64[r_s1 + 816]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:3657
+								// @loc core.hydro:3659
 								a0 := r_s0
 								t0 = mem64[r_s1 + 480]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:3658
+								// @loc core.hydro:3660
 								a0 := r_s0
 								t0 = mem64[r_s1 + 488]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:3659
+								// @loc core.hydro:3661
 								a0 := r_s0
 								t0 = mem64[r_s1 + 496]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:3660
+								// @loc core.hydro:3662
 								a0 := r_s0
 								t0 = mem64[r_s1 + 504]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:3661
+								// @loc core.hydro:3663
 								t0 = 0
 								r_s2 := t0
-								.L548:
+								.L549:
 								if r_s2 >=u 9 then
-									goto .L550
+									goto .L551
 								end
-								// @loc core.hydro:3662
+								// @loc core.hydro:3664
 								a0 := r_s0
 								t0 := r_s1
 								t0 += 512
@@ -15607,32 +15632,32 @@ struct JsFinRegData, layout=c
 								t0 = mem64[t0]
 								a1 := t0
 								invoke _gc_mark_obj
-								.L549:
-								r_s2 += 1
-								goto .L548
 								.L550:
+								r_s2 += 1
+								goto .L549
+								.L551:
 							end
-							// @loc core.hydro:3665
+							// @loc core.hydro:3667
 							a0 := r_s0
 							t0 = mem64[r_s0 + 248]
 							a1 := t0
 							invoke _gc_mark_obj
-							// @loc core.hydro:3666
+							// @loc core.hydro:3668
 							a0 := r_s0
 							t0 = mem64[r_s0 + 256]
 							a1 := t0
 							invoke _gc_mark_obj
-							// @loc core.hydro:3667
+							// @loc core.hydro:3669
 							a0 := r_s0
 							t0 = mem64[r_s0 + 152]
 							a1 := t0
 							invoke _gc_mark_obj
-							// @loc core.hydro:3668
+							// @loc core.hydro:3670
 							a0 := r_s0
 							t0 = mem64[r_s0 + 640]
 							a1 := t0
 							invoke _gc_mark_obj
-							// @loc core.hydro:3669
+							// @loc core.hydro:3671
 							t0 = mem64[r_s0 + 216]
 							mem64[stack + frame.e0] = t0
 							movi @t1, 18445336698825998336
@@ -15642,44 +15667,44 @@ struct JsFinRegData, layout=c
 								t0 &= t1
 								mem64[stack + frame.e1] = t0
 								if t0 == 0 then
-									goto .L552
+									goto .L553
 								end
 								t0 = mem64[stack + frame.e1]
 								t0 = mem8[t0 + 9]
 								if t0 ~= 0 then
-									goto .L552
+									goto .L553
 								end
 								t0 = mem64[stack + frame.e1]
 								t0 = mem8[t0 + 8]
 								if t0 == 1 then
-									goto .L554
+									goto .L555
 								end
 								t0 = mem64[stack + frame.e1]
 								t0 = mem8[t0 + 8]
 								if t0 == 3 then
-									goto .L554
+									goto .L555
 								end
 								t0 = mem64[stack + frame.e1]
 								t0 = mem8[t0 + 8]
 								if t0 ~= 9 then
-									goto .L553
+									goto .L554
 								end
-								.L554:
+								.L555:
 								t0 = mem64[stack + frame.e1]
 								t0 += 9
 								t1 := t0
 								t0 = 2
 								mem8[t1] = t0
-								goto .L555
-								.L553:
+								goto .L556
+								.L554:
 								a0 := r_s0
 								a1 = mem64[stack + frame.e1]
 								invoke _gc_mark_obj
-								.L555:
-								.L552:
+								.L556:
+								.L553:
 							end
-							.L551:
-							// @loc core.hydro:3670
+							.L552:
+							// @loc core.hydro:3672
 							t0 = mem64[r_s0 + 648]
 							mem64[stack + frame.e0] = t0
 							movi @t1, 18445336698825998336
@@ -15689,626 +15714,626 @@ struct JsFinRegData, layout=c
 								t0 &= t1
 								mem64[stack + frame.e1] = t0
 								if t0 == 0 then
-									goto .L557
+									goto .L558
 								end
 								t0 = mem64[stack + frame.e1]
 								t0 = mem8[t0 + 9]
 								if t0 ~= 0 then
-									goto .L557
+									goto .L558
 								end
 								t0 = mem64[stack + frame.e1]
 								t0 = mem8[t0 + 8]
 								if t0 == 1 then
-									goto .L559
+									goto .L560
 								end
 								t0 = mem64[stack + frame.e1]
 								t0 = mem8[t0 + 8]
 								if t0 == 3 then
-									goto .L559
+									goto .L560
 								end
 								t0 = mem64[stack + frame.e1]
 								t0 = mem8[t0 + 8]
 								if t0 ~= 9 then
-									goto .L558
+									goto .L559
 								end
-								.L559:
+								.L560:
 								t0 = mem64[stack + frame.e1]
 								t0 += 9
 								t1 := t0
 								t0 = 2
 								mem8[t1] = t0
-								goto .L560
-								.L558:
+								goto .L561
+								.L559:
 								a0 := r_s0
 								a1 = mem64[stack + frame.e1]
 								invoke _gc_mark_obj
-								.L560:
-								.L557:
+								.L561:
+								.L558:
 							end
-							.L556:
-							// @loc core.hydro:3673
+							.L557:
+							// @loc core.hydro:3675
 							a0 := r_s0
 							t0 = mem64[r_s0 + 264]
 							a1 := t0
 							invoke _gc_mark_obj
-							// @loc core.hydro:3674
+							// @loc core.hydro:3676
 							a0 := r_s0
 							t0 = mem64[r_s0 + 272]
 							a1 := t0
 							invoke _gc_mark_obj
-							// @loc core.hydro:3675
+							// @loc core.hydro:3677
 							a0 := r_s0
 							t0 = mem64[r_s0 + 280]
 							a1 := t0
 							invoke _gc_mark_obj
-							// @loc core.hydro:3676
+							// @loc core.hydro:3678
 							a0 := r_s0
 							t0 = mem64[r_s0 + 288]
 							a1 := t0
 							invoke _gc_mark_obj
-							// @loc core.hydro:3677
+							// @loc core.hydro:3679
 							a0 := r_s0
 							t0 = mem64[r_s0 + 296]
 							a1 := t0
 							invoke _gc_mark_obj
-							// @loc core.hydro:3678
+							// @loc core.hydro:3680
 							a0 := r_s0
 							t0 = mem64[r_s0 + 304]
 							a1 := t0
 							invoke _gc_mark_obj
-							// @loc core.hydro:3679
+							// @loc core.hydro:3681
 							a0 := r_s0
 							t0 = mem64[r_s0 + 312]
 							a1 := t0
 							invoke _gc_mark_obj
-							// @loc core.hydro:3680
+							// @loc core.hydro:3682
 							a0 := r_s0
 							t0 = mem64[r_s0 + 320]
 							a1 := t0
 							invoke _gc_mark_obj
-							// @loc core.hydro:3681
+							// @loc core.hydro:3683
 							a0 := r_s0
 							t0 = mem64[r_s0 + 328]
 							a1 := t0
 							invoke _gc_mark_obj
-							// @loc core.hydro:3682
+							// @loc core.hydro:3684
 							a0 := r_s0
 							t0 = mem64[r_s0 + 336]
 							a1 := t0
 							invoke _gc_mark_obj
-							// @loc core.hydro:3683
+							// @loc core.hydro:3685
 							a0 := r_s0
 							t0 = mem64[r_s0 + 344]
 							a1 := t0
 							invoke _gc_mark_obj
-							// @loc core.hydro:3684
+							// @loc core.hydro:3686
 							a0 := r_s0
 							t0 = mem64[r_s0 + 352]
 							a1 := t0
 							invoke _gc_mark_obj
-							// @loc core.hydro:3685
+							// @loc core.hydro:3687
 							a0 := r_s0
 							t0 = mem64[r_s0 + 360]
 							a1 := t0
 							invoke _gc_mark_obj
-							// @loc core.hydro:3686
+							// @loc core.hydro:3688
 							a0 := r_s0
 							t0 = mem64[r_s0 + 368]
 							a1 := t0
 							invoke _gc_mark_obj
-							// @loc core.hydro:3687
+							// @loc core.hydro:3689
 							a0 := r_s0
 							t0 = mem64[r_s0 + 376]
 							a1 := t0
 							invoke _gc_mark_obj
-							// @loc core.hydro:3688
+							// @loc core.hydro:3690
 							a0 := r_s0
 							t0 = mem64[r_s0 + 384]
 							a1 := t0
 							invoke _gc_mark_obj
-							// @loc core.hydro:3689
+							// @loc core.hydro:3691
 							a0 := r_s0
 							t0 = mem64[r_s0 + 392]
 							a1 := t0
 							invoke _gc_mark_obj
-							// @loc core.hydro:3690
+							// @loc core.hydro:3692
 							a0 := r_s0
 							t0 = mem64[r_s0 + 400]
 							a1 := t0
 							invoke _gc_mark_obj
-							// @loc core.hydro:3691
+							// @loc core.hydro:3693
 							a0 := r_s0
 							t0 = mem64[r_s0 + 408]
 							a1 := t0
 							invoke _gc_mark_obj
-							// @loc core.hydro:3692
+							// @loc core.hydro:3694
 							a0 := r_s0
 							t0 = mem64[r_s0 + 416]
 							a1 := t0
 							invoke _gc_mark_obj
-							// @loc core.hydro:3693
+							// @loc core.hydro:3695
 							a0 := r_s0
 							t0 = mem64[r_s0 + 424]
 							a1 := t0
 							invoke _gc_mark_obj
-							// @loc core.hydro:3694
+							// @loc core.hydro:3696
 							a0 := r_s0
 							t0 = mem64[r_s0 + 432]
 							a1 := t0
 							invoke _gc_mark_obj
-							// @loc core.hydro:3695
+							// @loc core.hydro:3697
 							a0 := r_s0
 							t0 = mem64[r_s0 + 440]
 							a1 := t0
 							invoke _gc_mark_obj
-							// @loc core.hydro:3696
+							// @loc core.hydro:3698
 							a0 := r_s0
 							t0 = mem64[r_s0 + 448]
 							a1 := t0
 							invoke _gc_mark_obj
-							// @loc core.hydro:3697
+							// @loc core.hydro:3699
 							a0 := r_s0
 							t0 = mem64[r_s0 + 456]
 							a1 := t0
 							invoke _gc_mark_obj
-							// @loc core.hydro:3698
+							// @loc core.hydro:3700
 							a0 := r_s0
 							t0 = mem64[r_s0 + 464]
 							a1 := t0
 							invoke _gc_mark_obj
-							// @loc core.hydro:3699
+							// @loc core.hydro:3701
 							a0 := r_s0
 							t0 = mem64[r_s0 + 472]
 							a1 := t0
 							invoke _gc_mark_obj
-							// @loc core.hydro:3700
+							// @loc core.hydro:3702
 							a0 := r_s0
 							t0 = mem64[r_s0 + 480]
 							a1 := t0
 							invoke _gc_mark_obj
-							// @loc core.hydro:3701
+							// @loc core.hydro:3703
 							a0 := r_s0
 							t0 = mem64[r_s0 + 488]
 							a1 := t0
 							invoke _gc_mark_obj
-							// @loc core.hydro:3702
+							// @loc core.hydro:3704
 							a0 := r_s0
 							t0 = mem64[r_s0 + 496]
 							a1 := t0
 							invoke _gc_mark_obj
-							// @loc core.hydro:3703
+							// @loc core.hydro:3705
 							a0 := r_s0
 							t0 = mem64[r_s0 + 504]
 							a1 := t0
 							invoke _gc_mark_obj
-							// @loc core.hydro:3704
+							// @loc core.hydro:3706
 							a0 := r_s0
 							t0 = mem64[r_s0 + 752]
 							a1 := t0
 							invoke _gc_mark_obj
-							// @loc core.hydro:3707
+							// @loc core.hydro:3709
 							t0 = mem64[r_s0 + 160]
 							if t0 ~= 0 then
-								// @loc core.hydro:3708
+								// @loc core.hydro:3710
 								t0 = 0
 								r_s1 := t0
 								t0 = 15
 								mem64[stack + frame.e0] = t0
-								.L561:
+								.L562:
 								t1 = mem64[stack + frame.e0]
 								if r_s1 >=u t1 then
-									goto .L563
+									goto .L564
 								end
-								// @loc core.hydro:3709
+								// @loc core.hydro:3711
 								a0 := r_s0
 								t0 = mem64[r_s0 + 160]
 								t0 = mem64[t0 + r_s1 * 8]
 								a1 := t0
 								invoke _gc_mark_obj
-								.L562:
-								r_s1 += 1
-								goto .L561
 								.L563:
+								r_s1 += 1
+								goto .L562
+								.L564:
 							end
-							// @loc core.hydro:3714
+							// @loc core.hydro:3716
 							t0 = mem64[r_s0 + 96]
 							if t0 ~= 0 then
-								// @loc core.hydro:3715
+								// @loc core.hydro:3717
 								t0 = mem64[r_s0 + 96]
 								r_s3 := t0
-								// @loc core.hydro:3716
+								// @loc core.hydro:3718
 								t0 = 0
 								r_s2 := t0
 								t0 = mem32[r_s0 + 104]
 								mem64[stack + frame.e0] = t0
-								.L564:
+								.L565:
 								t1 = mem64[stack + frame.e0]
 								if r_s2 >=u t1 then
-									goto .L566
+									goto .L567
 								end
-								// @loc core.hydro:3717
+								// @loc core.hydro:3719
 								t0 = mem64[r_s3 + r_s2 * 8]
 								r_s1 := t0
-								// @loc core.hydro:3718
+								// @loc core.hydro:3720
 								movi @t0, 18445336698825998336
 								if r_s1 >=u t0 then
-									// @loc core.hydro:3719
+									// @loc core.hydro:3721
 									t0 := r_s1
 									movi @t1, 281474976710655
 									t0 &= t1
 									r_s1 := t0
-									// @loc core.hydro:3720
+									// @loc core.hydro:3722
 									t0 := r_s1
 									if t0 == 0 then
-										goto .L567
+										goto .L568
 									end
 									t0 = mem8[r_s1 + 9]
 									if t0 ~= 0 then
-										goto .L567
+										goto .L568
 									end
-									// @loc core.hydro:3721
+									// @loc core.hydro:3723
 									t0 = mem8[r_s1 + 8]
 									if t0 == 1 then
-										goto .L569
+										goto .L570
 									end
 									t0 = mem8[r_s1 + 8]
 									if t0 == 3 then
-										goto .L569
+										goto .L570
 									end
 									t0 = mem8[r_s1 + 8]
 									if t0 ~= 9 then
-										goto .L568
+										goto .L569
 									end
-									.L569:
-									// @loc core.hydro:3722
+									.L570:
+									// @loc core.hydro:3724
 									t0 = 2
 									mem8[r_s1 + 9] = t0
-									goto .L570
-									.L568:
-									// @loc core.hydro:3724
+									goto .L571
+									.L569:
+									// @loc core.hydro:3726
 									a0 := r_s0
 									a1 := r_s1
 									invoke _gc_mark_obj
-									.L570:
-									.L567:
+									.L571:
+									.L568:
 								end
-								.L565:
-								r_s2 += 1
-								goto .L564
 								.L566:
+								r_s2 += 1
+								goto .L565
+								.L567:
 							end
-							// @loc core.hydro:3732
+							// @loc core.hydro:3734
 							t0 = mem64[r_s0 + 168]
 							if t0 ~= 0 then
-								// @loc core.hydro:3733
+								// @loc core.hydro:3735
 								t0 = mem64[r_s0 + 168]
 								r_s3 := t0
-								// @loc core.hydro:3734
+								// @loc core.hydro:3736
 								t0 = 0
 								r_s2 := t0
 								t0 = mem32[r_s0 + 176]
 								mem64[stack + frame.e0] = t0
-								.L571:
+								.L572:
 								t1 = mem64[stack + frame.e0]
 								if r_s2 >=u t1 then
-									goto .L573
+									goto .L574
 								end
-								// @loc core.hydro:3735
+								// @loc core.hydro:3737
 								t0 = mem64[r_s3 + r_s2 * 8]
 								r_s1 := t0
-								// @loc core.hydro:3736
+								// @loc core.hydro:3738
 								movi @t0, 18445336698825998336
 								if r_s1 >=u t0 then
-									// @loc core.hydro:3737
+									// @loc core.hydro:3739
 									t0 := r_s1
 									movi @t1, 281474976710655
 									t0 &= t1
 									r_s1 := t0
-									// @loc core.hydro:3738
+									// @loc core.hydro:3740
 									t0 := r_s1
 									if t0 == 0 then
-										goto .L574
+										goto .L575
 									end
 									t0 = mem8[r_s1 + 9]
 									if t0 ~= 0 then
-										goto .L574
+										goto .L575
 									end
-									// @loc core.hydro:3739
+									// @loc core.hydro:3741
 									t0 = mem8[r_s1 + 8]
 									if t0 == 1 then
-										goto .L576
+										goto .L577
 									end
 									t0 = mem8[r_s1 + 8]
 									if t0 == 3 then
-										goto .L576
+										goto .L577
 									end
 									t0 = mem8[r_s1 + 8]
 									if t0 ~= 9 then
-										goto .L575
+										goto .L576
 									end
-									.L576:
-									// @loc core.hydro:3740
+									.L577:
+									// @loc core.hydro:3742
 									t0 = 2
 									mem8[r_s1 + 9] = t0
-									goto .L577
-									.L575:
-									// @loc core.hydro:3742
+									goto .L578
+									.L576:
+									// @loc core.hydro:3744
 									a0 := r_s0
 									a1 := r_s1
 									invoke _gc_mark_obj
-									.L577:
-									.L574:
+									.L578:
+									.L575:
 								end
-								.L572:
-								r_s2 += 1
-								goto .L571
 								.L573:
+								r_s2 += 1
+								goto .L572
+								.L574:
 							end
-							// @loc core.hydro:3750
+							// @loc core.hydro:3752
 							t0 = mem64[r_s0 + 184]
 							if t0 ~= 0 then
-								// @loc core.hydro:3751
+								// @loc core.hydro:3753
 								t0 = mem64[r_s0 + 184]
 								r_s4 := t0
-								// @loc core.hydro:3752
+								// @loc core.hydro:3754
 								t0 = 0
 								r_s3 := t0
 								t0 = mem32[r_s0 + 192]
 								mem64[stack + frame.e0] = t0
-								.L578:
+								.L579:
 								t1 = mem64[stack + frame.e0]
 								if r_s3 >=u t1 then
-									goto .L580
+									goto .L581
 								end
-								// @loc core.hydro:3753
+								// @loc core.hydro:3755
 								t0 := r_s3
 								t1 = 88
 								t0 *= t1
 								t1 := r_s4
 								t0 += t1
 								r_s1 := t0
-								// @loc core.hydro:3754
+								// @loc core.hydro:3756
 								t0 = mem64[r_s1]
 								if t0 == 0 then
-									goto .L581
+									goto .L582
 								end
 								t0 = mem64[r_s1]
 								t0 = mem8[t0 + 9]
 								if t0 ~= 0 then
-									goto .L581
+									goto .L582
 								end
-								// @loc core.hydro:3755
-								a0 := r_s0
-								t0 = mem64[r_s1]
-								a1 := t0
-								invoke _gc_mark_obj
-								.L581:
 								// @loc core.hydro:3757
-								t0 = mem64[r_s1 + 8]
-								if t0 == 0 then
-									goto .L582
-								end
-								t0 = mem64[r_s1 + 8]
-								t0 = mem8[t0 + 9]
-								if t0 ~= 0 then
-									goto .L582
-								end
-								// @loc core.hydro:3758
 								a0 := r_s0
-								t0 = mem64[r_s1 + 8]
+								t0 = mem64[r_s1]
 								a1 := t0
 								invoke _gc_mark_obj
 								.L582:
-								// @loc core.hydro:3760
-								t0 = mem64[r_s1 + 16]
+								// @loc core.hydro:3759
+								t0 = mem64[r_s1 + 8]
 								if t0 == 0 then
 									goto .L583
 								end
-								t0 = mem64[r_s1 + 16]
+								t0 = mem64[r_s1 + 8]
 								t0 = mem8[t0 + 9]
 								if t0 ~= 0 then
 									goto .L583
 								end
-								// @loc core.hydro:3761
+								// @loc core.hydro:3760
 								a0 := r_s0
-								t0 = mem64[r_s1 + 16]
+								t0 = mem64[r_s1 + 8]
 								a1 := t0
 								invoke _gc_mark_obj
 								.L583:
+								// @loc core.hydro:3762
+								t0 = mem64[r_s1 + 16]
+								if t0 == 0 then
+									goto .L584
+								end
+								t0 = mem64[r_s1 + 16]
+								t0 = mem8[t0 + 9]
+								if t0 ~= 0 then
+									goto .L584
+								end
 								// @loc core.hydro:3763
+								a0 := r_s0
+								t0 = mem64[r_s1 + 16]
+								a1 := t0
+								invoke _gc_mark_obj
+								.L584:
+								// @loc core.hydro:3765
 								t0 = mem64[r_s1 + 24]
 								r_s2 := t0
-								// @loc core.hydro:3764
+								// @loc core.hydro:3766
 								movi @t0, 18445336698825998336
 								if r_s2 >=u t0 then
-									// @loc core.hydro:3765
+									// @loc core.hydro:3767
 									t0 := r_s2
 									movi @t1, 281474976710655
 									t0 &= t1
 									r_s2 := t0
-									// @loc core.hydro:3766
+									// @loc core.hydro:3768
 									t0 := r_s2
 									if t0 == 0 then
-										goto .L584
-									end
-									t0 = mem8[r_s2 + 9]
-									if t0 ~= 0 then
-										goto .L584
-									end
-									// @loc core.hydro:3767
-									t0 = mem8[r_s2 + 8]
-									if t0 == 1 then
-										goto .L586
-									end
-									t0 = mem8[r_s2 + 8]
-									if t0 == 3 then
-										goto .L586
-									end
-									t0 = mem8[r_s2 + 8]
-									if t0 ~= 9 then
 										goto .L585
 									end
-									.L586:
-									// @loc core.hydro:3768
+									t0 = mem8[r_s2 + 9]
+									if t0 ~= 0 then
+										goto .L585
+									end
+									// @loc core.hydro:3769
+									t0 = mem8[r_s2 + 8]
+									if t0 == 1 then
+										goto .L587
+									end
+									t0 = mem8[r_s2 + 8]
+									if t0 == 3 then
+										goto .L587
+									end
+									t0 = mem8[r_s2 + 8]
+									if t0 ~= 9 then
+										goto .L586
+									end
+									.L587:
+									// @loc core.hydro:3770
 									t0 = 2
 									mem8[r_s2 + 9] = t0
-									goto .L587
-									.L585:
-									// @loc core.hydro:3770
+									goto .L588
+									.L586:
+									// @loc core.hydro:3772
 									a0 := r_s0
 									a1 := r_s2
 									invoke _gc_mark_obj
-									.L587:
-									.L584:
+									.L588:
+									.L585:
 								end
-								// @loc core.hydro:3774
+								// @loc core.hydro:3776
 								t0 = mem64[r_s1 + 32]
 								r_s2 := t0
-								// @loc core.hydro:3775
+								// @loc core.hydro:3777
 								movi @t0, 18445336698825998336
 								if r_s2 >=u t0 then
-									// @loc core.hydro:3776
+									// @loc core.hydro:3778
 									t0 := r_s2
 									movi @t1, 281474976710655
 									t0 &= t1
 									r_s2 := t0
-									// @loc core.hydro:3777
+									// @loc core.hydro:3779
 									t0 := r_s2
 									if t0 == 0 then
-										goto .L588
+										goto .L589
 									end
 									t0 = mem8[r_s2 + 9]
 									if t0 ~= 0 then
-										goto .L588
+										goto .L589
 									end
-									// @loc core.hydro:3778
+									// @loc core.hydro:3780
 									t0 = mem8[r_s2 + 8]
 									if t0 == 1 then
-										goto .L590
+										goto .L591
 									end
 									t0 = mem8[r_s2 + 8]
 									if t0 == 3 then
-										goto .L590
+										goto .L591
 									end
 									t0 = mem8[r_s2 + 8]
 									if t0 ~= 9 then
-										goto .L589
+										goto .L590
 									end
-									.L590:
-									// @loc core.hydro:3779
+									.L591:
+									// @loc core.hydro:3781
 									t0 = 2
 									mem8[r_s2 + 9] = t0
-									goto .L591
-									.L589:
-									// @loc core.hydro:3781
+									goto .L592
+									.L590:
+									// @loc core.hydro:3783
 									a0 := r_s0
 									a1 := r_s2
 									invoke _gc_mark_obj
-									.L591:
-									.L588:
+									.L592:
+									.L589:
 								end
-								// @loc core.hydro:3785
+								// @loc core.hydro:3787
 								t0 = mem64[r_s1 + 40]
 								if t0 == 0 then
-									goto .L592
+									goto .L593
 								end
 								t0 = mem64[r_s1 + 40]
 								t0 = mem8[t0 + 9]
 								if t0 ~= 0 then
-									goto .L592
+									goto .L593
 								end
-								// @loc core.hydro:3786
+								// @loc core.hydro:3788
 								a0 := r_s0
 								t0 = mem64[r_s1 + 40]
 								a1 := t0
 								invoke _gc_mark_obj
-								.L592:
-								.L579:
-								r_s3 += 1
-								goto .L578
+								.L593:
 								.L580:
+								r_s3 += 1
+								goto .L579
+								.L581:
 							end
-							// @loc core.hydro:3792
+							// @loc core.hydro:3794
 							t0 = mem64[r_s0 + 200]
 							if t0 ~= 0 then
-								// @loc core.hydro:3793
+								// @loc core.hydro:3795
 								t0 = mem64[r_s0 + 200]
 								r_s3 := t0
-								// @loc core.hydro:3794
+								// @loc core.hydro:3796
 								t0 = 0
 								r_s2 := t0
 								t0 = mem32[r_s0 + 208]
 								mem64[stack + frame.e0] = t0
-								.L593:
+								.L594:
 								t1 = mem64[stack + frame.e0]
 								if r_s2 >=u t1 then
-									goto .L595
+									goto .L596
 								end
-								// @loc core.hydro:3795
+								// @loc core.hydro:3797
 								t0 := r_s2
 								t0 <<= 4
 								t1 := r_s3
 								t0 += t1
 								t0 = mem64[t0 + 8]
 								r_s1 := t0
-								// @loc core.hydro:3796
+								// @loc core.hydro:3798
 								movi @t0, 18445336698825998336
 								if r_s1 >=u t0 then
-									// @loc core.hydro:3797
+									// @loc core.hydro:3799
 									t0 := r_s1
 									movi @t1, 281474976710655
 									t0 &= t1
 									r_s1 := t0
-									// @loc core.hydro:3798
+									// @loc core.hydro:3800
 									t0 := r_s1
 									if t0 == 0 then
-										goto .L596
+										goto .L597
 									end
 									t0 = mem8[r_s1 + 9]
 									if t0 ~= 0 then
-										goto .L596
+										goto .L597
 									end
-									// @loc core.hydro:3799
+									// @loc core.hydro:3801
 									t0 = mem8[r_s1 + 8]
 									if t0 == 1 then
-										goto .L598
+										goto .L599
 									end
 									t0 = mem8[r_s1 + 8]
 									if t0 == 3 then
-										goto .L598
+										goto .L599
 									end
 									t0 = mem8[r_s1 + 8]
 									if t0 ~= 9 then
-										goto .L597
+										goto .L598
 									end
-									.L598:
-									// @loc core.hydro:3800
+									.L599:
+									// @loc core.hydro:3802
 									t0 = 2
 									mem8[r_s1 + 9] = t0
-									goto .L599
-									.L597:
-									// @loc core.hydro:3802
+									goto .L600
+									.L598:
+									// @loc core.hydro:3804
 									a0 := r_s0
 									a1 := r_s1
 									invoke _gc_mark_obj
-									.L599:
-									.L596:
+									.L600:
+									.L597:
 								end
-								.L594:
-								r_s2 += 1
-								goto .L593
 								.L595:
-							end
-							// @loc core.hydro:3810
-							t0 = mem64[r_s0 + 512]
-							r_s1 := t0
-							// @loc core.hydro:3811
-							.L600:
-							t0 := r_s1
-							if t0 == 0 then
-								goto .L601
+								r_s2 += 1
+								goto .L594
+								.L596:
 							end
 							// @loc core.hydro:3812
+							t0 = mem64[r_s0 + 512]
+							r_s1 := t0
+							// @loc core.hydro:3813
+							.L601:
+							t0 := r_s1
+							if t0 == 0 then
+								goto .L602
+							end
+							// @loc core.hydro:3814
 							t0 = mem64[r_s1 + 8]
 							mem64[stack + frame.e0] = t0
 							movi @t1, 18445336698825998336
@@ -16318,187 +16343,187 @@ struct JsFinRegData, layout=c
 								t0 &= t1
 								mem64[stack + frame.e1] = t0
 								if t0 == 0 then
-									goto .L603
+									goto .L604
 								end
 								t0 = mem64[stack + frame.e1]
 								t0 = mem8[t0 + 9]
 								if t0 ~= 0 then
-									goto .L603
+									goto .L604
 								end
 								t0 = mem64[stack + frame.e1]
 								t0 = mem8[t0 + 8]
 								if t0 == 1 then
-									goto .L605
+									goto .L606
 								end
 								t0 = mem64[stack + frame.e1]
 								t0 = mem8[t0 + 8]
 								if t0 == 3 then
-									goto .L605
+									goto .L606
 								end
 								t0 = mem64[stack + frame.e1]
 								t0 = mem8[t0 + 8]
 								if t0 ~= 9 then
-									goto .L604
+									goto .L605
 								end
-								.L605:
+								.L606:
 								t0 = mem64[stack + frame.e1]
 								t0 += 9
 								t1 := t0
 								t0 = 2
 								mem8[t1] = t0
-								goto .L606
-								.L604:
+								goto .L607
+								.L605:
 								a0 := r_s0
 								a1 = mem64[stack + frame.e1]
 								invoke _gc_mark_obj
-								.L606:
-								.L603:
+								.L607:
+								.L604:
 							end
-							.L602:
-							// @loc core.hydro:3813
+							.L603:
+							// @loc core.hydro:3815
 							a0 := r_s0
 							t0 = mem64[r_s1 + 16]
 							a1 := t0
 							invoke _gc_mark_val
-							// @loc core.hydro:3814
+							// @loc core.hydro:3816
 							a0 := r_s0
 							t0 = mem64[r_s1 + 24]
 							a1 := t0
 							invoke _gc_mark_val
-							// @loc core.hydro:3815
+							// @loc core.hydro:3817
 							a0 := r_s0
 							t0 = mem64[r_s1 + 32]
 							a1 := t0
 							invoke _gc_mark_val
-							// @loc core.hydro:3816
+							// @loc core.hydro:3818
 							t0 = mem64[r_s1]
 							r_s1 := t0
-							goto .L600
-							.L601:
-							// @loc core.hydro:3820
+							goto .L601
+							.L602:
+							// @loc core.hydro:3822
 							t0 = mem64[r_s0 + 680]
 							if t0 ~= 0 then
-								// @loc core.hydro:3821
+								// @loc core.hydro:3823
 								t0 = mem64[r_s0 + 680]
 								r_s1 := t0
-								// @loc core.hydro:3822
+								// @loc core.hydro:3824
 								a0 := r_s0
 								t0 = mem64[r_s1 + 168]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:3823
+								// @loc core.hydro:3825
 								a0 := r_s0
 								t0 = mem64[r_s1 + 376]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:3824
+								// @loc core.hydro:3826
 								a0 := r_s0
 								t0 = mem64[r_s1 + 384]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:3825
+								// @loc core.hydro:3827
 								a0 := r_s0
 								t0 = mem64[r_s1 + 392]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:3826
+								// @loc core.hydro:3828
 								a0 := r_s0
 								t0 = mem64[r_s1 + 400]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:3827
+								// @loc core.hydro:3829
 								a0 := r_s0
 								t0 = mem64[r_s1 + 408]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:3828
+								// @loc core.hydro:3830
 								a0 := r_s0
 								t0 = mem64[r_s1 + 416]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:3829
+								// @loc core.hydro:3831
 								a0 := r_s0
 								t0 = mem64[r_s1 + 424]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:3830
+								// @loc core.hydro:3832
 								a0 := r_s0
 								t0 = mem64[r_s1 + 432]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:3831
+								// @loc core.hydro:3833
 								a0 := r_s0
 								t0 = mem64[r_s1 + 440]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:3832
+								// @loc core.hydro:3834
 								a0 := r_s0
 								t0 = mem64[r_s1 + 448]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:3833
+								// @loc core.hydro:3835
 								a0 := r_s0
 								t0 = mem64[r_s1 + 456]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:3834
+								// @loc core.hydro:3836
 								a0 := r_s0
 								t0 = mem64[r_s1 + 464]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:3835
+								// @loc core.hydro:3837
 								a0 := r_s0
 								t0 = mem64[r_s1 + 472]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:3836
+								// @loc core.hydro:3838
 								a0 := r_s0
 								t0 = mem64[r_s1 + 480]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:3837
+								// @loc core.hydro:3839
 								a0 := r_s0
 								t0 = mem64[r_s1 + 488]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:3838
+								// @loc core.hydro:3840
 								a0 := r_s0
 								t0 = mem64[r_s1 + 496]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:3839
+								// @loc core.hydro:3841
 								a0 := r_s0
 								t0 = mem64[r_s1 + 504]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:3840
+								// @loc core.hydro:3842
 								a0 := r_s0
 								t0 = mem64[r_s1 + 512]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:3841
+								// @loc core.hydro:3843
 								a0 := r_s0
 								t0 = mem64[r_s1 + 520]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:3842
+								// @loc core.hydro:3844
 								a0 := r_s0
 								t0 = mem64[r_s1 + 528]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:3843
+								// @loc core.hydro:3845
 								a0 := r_s0
 								t0 = mem64[r_s1 + 536]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:3844
+								// @loc core.hydro:3846
 								t0 = 0
 								r_s2 := t0
-								.L607:
+								.L608:
 								if r_s2 >=u 8 then
-									goto .L609
+									goto .L610
 								end
-								// @loc core.hydro:3845
+								// @loc core.hydro:3847
 								a0 := r_s0
 								t0 := r_s1
 								t0 += 544
@@ -16510,18 +16535,18 @@ struct JsFinRegData, layout=c
 								t0 = mem64[t0]
 								a1 := t0
 								invoke _gc_mark_obj
-								.L608:
-								r_s2 += 1
-								goto .L607
 								.L609:
-								// @loc core.hydro:3847
+								r_s2 += 1
+								goto .L608
+								.L610:
+								// @loc core.hydro:3849
 								t0 = 0
 								r_s2 := t0
-								.L610:
+								.L611:
 								if r_s2 >=u 8 then
-									goto .L612
+									goto .L613
 								end
-								// @loc core.hydro:3848
+								// @loc core.hydro:3850
 								a0 := r_s0
 								t0 := r_s1
 								t0 += 184
@@ -16533,7 +16558,7 @@ struct JsFinRegData, layout=c
 								t0 = mem64[t0]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:3849
+								// @loc core.hydro:3851
 								a0 := r_s0
 								t0 := r_s1
 								t0 += 248
@@ -16545,7 +16570,7 @@ struct JsFinRegData, layout=c
 								t0 = mem64[t0]
 								a1 := t0
 								invoke _gc_mark_obj
-								// @loc core.hydro:3850
+								// @loc core.hydro:3852
 								a0 := r_s0
 								t0 := r_s1
 								t0 += 312
@@ -16557,58 +16582,58 @@ struct JsFinRegData, layout=c
 								t0 = mem64[t0]
 								a1 := t0
 								invoke _gc_mark_obj
-								.L611:
-								r_s2 += 1
-								goto .L610
 								.L612:
-								// @loc core.hydro:3852
+								r_s2 += 1
+								goto .L611
+								.L613:
+								// @loc core.hydro:3854
 								t0 = mem64[r_s1 + 160]
 								if t0 ~= 0 then
-									// @loc core.hydro:3853
+									// @loc core.hydro:3855
 									t0 = mem64[r_s1 + 160]
 									r_s4 := t0
-									// @loc core.hydro:3854
+									// @loc core.hydro:3856
 									t0 = 0
 									r_s3 := t0
-									.L613:
+									.L614:
 									if r_s3 >=u 128 then
-										goto .L615
-									end
-									// @loc core.hydro:3855
-									t0 = mem64[r_s4 + r_s3 * 8]
-									r_s2 := t0
-									// @loc core.hydro:3856
-									t0 := r_s2
-									if t0 == 0 then
-										goto .L616
-									end
-									t0 = mem8[r_s2 + 9]
-									if t0 ~= 0 then
 										goto .L616
 									end
 									// @loc core.hydro:3857
+									t0 = mem64[r_s4 + r_s3 * 8]
+									r_s2 := t0
+									// @loc core.hydro:3858
+									t0 := r_s2
+									if t0 == 0 then
+										goto .L617
+									end
+									t0 = mem8[r_s2 + 9]
+									if t0 ~= 0 then
+										goto .L617
+									end
+									// @loc core.hydro:3859
 									t0 = 2
 									mem8[r_s2 + 9] = t0
-									.L616:
-									.L614:
-									r_s3 += 1
-									goto .L613
+									.L617:
 									.L615:
+									r_s3 += 1
+									goto .L614
+									.L616:
 								end
-								// @loc core.hydro:3861
+								// @loc core.hydro:3863
 								t0 = mem64[r_s1]
 								if t0 ~= 0 then
-									// @loc core.hydro:3862
+									// @loc core.hydro:3864
 									t0 = 0
 									r_s4 := t0
 									t0 = mem32[r_s1 + 8]
 									mem64[stack + frame.e0] = t0
-									.L617:
+									.L618:
 									t1 = mem64[stack + frame.e0]
 									if r_s4 >=u t1 then
-										goto .L619
+										goto .L620
 									end
-									// @loc core.hydro:3863
+									// @loc core.hydro:3865
 									t0 = mem64[r_s1]
 									mem64[stack + frame.e1] = t0
 									t0 := r_s4
@@ -16617,58 +16642,58 @@ struct JsFinRegData, layout=c
 									t1 = mem64[stack + frame.e1]
 									t0 += t1
 									r_s3 := t0
-									// @loc core.hydro:3864
+									// @loc core.hydro:3866
 									t0 = mem32[r_s3 + 4]
 									if t0 ~= 0 then
-										// @loc core.hydro:3865
+										// @loc core.hydro:3867
 										a0 := r_s0
 										t0 = mem64[r_s3 + 32]
 										a1 := t0
 										invoke _gc_mark_val
-										// @loc core.hydro:3866
+										// @loc core.hydro:3868
 										t0 = mem64[r_s3 + 40]
 										if t0 ~= 0 then
-											// @loc core.hydro:3867
+											// @loc core.hydro:3869
 											t0 = 0
 											r_s2 := t0
 											t0 = mem32[r_s3 + 12]
 											mem64[stack + frame.e1] = t0
-											.L620:
+											.L621:
 											t1 = mem64[stack + frame.e1]
 											if r_s2 >=u t1 then
-												goto .L622
+												goto .L623
 											end
-											// @loc core.hydro:3868
+											// @loc core.hydro:3870
 											a0 := r_s0
 											t0 = mem64[r_s3 + 40]
 											t0 = mem64[t0 + r_s2 * 8]
 											a1 := t0
 											invoke _gc_mark_val
-											.L621:
-											r_s2 += 1
-											goto .L620
 											.L622:
+											r_s2 += 1
+											goto .L621
+											.L623:
 										end
 									end
-									.L618:
-									r_s4 += 1
-									goto .L617
 									.L619:
+									r_s4 += 1
+									goto .L618
+									.L620:
 								end
-								// @loc core.hydro:3874
+								// @loc core.hydro:3876
 								t0 = mem64[r_s1 + 120]
 								if t0 ~= 0 then
-									// @loc core.hydro:3875
+									// @loc core.hydro:3877
 									t0 = 0
 									r_s3 := t0
 									t0 = mem32[r_s1 + 128]
 									mem64[stack + frame.e0] = t0
-									.L623:
+									.L624:
 									t1 = mem64[stack + frame.e0]
 									if r_s3 >=u t1 then
-										goto .L625
+										goto .L626
 									end
-									// @loc core.hydro:3876
+									// @loc core.hydro:3878
 									t0 = mem64[r_s1 + 120]
 									mem64[stack + frame.e1] = t0
 									t0 := r_s3
@@ -16677,42 +16702,42 @@ struct JsFinRegData, layout=c
 									t1 = mem64[stack + frame.e1]
 									t0 += t1
 									r_s2 := t0
-									// @loc core.hydro:3877
+									// @loc core.hydro:3879
 									t0 = mem32[r_s2]
 									if t0 ~= 0 then
-										// @loc core.hydro:3878
+										// @loc core.hydro:3880
 										a0 := r_s0
 										t0 = mem64[r_s2 + 32]
 										a1 := t0
 										invoke _gc_mark_obj
-										// @loc core.hydro:3879
+										// @loc core.hydro:3881
 										a0 := r_s0
 										t0 = mem64[r_s2 + 40]
 										a1 := t0
 										invoke _gc_mark_val
 									end
-									.L624:
-									r_s3 += 1
-									goto .L623
 									.L625:
+									r_s3 += 1
+									goto .L624
+									.L626:
 								end
 							end
-							.L547:
+							.L548:
 						end
 						ret
 					end
 
-				// @hydro-local _gc_sweep_weak_tables vm *VmState core.hydro 3886 1 3 0 8 7
-				// @hydro-local _gc_sweep_weak_tables is_minor bool core.hydro 3886 1 1 0 1 7
-				// @hydro-local _gc_sweep_weak_tables ts *TimerState core.hydro 3888 1 0 0 8 6
-				// @hydro-local _gc_sweep_weak_tables mc *MegaEntry core.hydro 3898 1 4 0 8 6
-				// @hydro-local _gc_sweep_weak_tables i u64 core.hydro 3899 1 2 0 8 4
-				// @hydro-local _gc_sweep_weak_tables me *MegaEntry core.hydro 3900 1 0 0 8 6
-				// @hydro-local _gc_sweep_weak_tables dead bool core.hydro 3902 1 1 0 1 6
-				// @hydro-local _gc_sweep_weak_tables tbl *ShapeTable core.hydro 3919 1 1 0 8 6
-				// @hydro-local _gc_sweep_weak_tables dlim u32 core.hydro 3920 1 2 0 4 6
-				// @hydro-local _gc_sweep_weak_tables i u64 core.hydro 3924 1 0 0 8 4
-				// @loc core.hydro:3886
+				// @hydro-local _gc_sweep_weak_tables vm *VmState core.hydro 3888 1 3 0 8 7
+				// @hydro-local _gc_sweep_weak_tables is_minor bool core.hydro 3888 1 1 0 1 7
+				// @hydro-local _gc_sweep_weak_tables ts *TimerState core.hydro 3890 1 0 0 8 6
+				// @hydro-local _gc_sweep_weak_tables mc *MegaEntry core.hydro 3900 1 4 0 8 6
+				// @hydro-local _gc_sweep_weak_tables i u64 core.hydro 3901 1 2 0 8 4
+				// @hydro-local _gc_sweep_weak_tables me *MegaEntry core.hydro 3902 1 0 0 8 6
+				// @hydro-local _gc_sweep_weak_tables dead bool core.hydro 3904 1 1 0 1 6
+				// @hydro-local _gc_sweep_weak_tables tbl *ShapeTable core.hydro 3921 1 1 0 8 6
+				// @hydro-local _gc_sweep_weak_tables dlim u32 core.hydro 3922 1 2 0 4 6
+				// @hydro-local _gc_sweep_weak_tables i u64 core.hydro 3926 1 0 0 8 4
+				// @loc core.hydro:3888
 				align 4
 				_gc_sweep_weak_tables:
 					do
@@ -16723,159 +16748,159 @@ struct JsFinRegData, layout=c
 						frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64), align 16
 							r_s3 := a0
 							r_s1 := a1
-							// @loc core.hydro:3888
+							// @loc core.hydro:3890
 							t0 = mem64[r_s3 + 680]
 							r_s0 := t0
-							// @loc core.hydro:3889
+							// @loc core.hydro:3891
 							if r_s1 == 0 then
-								goto .L628
+								goto .L629
 							end
 							t0 := r_s0
 							if t0 == 0 then
-								goto .L628
+								goto .L629
 							end
 							t0 = mem8[r_s0 + 838]
 							if t0 == 0 then
-								goto .L627
+								goto .L628
 							end
-							.L628:
-							// @loc core.hydro:3890
+							.L629:
+							// @loc core.hydro:3892
 							a0 := r_s3
 							invoke _intern_sweep
-							// @loc core.hydro:3891
+							// @loc core.hydro:3893
 							t0 := r_s0
 							if t0 ~= 0 then
-								// @loc core.hydro:3892
+								// @loc core.hydro:3894
 								t0 = 0
 								mem8[r_s0 + 838] = t0
 							end
-							.L627:
-							// @loc core.hydro:3897
+							.L628:
+							// @loc core.hydro:3899
 							t0 = mem64[r_s3 + 680]
 							if t0 == 0 then
-								goto .L629
+								goto .L630
 							end
 							t0 = mem64[r_s3 + 680]
 							t0 = mem64[t0 + 624]
 							if t0 == 0 then
-								goto .L629
+								goto .L630
 							end
-							// @loc core.hydro:3898
+							// @loc core.hydro:3900
 							t0 = mem64[r_s3 + 680]
 							t0 = mem64[t0 + 624]
 							r_s4 := t0
-							// @loc core.hydro:3899
+							// @loc core.hydro:3901
 							t0 = 0
 							r_s2 := t0
 							t0 = 2048
 							mem64[stack + frame.e0] = t0
-							.L630:
+							.L631:
 							t1 = mem64[stack + frame.e0]
 							if r_s2 >=u t1 then
-								goto .L632
+								goto .L633
 							end
-							// @loc core.hydro:3900
+							// @loc core.hydro:3902
 							t0 := r_s2
 							t0 <<= 5
 							t1 := r_s4
 							t0 += t1
 							r_s0 := t0
-							// @loc core.hydro:3901
+							// @loc core.hydro:3903
 							t0 = mem32[r_s0]
 							if t0 ~= 0 then
-								// @loc core.hydro:3902
-								r_s1 = 0
-								// @loc core.hydro:3903
-								t0 = mem64[r_s0 + 16]
-								movi @t1, 18445336698825998336
-								if t0 <u t1 then
-									goto .L633
-								end
-								t0 = mem64[r_s0 + 16]
-								movi @t1, 281474976710655
-								t0 &= t1
-								t0 = mem8[t0 + 9]
-								if t0 ~= 0 then
-									goto .L633
-								end
 								// @loc core.hydro:3904
-								r_s1 = 1
-								goto .L634
-								.L633:
+								r_s1 = 0
 								// @loc core.hydro:3905
-								t0 = mem32[r_s0 + 4]
-								t1 = 65535
-								if t0 ~= t1 then
-									goto .L635
-								end
-								t0 = mem64[r_s0 + 24]
+								t0 = mem64[r_s0 + 16]
 								movi @t1, 18445336698825998336
 								if t0 <u t1 then
-									goto .L635
+									goto .L634
 								end
-								t0 = mem64[r_s0 + 24]
+								t0 = mem64[r_s0 + 16]
 								movi @t1, 281474976710655
 								t0 &= t1
 								t0 = mem8[t0 + 9]
 								if t0 ~= 0 then
-									goto .L635
+									goto .L634
 								end
 								// @loc core.hydro:3906
 								r_s1 = 1
-								.L635:
+								goto .L635
 								.L634:
+								// @loc core.hydro:3907
+								t0 = mem32[r_s0 + 4]
+								t1 = 65535
+								if t0 ~= t1 then
+									goto .L636
+								end
+								t0 = mem64[r_s0 + 24]
+								movi @t1, 18445336698825998336
+								if t0 <u t1 then
+									goto .L636
+								end
+								t0 = mem64[r_s0 + 24]
+								movi @t1, 281474976710655
+								t0 &= t1
+								t0 = mem8[t0 + 9]
+								if t0 ~= 0 then
+									goto .L636
+								end
 								// @loc core.hydro:3908
+								r_s1 = 1
+								.L636:
+								.L635:
+								// @loc core.hydro:3910
 								if r_s1 ~= 0 then
-									// @loc core.hydro:3909
+									// @loc core.hydro:3911
 									t0 = 0
 									mem32[r_s0] = t0
-									// @loc core.hydro:3910
+									// @loc core.hydro:3912
 									t0 = 0
 									mem64[r_s0 + 16] = t0
-									// @loc core.hydro:3911
+									// @loc core.hydro:3913
 									t0 = 0
 									mem64[r_s0 + 24] = t0
 								end
 							end
-							.L631:
-							r_s2 += 1
-							goto .L630
 							.L632:
-							.L629:
-							// @loc core.hydro:3918
+							r_s2 += 1
+							goto .L631
+							.L633:
+							.L630:
+							// @loc core.hydro:3920
 							t0 = mem64[r_s3 + 688]
 							if t0 == 0 then
-								goto .L636
+								goto .L637
 							end
 							t0 = mem64[r_s3 + 688]
 							t0 = mem64[t0 + 8]
 							if t0 == 0 then
-								goto .L636
+								goto .L637
 							end
-							// @loc core.hydro:3919
+							// @loc core.hydro:3921
 							t0 = mem64[r_s3 + 688]
 							r_s1 := t0
-							// @loc core.hydro:3920
+							// @loc core.hydro:3922
 							t0 = mem32[r_s3 + 696]
 							r_s2 := t0
-							// @loc core.hydro:3921
+							// @loc core.hydro:3923
 							t0 = mem32[r_s1 + 24]
 							if r_s2 >u t0 then
-								// @loc core.hydro:3922
+								// @loc core.hydro:3924
 								t0 = mem32[r_s1 + 24]
 								r_s2 := t0
 							end
-							// @loc core.hydro:3924
+							// @loc core.hydro:3926
 							t0 = 0
 							r_s0 := t0
 							t0 := r_s2
 							mem64[stack + frame.e0] = t0
-							.L637:
+							.L638:
 							t1 = mem64[stack + frame.e0]
 							if r_s0 >=u t1 then
-								goto .L639
+								goto .L640
 							end
-							// @loc core.hydro:3925
+							// @loc core.hydro:3927
 							t0 = mem64[r_s1 + 8]
 							mem64[stack + frame.e1] = t0
 							t0 := r_s0
@@ -16886,37 +16911,38 @@ struct JsFinRegData, layout=c
 							t1 := t0
 							t0 = 0
 							mem8[t1] = t0
-							.L638:
-							r_s0 += 1
-							goto .L637
 							.L639:
-							.L636:
-							.L626:
+							r_s0 += 1
+							goto .L638
+							.L640:
+							.L637:
+							.L627:
 						end
 						ret
 					end
 
-				// @hydro-local _gc_sweep_young_and_promote vm *VmState core.hydro 3930 0 0 16 8 3
-				// @hydro-local _gc_sweep_young_and_promote ts_sw *TimerState core.hydro 3931 0 0 24 8 2
-				// @hydro-local _gc_sweep_young_and_promote cur *GcHeader core.hydro 3932 1 0 0 8 6
-				// @hydro-local _gc_sweep_young_and_promote prev *GcHeader core.hydro 3934 1 2 0 8 6
-				// @hydro-local _gc_sweep_young_and_promote nx *GcHeader core.hydro 3936 1 1 0 8 6
-				// @hydro-local _gc_sweep_young_and_promote old_head *GcHeader core.hydro 3954 0 0 32 8 2
-				// @hydro-local _gc_sweep_young_and_promote bytes_freed u64 core.hydro 3955 1 1 0 8 6
-				// @hydro-local _gc_sweep_young_and_promote fb_added u64 core.hydro 3956 1 4 0 8 6
-				// @hydro-local _gc_sweep_young_and_promote fb8_head u64 core.hydro 3959 0 0 40 8 2
-				// @hydro-local _gc_sweep_young_and_promote fb8_tail u64 core.hydro 3960 0 0 48 8 2
-				// @hydro-local _gc_sweep_young_and_promote fb9_head u64 core.hydro 3961 0 0 56 8 2
-				// @hydro-local _gc_sweep_young_and_promote fb9_tail u64 core.hydro 3962 0 0 64 8 2
-				// @hydro-local _gc_sweep_young_and_promote nx *GcHeader core.hydro 3964 0 0 72 8 2
-				// @hydro-local _gc_sweep_young_and_promote kind u8 core.hydro 3966 1 3 0 1 6
-				// @hydro-local _gc_sweep_young_and_promote fast_freed bool core.hydro 3967 1 2 0 1 6
-				// @hydro-local _gc_sweep_young_and_promote o *JsObject core.hydro 3970 0 0 80 8 2
-				// @hydro-local _gc_sweep_young_and_promote blk *BlockHeader core.hydro 3989 1 2 0 8 6
-				// @hydro-local _gc_sweep_young_and_promote sz u64 core.hydro 3990 1 3 0 8 6
-				// @hydro-local _gc_sweep_young_and_promote idx u64 core.hydro 4008 0 0 88 8 2
-				// @hydro-local _gc_sweep_young_and_promote pnext *u64 core.hydro 4009 0 0 96 8 2
-				// @loc core.hydro:3930
+				// @hydro-local _gc_sweep_young_and_promote vm *VmState core.hydro 3932 0 0 16 8 3
+				// @hydro-local _gc_sweep_young_and_promote ts_sw *TimerState core.hydro 3933 0 0 24 8 2
+				// @hydro-local _gc_sweep_young_and_promote cur *GcHeader core.hydro 3934 1 0 0 8 6
+				// @hydro-local _gc_sweep_young_and_promote prev *GcHeader core.hydro 3936 1 2 0 8 6
+				// @hydro-local _gc_sweep_young_and_promote nx *GcHeader core.hydro 3938 1 1 0 8 6
+				// @hydro-local _gc_sweep_young_and_promote old_head *GcHeader core.hydro 3956 0 0 32 8 2
+				// @hydro-local _gc_sweep_young_and_promote bytes_freed u64 core.hydro 3957 1 1 0 8 6
+				// @hydro-local _gc_sweep_young_and_promote fb_added u64 core.hydro 3958 1 4 0 8 6
+				// @hydro-local _gc_sweep_young_and_promote fb8_head u64 core.hydro 3961 0 0 40 8 2
+				// @hydro-local _gc_sweep_young_and_promote fb8_tail u64 core.hydro 3962 0 0 48 8 2
+				// @hydro-local _gc_sweep_young_and_promote fb9_head u64 core.hydro 3963 0 0 56 8 2
+				// @hydro-local _gc_sweep_young_and_promote fb9_tail u64 core.hydro 3964 0 0 64 8 2
+				// @hydro-local _gc_sweep_young_and_promote nx *GcHeader core.hydro 3966 0 0 72 8 2
+				// @hydro-local _gc_sweep_young_and_promote kind u8 core.hydro 3968 1 3 0 1 6
+				// @hydro-local _gc_sweep_young_and_promote fast_freed bool core.hydro 3969 1 2 0 1 6
+				// @hydro-local _gc_sweep_young_and_promote o *JsObject core.hydro 3972 0 0 80 8 2
+				// @hydro-local _gc_sweep_young_and_promote o *JsObject core.hydro 3977 0 0 88 8 2
+				// @hydro-local _gc_sweep_young_and_promote blk *BlockHeader core.hydro 3996 1 2 0 8 6
+				// @hydro-local _gc_sweep_young_and_promote sz u64 core.hydro 3997 1 3 0 8 6
+				// @hydro-local _gc_sweep_young_and_promote idx u64 core.hydro 4015 0 0 96 8 2
+				// @hydro-local _gc_sweep_young_and_promote pnext *u64 core.hydro 4016 0 0 104 8 2
+				// @loc core.hydro:3932
 				align 4
 				_gc_sweep_young_and_promote:
 					do
@@ -16924,119 +16950,119 @@ struct JsFinRegData, layout=c
 						let r0 @ abi.ret0, r1 @ abi.ret1
 						let t0 @ abi.t0, t1 @ abi.t1
 						let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-						frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, l0: u64, l1: u64, l5: u64, l8: u64, l9: u64, l10: u64, l11: u64, l12: u64, l15: u64, l18: u64, l19: u64), align 16
+						frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, l0: u64, l1: u64, l5: u64, l8: u64, l9: u64, l10: u64, l11: u64, l12: u64, l15: u64, l16: u64, l19: u64, l20: u64), align 16
 							mem64[stack + frame.l0] = a0
-							// @loc core.hydro:3931
+							// @loc core.hydro:3933
 							t0 := a0
 							t0 = mem64[t0 + 680]
 							mem64[stack + frame.l1] = t0
-							// @loc core.hydro:3932
+							// @loc core.hydro:3934
 							t0 = mem64[stack + frame.l0]
 							t0 = mem64[t0 + 72]
 							r_s0 := t0
-							// @loc core.hydro:3933
+							// @loc core.hydro:3935
 							t0 = mem64[stack + frame.l1]
 							if t0 == 0 then
-								// @loc core.hydro:3934
+								// @loc core.hydro:3936
 								t0 = 0
 								r_s2 := t0
-								// @loc core.hydro:3935
-								.L641:
+								// @loc core.hydro:3937
+								.L642:
 								t0 := r_s0
 								if t0 == 0 then
-									goto .L642
+									goto .L643
 								end
-								// @loc core.hydro:3936
+								// @loc core.hydro:3938
 								t0 = mem64[r_s0]
 								r_s1 := t0
-								// @loc core.hydro:3937
+								// @loc core.hydro:3939
 								t0 = mem8[r_s0 + 9]
 								if t0 == 0 then
-									// @loc core.hydro:3938
+									// @loc core.hydro:3940
 									t0 := r_s2
 									if t0 ~= 0 then
-										// @loc core.hydro:3939
+										// @loc core.hydro:3941
 										t0 := r_s1
 										mem64[r_s2] = t0
 									else
-										// @loc core.hydro:3941
+										// @loc core.hydro:3943
 										t0 = mem64[stack + frame.l0]
 										t0 += 72
 										t1 := t0
 										t0 := r_s1
 										mem64[t1] = t0
 									end
-									// @loc core.hydro:3943
+									// @loc core.hydro:3945
 									a0 = mem64[stack + frame.l0]
 									a1 := r_s0
 									invoke _gc_free_obj
 								else
-									// @loc core.hydro:3945
+									// @loc core.hydro:3947
 									t0 = 0
 									mem8[r_s0 + 9] = t0
-									// @loc core.hydro:3946
+									// @loc core.hydro:3948
 									r_s2 := r_s0
 								end
-								// @loc core.hydro:3948
-								r_s0 := r_s1
-								goto .L641
-								.L642:
 								// @loc core.hydro:3950
-								goto .L640
+								r_s0 := r_s1
+								goto .L642
+								.L643:
+								// @loc core.hydro:3952
+								goto .L641
 							end
-							// @loc core.hydro:3953
+							// @loc core.hydro:3955
 							t0 = mem64[stack + frame.l0]
 							t0 += 72
 							mem64[stack + frame.e0] = t0
 							t0 = 0
 							t1 = mem64[stack + frame.e0]
 							mem64[t1] = t0
-							// @loc core.hydro:3954
+							// @loc core.hydro:3956
 							t0 = mem64[stack + frame.l1]
 							t0 = mem64[t0 + 800]
 							mem64[stack + frame.l5] = t0
-							// @loc core.hydro:3955
+							// @loc core.hydro:3957
 							r_s1 = 0
-							// @loc core.hydro:3956
+							// @loc core.hydro:3958
 							r_s4 = 0
-							// @loc core.hydro:3959
-							t0 = 0
-							mem64[stack + frame.l8] = t0
-							// @loc core.hydro:3960
-							t0 = 0
-							mem64[stack + frame.l9] = t0
 							// @loc core.hydro:3961
 							t0 = 0
-							mem64[stack + frame.l10] = t0
+							mem64[stack + frame.l8] = t0
 							// @loc core.hydro:3962
 							t0 = 0
-							mem64[stack + frame.l11] = t0
+							mem64[stack + frame.l9] = t0
 							// @loc core.hydro:3963
-							.L643:
+							t0 = 0
+							mem64[stack + frame.l10] = t0
+							// @loc core.hydro:3964
+							t0 = 0
+							mem64[stack + frame.l11] = t0
+							// @loc core.hydro:3965
+							.L644:
 							t0 := r_s0
 							if t0 == 0 then
-								goto .L644
+								goto .L645
 							end
-							// @loc core.hydro:3964
+							// @loc core.hydro:3966
 							t0 = mem64[r_s0]
 							mem64[stack + frame.l12] = t0
-							// @loc core.hydro:3965
+							// @loc core.hydro:3967
 							t0 = mem8[r_s0 + 9]
 							if t0 == 0 then
-								// @loc core.hydro:3966
+								// @loc core.hydro:3968
 								t0 = mem8[r_s0 + 8]
 								r_s3 := t0
-								// @loc core.hydro:3967
+								// @loc core.hydro:3969
 								r_s2 = 0
-								// @loc core.hydro:3968
+								// @loc core.hydro:3970
 								if r_s3 == 4 then
-									// @loc core.hydro:3969
+									// @loc core.hydro:3971
 									t0 = mem32[r_s0 + 12]
 									if t0 == 0 then
-										// @loc core.hydro:3970
+										// @loc core.hydro:3972
 										t0 := r_s0
 										mem64[stack + frame.l15] = t0
-										// @loc core.hydro:3971
+										// @loc core.hydro:3973
 										t0 = mem64[t0 + 24]
 										mem64[stack + frame.e0] = t0
 										t0 = mem64[stack + frame.l15]
@@ -17045,76 +17071,105 @@ struct JsFinRegData, layout=c
 										t0 = mem64[stack + frame.e0]
 										t0 |= t1
 										if t0 == 0 then
-											// @loc core.hydro:3972
+											// @loc core.hydro:3974
 											r_s2 = 1
+										end
+									else
+										// @loc core.hydro:3976
+										t0 = mem32[r_s0 + 12]
+										if t0 == 1 then
+											// @loc core.hydro:3977
+											t0 := r_s0
+											mem64[stack + frame.l16] = t0
+											// @loc core.hydro:3978
+											t0 = mem16[r_s0 + 10]
+											t1 = 8192
+											t0 &= t1
+											if t0 == 0 then
+												goto .L646
+											end
+											t0 = mem64[stack + frame.l16]
+											t0 = mem64[t0 + 24]
+											mem64[stack + frame.e0] = t0
+											t0 = mem64[stack + frame.l16]
+											t0 = mem64[t0 + 40]
+											t1 := t0
+											t0 = mem64[stack + frame.e0]
+											t0 |= t1
+											if t0 ~= 0 then
+												goto .L646
+											end
+											// @loc core.hydro:3979
+											r_s2 = 1
+											.L646:
 										end
 									end
 								else
-									// @loc core.hydro:3975
+									// @loc core.hydro:3982
 									if r_s3 == 1 then
-										// @loc core.hydro:3976
+										// @loc core.hydro:3983
 										t0 = mem16[r_s0 + 10]
 										t1 = 16
 										t0 &= t1
 										if t0 ~= 0 then
-											goto .L645
+											goto .L647
 										end
 										t0 = mem16[r_s0 + 10]
 										t1 = 12
 										t0 &= t1
 										if t0 == 0 then
-											goto .L645
+											goto .L647
 										end
-										// @loc core.hydro:3977
+										// @loc core.hydro:3984
 										r_s2 = 1
-										.L645:
+										.L647:
 									else
-										// @loc core.hydro:3979
+										// @loc core.hydro:3986
 										if r_s3 == 3 then
-											// @loc core.hydro:3980
+											// @loc core.hydro:3987
 											t0 = mem16[r_s0 + 10]
 											t0 &= 1
 											t0 = zext16(t0)
 											if t0 ~= 0 then
-												// @loc core.hydro:3981
+												// @loc core.hydro:3988
 												r_s2 = 1
 											end
 										else
-											// @loc core.hydro:3983
+											// @loc core.hydro:3990
 											if r_s3 == 5 then
-												// @loc core.hydro:3984
+												// @loc core.hydro:3991
 												t0 = mem16[r_s0 + 10]
 												t0 &= 1
 												t0 = zext16(t0)
 												if t0 == 0 then
-													goto .L646
+													goto .L648
 												end
 												t0 := r_s0
 												t0 = mem64[t0 + 72]
 												if t0 ~= 0 then
-													goto .L646
+													goto .L648
 												end
-												// @loc core.hydro:3985
+												// @loc core.hydro:3992
 												r_s2 = 1
-												.L646:
+												.L648:
 											end
 										end
 									end
 								end
-								// @loc core.hydro:3988
+								// @loc core.hydro:3995
 								if r_s2 ~= 0 then
-									// @loc core.hydro:3989
+									// @loc core.hydro:3996
 									t0 := r_s0
 									t0 -= 16
 									r_s2 := t0
-									// @loc core.hydro:3990
+									// @loc core.hydro:3997
 									t0 = mem64[r_s2]
 									movi @t1, 18446744073709551600
 									t0 &= t1
 									r_s3 := t0
-									// @loc core.hydro:3991
+									// @loc core.hydro:3998
 									if r_s3 == 160 then
-										// @loc core.hydro:3992
+										// @loc core.hydro:3999
 										t0 := r_s0
 										mem64[stack + frame.e0] = t0
 										t0 = 0
@@ -17124,24 +17179,24 @@ struct JsFinRegData, layout=c
 										t1 := t0
 										t0 = mem64[stack + frame.l8]
 										mem64[t1] = t0
-										// @loc core.hydro:3993
+										// @loc core.hydro:4000
 										t0 = mem64[stack + frame.l8]
 										if t0 == 0 then
-											// @loc core.hydro:3994
+											// @loc core.hydro:4001
 											t0 := r_s2
 											mem64[stack + frame.l9] = t0
 										end
-										// @loc core.hydro:3996
+										// @loc core.hydro:4003
 										t0 := r_s2
 										mem64[stack + frame.l8] = t0
-										// @loc core.hydro:3997
+										// @loc core.hydro:4004
 										r_s1 += 160
-										// @loc core.hydro:3998
+										// @loc core.hydro:4005
 										r_s4 += 160
 									else
-										// @loc core.hydro:3999
+										// @loc core.hydro:4006
 										if r_s3 == 176 then
-											// @loc core.hydro:4000
+											// @loc core.hydro:4007
 											t0 := r_s0
 											mem64[stack + frame.e0] = t0
 											t0 = 0
@@ -17151,52 +17206,52 @@ struct JsFinRegData, layout=c
 											t1 := t0
 											t0 = mem64[stack + frame.l10]
 											mem64[t1] = t0
-											// @loc core.hydro:4001
+											// @loc core.hydro:4008
 											t0 = mem64[stack + frame.l10]
 											if t0 == 0 then
-												// @loc core.hydro:4002
+												// @loc core.hydro:4009
 												t0 := r_s2
 												mem64[stack + frame.l11] = t0
 											end
-											// @loc core.hydro:4004
+											// @loc core.hydro:4011
 											t0 := r_s2
 											mem64[stack + frame.l10] = t0
-											// @loc core.hydro:4005
+											// @loc core.hydro:4012
 											r_s1 += 176
-											// @loc core.hydro:4006
+											// @loc core.hydro:4013
 											r_s4 += 176
 										else
-											// @loc core.hydro:4007
+											// @loc core.hydro:4014
 											if r_s3 <=u 256 then
-												// @loc core.hydro:4008
+												// @loc core.hydro:4015
 												t0 := r_s3
 												t0 -= 32
 												t0 >>= 4
-												mem64[stack + frame.l18] = t0
-												// @loc core.hydro:4009
-												t0 := r_s0
 												mem64[stack + frame.l19] = t0
-												// @loc core.hydro:4010
+												// @loc core.hydro:4016
+												t0 := r_s0
+												mem64[stack + frame.l20] = t0
+												// @loc core.hydro:4017
 												t0 = 0
 												t0 <<= 3
-												t1 = mem64[stack + frame.l19]
+												t1 = mem64[stack + frame.l20]
 												t0 += t1
 												mem64[stack + frame.e0] = t0
 												t0 = mem64[stack + frame.l1]
 												t0 += 656
 												mem64[stack + frame.e1] = t0
-												t0 = mem64[stack + frame.l18]
+												t0 = mem64[stack + frame.l19]
 												t0 <<= 3
 												t1 = mem64[stack + frame.e1]
 												t0 += t1
 												t0 = mem64[t0]
 												t1 = mem64[stack + frame.e0]
 												mem64[t1] = t0
-												// @loc core.hydro:4011
+												// @loc core.hydro:4018
 												t0 = mem64[stack + frame.l1]
 												t0 += 656
 												mem64[stack + frame.e0] = t0
-												t0 = mem64[stack + frame.l18]
+												t0 = mem64[stack + frame.l19]
 												t0 <<= 3
 												t1 = mem64[stack + frame.e0]
 												t0 += t1
@@ -17204,12 +17259,12 @@ struct JsFinRegData, layout=c
 												t0 := r_s2
 												t1 = mem64[stack + frame.e0]
 												mem64[t1] = t0
-												// @loc core.hydro:4012
+												// @loc core.hydro:4019
 												r_s1 += r_s3
-												// @loc core.hydro:4013
+												// @loc core.hydro:4020
 												r_s4 += r_s3
 											else
-												// @loc core.hydro:4015
+												// @loc core.hydro:4022
 												a0 = mem64[stack + frame.l0]
 												t0 := r_s0
 												a1 := t0
@@ -17218,30 +17273,30 @@ struct JsFinRegData, layout=c
 										end
 									end
 								else
-									// @loc core.hydro:4018
+									// @loc core.hydro:4025
 									a0 = mem64[stack + frame.l0]
 									a1 := r_s0
 									invoke _gc_free_obj
 								end
 							else
-								// @loc core.hydro:4021
+								// @loc core.hydro:4028
 								t0 = 2
 								mem8[r_s0 + 9] = t0
-								// @loc core.hydro:4022
+								// @loc core.hydro:4029
 								t0 = mem64[stack + frame.l5]
 								mem64[r_s0] = t0
-								// @loc core.hydro:4023
+								// @loc core.hydro:4030
 								t0 := r_s0
 								mem64[stack + frame.l5] = t0
 							end
-							// @loc core.hydro:4025
+							// @loc core.hydro:4032
 							r_s0 = mem64[stack + frame.l12]
-							goto .L643
-							.L644:
-							// @loc core.hydro:4027
+							goto .L644
+							.L645:
+							// @loc core.hydro:4034
 							t0 = mem64[stack + frame.l8]
 							if t0 ~= 0 then
-								// @loc core.hydro:4028
+								// @loc core.hydro:4035
 								t0 = mem64[stack + frame.l9]
 								t0 += 16
 								mem64[stack + frame.e0] = t0
@@ -17255,7 +17310,7 @@ struct JsFinRegData, layout=c
 								t0 = mem64[t0 + 64]
 								t1 = mem64[stack + frame.e0]
 								mem64[t1] = t0
-								// @loc core.hydro:4029
+								// @loc core.hydro:4036
 								t0 = mem64[stack + frame.l1]
 								t0 += 656
 								mem64[stack + frame.e0] = t0
@@ -17267,10 +17322,10 @@ struct JsFinRegData, layout=c
 								t0 = mem64[stack + frame.l8]
 								mem64[t1] = t0
 							end
-							// @loc core.hydro:4031
+							// @loc core.hydro:4038
 							t0 = mem64[stack + frame.l10]
 							if t0 ~= 0 then
-								// @loc core.hydro:4032
+								// @loc core.hydro:4039
 								t0 = mem64[stack + frame.l11]
 								t0 += 16
 								mem64[stack + frame.e0] = t0
@@ -17284,7 +17339,7 @@ struct JsFinRegData, layout=c
 								t0 = mem64[t0 + 72]
 								t1 = mem64[stack + frame.e0]
 								mem64[t1] = t0
-								// @loc core.hydro:4033
+								// @loc core.hydro:4040
 								t0 = mem64[stack + frame.l1]
 								t0 += 656
 								mem64[stack + frame.e0] = t0
@@ -17296,9 +17351,9 @@ struct JsFinRegData, layout=c
 								t0 = mem64[stack + frame.l10]
 								mem64[t1] = t0
 							end
-							// @loc core.hydro:4035
+							// @loc core.hydro:4042
 							if r_s4 ~= 0 then
-								// @loc core.hydro:4036
+								// @loc core.hydro:4043
 								t0 = mem64[stack + frame.l1]
 								t0 += 776
 								mem64[stack + frame.e0] = t0
@@ -17308,13 +17363,13 @@ struct JsFinRegData, layout=c
 								t1 = mem64[stack + frame.e0]
 								mem64[t1] = t0
 							end
-							// @loc core.hydro:4038
+							// @loc core.hydro:4045
 							if r_s1 ~= 0 then
-								// @loc core.hydro:4039
+								// @loc core.hydro:4046
 								t0 = mem64[stack + frame.l0]
 								t0 = mem64[t0 + 16]
 								if t0 >=u r_s1 then
-									// @loc core.hydro:4040
+									// @loc core.hydro:4047
 									t0 = mem64[stack + frame.l0]
 									t0 += 16
 									mem64[stack + frame.e0] = t0
@@ -17324,7 +17379,7 @@ struct JsFinRegData, layout=c
 									t1 = mem64[stack + frame.e0]
 									mem64[t1] = t0
 								else
-									// @loc core.hydro:4042
+									// @loc core.hydro:4049
 									t0 = mem64[stack + frame.l0]
 									t0 += 16
 									t1 := t0
@@ -17332,22 +17387,22 @@ struct JsFinRegData, layout=c
 									mem64[t1] = t0
 								end
 							end
-							// @loc core.hydro:4045
+							// @loc core.hydro:4052
 							t0 = mem64[stack + frame.l1]
 							t0 += 800
 							t1 := t0
 							t0 = mem64[stack + frame.l5]
 							mem64[t1] = t0
-							.L640:
+							.L641:
 						end
 						ret
 					end
 
-				// @hydro-local _gc_minor_budget vm *VmState core.hydro 4048 2 0 0 8 7
-				// @hydro-local _gc_minor_budget ts *TimerState core.hydro 4049 2 3 0 8 6
-				// @hydro-local _gc_minor_budget b u64 core.hydro 4053 2 3 0 8 6
-				// @hydro-local _gc_minor_budget quarter u64 core.hydro 4054 2 2 0 8 6
-				// @loc core.hydro:4048
+				// @hydro-local _gc_minor_budget vm *VmState core.hydro 4055 2 0 0 8 7
+				// @hydro-local _gc_minor_budget ts *TimerState core.hydro 4056 2 3 0 8 6
+				// @hydro-local _gc_minor_budget b u64 core.hydro 4060 2 3 0 8 6
+				// @hydro-local _gc_minor_budget quarter u64 core.hydro 4061 2 2 0 8 6
+				// @loc core.hydro:4055
 				align 4
 				_gc_minor_budget:
 					do
@@ -17355,59 +17410,59 @@ struct JsFinRegData, layout=c
 						let r0 @ abi.ret0, r1 @ abi.ret1
 						let t0 @ abi.t0, t1 @ abi.t1
 						let r_s5 @ abi.arg0, r_s7 @ abi.arg2, r_s8 @ abi.arg3
-						// @loc core.hydro:4049
+						// @loc core.hydro:4056
 						t0 = mem64[r_s5 + 680]
 						r_s8 := t0
-						// @loc core.hydro:4050
+						// @loc core.hydro:4057
 						t0 := r_s8
 						if t0 == 0 then
-							goto .L648
+							goto .L650
 						end
 						t0 = mem8[r_s8 + 837]
 						if t0 == 0 then
-							goto .L648
+							goto .L650
 						end
-						// @loc core.hydro:4051
+						// @loc core.hydro:4058
 						movi @t0, 262144
 						r0 := t0
-						goto .L647
-						.L648:
-						// @loc core.hydro:4053
+						goto .L649
+						.L650:
+						// @loc core.hydro:4060
 						movi @r_s8, 1572864
-						// @loc core.hydro:4054
+						// @loc core.hydro:4061
 						t0 = mem64[r_s5 + 16]
 						t0 >>= 2
 						r_s7 := t0
-						// @loc core.hydro:4055
+						// @loc core.hydro:4062
 						if r_s7 >u r_s8 then
-							// @loc core.hydro:4056
+							// @loc core.hydro:4063
 							r_s8 := r_s7
-							// @loc core.hydro:4057
+							// @loc core.hydro:4064
 							movi @t0, 3145728
 							if r_s8 >u t0 then
-								// @loc core.hydro:4058
+								// @loc core.hydro:4065
 								movi @r_s8, 3145728
 							end
 						end
-						// @loc core.hydro:4061
+						// @loc core.hydro:4068
 						r0 := r_s8
-						.L647:
+						.L649:
 						ret
 					end
 
-				// @hydro-local _gc_collect_minor vm *VmState core.hydro 4064 1 0 0 8 7
-				// @hydro-local _gc_collect_minor ts *TimerState core.hydro 4065 1 1 0 8 6
-				// @hydro-local _gc_collect_minor _ u32 core.hydro 4067 0 0 32 4 2
-				// @hydro-local _gc_collect_minor tbl *ShapeTable core.hydro 4079 1 2 0 8 6
-				// @hydro-local _gc_collect_minor dlim u32 core.hydro 4080 1 3 0 4 6
-				// @hydro-local _gc_collect_minor descs *ShapeDesc core.hydro 4083 1 4 0 8 6
-				// @hydro-local _gc_collect_minor si u64 core.hydro 4084 1 2 0 8 4
-				// @hydro-local _gc_collect_minor rem **GcHeader core.hydro 4093 1 4 0 8 6
-				// @hydro-local _gc_collect_minor rlen u32 core.hydro 4094 0 0 40 4 2
-				// @hydro-local _gc_collect_minor i u64 core.hydro 4096 1 2 0 8 4
-				// @hydro-local _gc_collect_minor rh *GcHeader core.hydro 4097 1 3 0 8 6
-				// @hydro-local _gc_collect_minor next_thresh u64 core.hydro 4121 1 1 0 8 6
-				// @loc core.hydro:4064
+				// @hydro-local _gc_collect_minor vm *VmState core.hydro 4071 1 0 0 8 7
+				// @hydro-local _gc_collect_minor ts *TimerState core.hydro 4072 1 1 0 8 6
+				// @hydro-local _gc_collect_minor _ u32 core.hydro 4074 0 0 32 4 2
+				// @hydro-local _gc_collect_minor tbl *ShapeTable core.hydro 4086 1 2 0 8 6
+				// @hydro-local _gc_collect_minor dlim u32 core.hydro 4087 1 3 0 4 6
+				// @hydro-local _gc_collect_minor descs *ShapeDesc core.hydro 4090 1 4 0 8 6
+				// @hydro-local _gc_collect_minor si u64 core.hydro 4091 1 2 0 8 4
+				// @hydro-local _gc_collect_minor rem **GcHeader core.hydro 4100 1 4 0 8 6
+				// @hydro-local _gc_collect_minor rlen u32 core.hydro 4101 0 0 40 4 2
+				// @hydro-local _gc_collect_minor i u64 core.hydro 4103 1 2 0 8 4
+				// @hydro-local _gc_collect_minor rh *GcHeader core.hydro 4104 1 3 0 8 6
+				// @hydro-local _gc_collect_minor next_thresh u64 core.hydro 4128 1 1 0 8 6
+				// @loc core.hydro:4071
 				align 4
 				_gc_collect_minor:
 					do
@@ -17417,74 +17472,74 @@ struct JsFinRegData, layout=c
 						let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
 						frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, e2: u64, e3: u64, l2: u64, l8: u64), align 16
 							r_s0 := a0
-							// @loc core.hydro:4065
+							// @loc core.hydro:4072
 							t0 = mem64[r_s0 + 680]
 							r_s1 := t0
-							// @loc core.hydro:4066
+							// @loc core.hydro:4073
 							t0 = mem8[r_s1 + 837]
 							if t0 ~= 0 then
-								// @loc core.hydro:4067
+								// @loc core.hydro:4074
 								a0 := r_s0
 								invoke gc_verify_barriers
 								t0:32 := r0:32
 								mem64[stack + frame.l2] = t0
 							end
-							// @loc core.hydro:4069
+							// @loc core.hydro:4076
 							t0 = mem64[r_s0 + 80]
 							t0 += 1
 							mem64[r_s0 + 80] = t0
-							// @loc core.hydro:4070
+							// @loc core.hydro:4077
 							t0 = mem32[r_s1 + 840]
 							t0:32 += 1
 							mem32[r_s1 + 840] = t0
-							// @loc core.hydro:4071
+							// @loc core.hydro:4078
 							t0 = 0
 							mem32[r_s0 + 120] = t0
-							// @loc core.hydro:4072
+							// @loc core.hydro:4079
 							t0 = 0
 							mem8[r_s1 + 140] = t0
-							// @loc core.hydro:4075
+							// @loc core.hydro:4082
 							a0 := r_s0
 							invoke _gc_mark_roots
-							// @loc core.hydro:4078
+							// @loc core.hydro:4085
 							t0 = mem64[r_s0 + 688]
 							if t0 == 0 then
-								goto .L650
+								goto .L652
 							end
 							t0 = mem64[r_s0 + 688]
 							t0 = mem64[t0 + 8]
 							if t0 == 0 then
-								goto .L650
+								goto .L652
 							end
-							// @loc core.hydro:4079
+							// @loc core.hydro:4086
 							t0 = mem64[r_s0 + 688]
 							r_s2 := t0
-							// @loc core.hydro:4080
+							// @loc core.hydro:4087
 							t0 = mem32[r_s0 + 696]
 							r_s3 := t0
-							// @loc core.hydro:4081
+							// @loc core.hydro:4088
 							t0 = mem32[r_s2 + 24]
 							if r_s3 >u t0 then
 								t0 = mem32[r_s2 + 24]
 								r_s3 := t0
 							end
-							// @loc core.hydro:4082
+							// @loc core.hydro:4089
 							t0 = mem32[r_s1 + 832]
 							if t0 <u r_s3 then
-								// @loc core.hydro:4083
+								// @loc core.hydro:4090
 								t0 = mem64[r_s2 + 8]
 								r_s4 := t0
-								// @loc core.hydro:4084
+								// @loc core.hydro:4091
 								t0 = mem32[r_s1 + 832]
 								r_s2 := t0
 								t0 := r_s3
 								mem64[stack + frame.e0] = t0
-								.L651:
+								.L653:
 								t1 = mem64[stack + frame.e0]
 								if r_s2 >=u t1 then
-									goto .L653
+									goto .L655
 								end
-								// @loc core.hydro:4085
+								// @loc core.hydro:4092
 								t0 := r_s2
 								t0 <<= 4
 								t1 := r_s4
@@ -17498,143 +17553,143 @@ struct JsFinRegData, layout=c
 									t0 &= t1
 									mem64[stack + frame.e2] = t0
 									if t0 == 0 then
-										goto .L655
+										goto .L657
 									end
 									t0 = mem64[stack + frame.e2]
 									t0 = mem8[t0 + 9]
 									if t0 ~= 0 then
-										goto .L655
+										goto .L657
 									end
 									t0 = mem64[stack + frame.e2]
 									t0 = mem8[t0 + 8]
 									if t0 == 1 then
-										goto .L657
+										goto .L659
 									end
 									t0 = mem64[stack + frame.e2]
 									t0 = mem8[t0 + 8]
 									if t0 == 3 then
-										goto .L657
+										goto .L659
 									end
 									t0 = mem64[stack + frame.e2]
 									t0 = mem8[t0 + 8]
 									if t0 ~= 9 then
-										goto .L656
+										goto .L658
 									end
-									.L657:
+									.L659:
 									t0 = mem64[stack + frame.e2]
 									t0 += 9
 									t1 := t0
 									t0 = 2
 									mem8[t1] = t0
-									goto .L658
-									.L656:
+									goto .L660
+									.L658:
 									a0 := r_s0
 									a1 = mem64[stack + frame.e2]
 									invoke _gc_mark_obj
-									.L658:
-									.L655:
+									.L660:
+									.L657:
 								end
+								.L656:
 								.L654:
-								.L652:
 								r_s2 += 1
-								goto .L651
-								.L653:
+								goto .L653
+								.L655:
 							end
-							// @loc core.hydro:4088
+							// @loc core.hydro:4095
 							t0 := r_s3
 							mem32[r_s1 + 832] = t0
-							.L650:
-							// @loc core.hydro:4092
+							.L652:
+							// @loc core.hydro:4099
 							t0 = mem64[r_s1 + 808]
 							if t0 == 0 then
-								goto .L659
+								goto .L661
 							end
 							t0 = mem32[r_s1 + 816]
 							if t0 <=u 0 then
-								goto .L659
+								goto .L661
 							end
-							// @loc core.hydro:4093
+							// @loc core.hydro:4100
 							t0 = mem64[r_s1 + 808]
 							r_s4 := t0
-							// @loc core.hydro:4094
+							// @loc core.hydro:4101
 							t0 = mem32[r_s1 + 816]
 							mem64[stack + frame.l8] = t0
-							// @loc core.hydro:4095
+							// @loc core.hydro:4102
 							t0 = 0
 							mem32[r_s1 + 816] = t0
-							// @loc core.hydro:4096
+							// @loc core.hydro:4103
 							t0 = 0
 							r_s2 := t0
 							t0 = mem64[stack + frame.l8]
 							mem64[stack + frame.e0] = t0
-							.L660:
+							.L662:
 							t1 = mem64[stack + frame.e0]
 							if r_s2 >=u t1 then
-								goto .L662
+								goto .L664
 							end
-							// @loc core.hydro:4097
+							// @loc core.hydro:4104
 							t0 = mem64[r_s4 + r_s2 * 8]
 							r_s3 := t0
-							// @loc core.hydro:4098
+							// @loc core.hydro:4105
 							t0 := r_s3
 							if t0 ~= 0 then
-								// @loc core.hydro:4099
+								// @loc core.hydro:4106
 								a0 := r_s0
 								a1 := r_s3
 								invoke _gc_trace_one
 							end
-							.L661:
+							.L663:
 							r_s2 += 1
-							goto .L660
-							.L662:
-							.L659:
-							// @loc core.hydro:4105
+							goto .L662
+							.L664:
+							.L661:
+							// @loc core.hydro:4112
 							a0 := r_s0
 							invoke _gc_drain_gray
-							// @loc core.hydro:4108
+							// @loc core.hydro:4115
 							a0 := r_s0
 							invoke _gc_ephemeron_fixpoint
-							// @loc core.hydro:4111
+							// @loc core.hydro:4118
 							a0 := r_s0
 							a1 = 1
 							invoke _gc_sweep_weak_tables
-							// @loc core.hydro:4114
+							// @loc core.hydro:4121
 							a0 := r_s0
 							invoke _gc_sweep_young_and_promote
-							// @loc core.hydro:4117
+							// @loc core.hydro:4124
 							t0 = mem64[r_s0 + 24]
 							movi @t1, 16777216
 							if t0 <u t1 then
-								goto .L663
+								goto .L665
 							end
 							t0 = mem64[r_s1 + 776]
 							movi @t1, 4194304
 							if t0 <u t1 then
-								goto .L663
+								goto .L665
 							end
-							// @loc core.hydro:4118
+							// @loc core.hydro:4125
 							a0 := r_s0
 							invoke _consolidate_fastbins
-							// @loc core.hydro:4119
+							// @loc core.hydro:4126
 							a0 := r_s0
 							invoke _release_empty_segments
-							.L663:
-							// @loc core.hydro:4121
+							.L665:
+							// @loc core.hydro:4128
 							t0 = mem64[r_s0 + 16]
 							mem64[stack + frame.e0] = t0
 							t0 = mem64[r_s0 + 680]
 							mem64[stack + frame.e1] = t0
 							if t0 == 0 then
-								goto .L665
+								goto .L667
 							end
 							t0 = mem64[stack + frame.e1]
 							t0 = mem8[t0 + 837]
 							if t0 == 0 then
-								goto .L665
+								goto .L667
 							end
 							movi @t0, 262144
-							goto .L664
-							.L665:
+							goto .L666
+							.L667:
 							movi @t0, 1572864
 							mem64[stack + frame.e2] = t0
 							t0 = mem64[r_s0 + 16]
@@ -17651,43 +17706,43 @@ struct JsFinRegData, layout=c
 								end
 							end
 							t0 = mem64[stack + frame.e2]
-							.L664:
+							.L666:
 							t1 := t0
 							t0 = mem64[stack + frame.e0]
 							t0 += t1
 							r_s1 := t0
-							// @loc core.hydro:4122
+							// @loc core.hydro:4129
 							t0 = mem64[r_s0 + 40]
 							if t0 == 0 then
-								goto .L666
+								goto .L668
 							end
 							t0 = mem64[r_s0 + 40]
 							if r_s1 <=u t0 then
-								goto .L666
+								goto .L668
 							end
-							// @loc core.hydro:4123
+							// @loc core.hydro:4130
 							t0 = mem64[r_s0 + 40]
 							r_s1 := t0
-							.L666:
-							// @loc core.hydro:4125
+							.L668:
+							// @loc core.hydro:4132
 							t0 := r_s1
 							mem64[r_s0 + 32] = t0
-							.L649:
+							.L651:
 						end
 						ret
 					end
 
-				// @hydro-local _gc_collect_major vm *VmState core.hydro 4128 1 0 0 8 7
-				// @hydro-local _gc_collect_major ts *TimerState core.hydro 4134 1 2 0 8 6
-				// @hydro-local _gc_collect_major o *GcHeader core.hydro 4140 1 4 0 8 6
-				// @hydro-local _gc_collect_major cur *GcHeader core.hydro 4142 1 1 0 8 6
-				// @hydro-local _gc_collect_major last *GcHeader core.hydro 4143 1 3 0 8 6
-				// @hydro-local _gc_collect_major fj *JsJob core.hydro 4175 1 1 0 8 6
-				// @hydro-local _gc_collect_major nx *JsJob core.hydro 4178 1 3 0 8 6
-				// @hydro-local _gc_collect_major used u64 core.hydro 4189 1 1 0 8 6
-				// @hydro-local _gc_collect_major major_thresh u64 core.hydro 4190 1 3 0 8 6
-				// @hydro-local _gc_collect_major minor_thresh u64 core.hydro 4206 1 1 0 8 6
-				// @loc core.hydro:4128
+				// @hydro-local _gc_collect_major vm *VmState core.hydro 4135 1 0 0 8 7
+				// @hydro-local _gc_collect_major ts *TimerState core.hydro 4141 1 2 0 8 6
+				// @hydro-local _gc_collect_major o *GcHeader core.hydro 4147 1 4 0 8 6
+				// @hydro-local _gc_collect_major cur *GcHeader core.hydro 4149 1 1 0 8 6
+				// @hydro-local _gc_collect_major last *GcHeader core.hydro 4150 1 3 0 8 6
+				// @hydro-local _gc_collect_major fj *JsJob core.hydro 4182 1 1 0 8 6
+				// @hydro-local _gc_collect_major nx *JsJob core.hydro 4185 1 3 0 8 6
+				// @hydro-local _gc_collect_major used u64 core.hydro 4196 1 1 0 8 6
+				// @hydro-local _gc_collect_major major_thresh u64 core.hydro 4197 1 3 0 8 6
+				// @hydro-local _gc_collect_major minor_thresh u64 core.hydro 4213 1 1 0 8 6
+				// @loc core.hydro:4135
 				align 4
 				_gc_collect_major:
 					do
@@ -17697,173 +17752,173 @@ struct JsFinRegData, layout=c
 						let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
 						frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, e2: u64), align 16
 							r_s0 := a0
-							// @loc core.hydro:4129
+							// @loc core.hydro:4136
 							t0 = mem32[r_s0 + 88]
 							if t0 ~= 0 then
-								// @loc core.hydro:4130
-								goto .L667
+								// @loc core.hydro:4137
+								goto .L669
 							end
-							// @loc core.hydro:4132
+							// @loc core.hydro:4139
 							t0 = mem64[r_s0 + 80]
 							t0 += 1
 							mem64[r_s0 + 80] = t0
-							// @loc core.hydro:4133
+							// @loc core.hydro:4140
 							t0 = 0
 							mem32[r_s0 + 120] = t0
-							// @loc core.hydro:4134
+							// @loc core.hydro:4141
 							t0 = mem64[r_s0 + 680]
 							r_s2 := t0
-							// @loc core.hydro:4135
+							// @loc core.hydro:4142
 							t0 := r_s2
 							if t0 ~= 0 then
-								// @loc core.hydro:4136
+								// @loc core.hydro:4143
 								t0 = 0
 								mem8[r_s2 + 140] = t0
-								// @loc core.hydro:4137
+								// @loc core.hydro:4144
 								t0 = 0
 								mem32[r_s2 + 816] = t0
-								// @loc core.hydro:4138
+								// @loc core.hydro:4145
 								t0 = 0
 								mem8[r_s2 + 836] = t0
-								// @loc core.hydro:4140
+								// @loc core.hydro:4147
 								t0 = mem64[r_s2 + 800]
 								r_s4 := t0
-								// @loc core.hydro:4141
+								// @loc core.hydro:4148
 								t0 := r_s4
 								if t0 ~= 0 then
-									// @loc core.hydro:4142
+									// @loc core.hydro:4149
 									r_s1 := r_s4
-									// @loc core.hydro:4143
+									// @loc core.hydro:4150
 									r_s3 := r_s4
-									// @loc core.hydro:4144
-									.L668:
+									// @loc core.hydro:4151
+									.L670:
 									t0 := r_s1
 									if t0 == 0 then
-										goto .L669
+										goto .L671
 									end
-									// @loc core.hydro:4145
+									// @loc core.hydro:4152
 									t0 = 0
 									mem8[r_s1 + 9] = t0
-									// @loc core.hydro:4146
+									// @loc core.hydro:4153
 									r_s3 := r_s1
-									// @loc core.hydro:4147
+									// @loc core.hydro:4154
 									t0 = mem64[r_s1]
 									r_s1 := t0
-									goto .L668
-									.L669:
-									// @loc core.hydro:4149
+									goto .L670
+									.L671:
+									// @loc core.hydro:4156
 									t0 = mem64[r_s0 + 72]
 									mem64[r_s3] = t0
-									// @loc core.hydro:4150
+									// @loc core.hydro:4157
 									t0 := r_s4
 									mem64[r_s0 + 72] = t0
-									// @loc core.hydro:4151
+									// @loc core.hydro:4158
 									t0 = 0
 									mem64[r_s2 + 800] = t0
 								end
 							end
-							// @loc core.hydro:4156
+							// @loc core.hydro:4163
 							a0 := r_s0
 							invoke _gc_mark_roots
-							// @loc core.hydro:4159
+							// @loc core.hydro:4166
 							a0 := r_s0
 							invoke _gc_drain_gray
-							// @loc core.hydro:4162
+							// @loc core.hydro:4169
 							a0 := r_s0
 							invoke _gc_ephemeron_fixpoint
-							// @loc core.hydro:4165
+							// @loc core.hydro:4172
 							a0 := r_s0
 							a1 = 0
 							invoke _gc_sweep_weak_tables
-							// @loc core.hydro:4166
+							// @loc core.hydro:4173
 							t0 := r_s2
 							if t0 ~= 0 then
-								// @loc core.hydro:4167
+								// @loc core.hydro:4174
 								t0 = mem32[r_s0 + 696]
 								mem32[r_s2 + 832] = t0
 							end
-							// @loc core.hydro:4171
+							// @loc core.hydro:4178
 							a0 := r_s0
 							invoke _gc_sweep_young_and_promote
-							// @loc core.hydro:4174
+							// @loc core.hydro:4181
 							t0 := r_s2
-							if t0 == 0 then
-								goto .L670
-							end
-							t0 = mem64[r_s2 + 104]
-							if t0 == 0 then
-								goto .L670
-							end
-							// @loc core.hydro:4175
-							t0 = mem64[r_s2 + 104]
-							r_s1 := t0
-							// @loc core.hydro:4176
-							t0 = 0
-							mem64[r_s2 + 104] = t0
-							// @loc core.hydro:4177
-							.L671:
-							t0 := r_s1
 							if t0 == 0 then
 								goto .L672
 							end
-							// @loc core.hydro:4178
+							t0 = mem64[r_s2 + 104]
+							if t0 == 0 then
+								goto .L672
+							end
+							// @loc core.hydro:4182
+							t0 = mem64[r_s2 + 104]
+							r_s1 := t0
+							// @loc core.hydro:4183
+							t0 = 0
+							mem64[r_s2 + 104] = t0
+							// @loc core.hydro:4184
+							.L673:
+							t0 := r_s1
+							if t0 == 0 then
+								goto .L674
+							end
+							// @loc core.hydro:4185
 							t0 = mem64[r_s1]
 							r_s3 := t0
-							// @loc core.hydro:4179
+							// @loc core.hydro:4186
 							a0 := r_s0
 							t0 := r_s1
 							a1 := t0
 							invoke raw_free
-							// @loc core.hydro:4180
+							// @loc core.hydro:4187
 							r_s1 := r_s3
-							goto .L671
+							goto .L673
+							.L674:
 							.L672:
-							.L670:
-							// @loc core.hydro:4185
+							// @loc core.hydro:4192
 							t0 = mem64[r_s0 + 24]
 							movi @t1, 16777216
 							if t0 <u t1 then
-								goto .L673
+								goto .L675
 							end
 							t0 := r_s2
 							if t0 == 0 then
-								goto .L673
+								goto .L675
 							end
 							t0 = mem64[r_s2 + 776]
 							movi @t1, 4194304
 							if t0 <u t1 then
-								goto .L673
+								goto .L675
 							end
-							// @loc core.hydro:4186
+							// @loc core.hydro:4193
 							a0 := r_s0
 							invoke _consolidate_fastbins
-							.L673:
-							// @loc core.hydro:4188
+							.L675:
+							// @loc core.hydro:4195
 							a0 := r_s0
 							invoke _release_empty_segments
-							// @loc core.hydro:4189
+							// @loc core.hydro:4196
 							t0 = mem64[r_s0 + 16]
 							r_s1 := t0
-							// @loc core.hydro:4190
+							// @loc core.hydro:4197
 							r_s3 = 0
-							// @loc core.hydro:4191
+							// @loc core.hydro:4198
 							movi @t0, 8388608
 							if r_s1 <u t0 then
-								// @loc core.hydro:4192
+								// @loc core.hydro:4199
 								t0 := r_s1
 								t0 <<= 1
 								r_s3 := t0
-								// @loc core.hydro:4193
+								// @loc core.hydro:4200
 								movi @t0, 3145728
 								if r_s3 <u t0 then
-									// @loc core.hydro:4194
+									// @loc core.hydro:4201
 									movi @r_s3, 3145728
 								end
 							else
-								// @loc core.hydro:4196
+								// @loc core.hydro:4203
 								movi @t0, 33554432
 								if r_s1 <u t0 then
-									// @loc core.hydro:4197
+									// @loc core.hydro:4204
 									t0 := r_s1
 									t0 >>= 1
 									t1 := t0
@@ -17871,7 +17926,7 @@ struct JsFinRegData, layout=c
 									t0 += t1
 									r_s3 := t0
 								else
-									// @loc core.hydro:4199
+									// @loc core.hydro:4206
 									t0 := r_s1
 									t0 >>= 2
 									t1 := t0
@@ -17886,39 +17941,39 @@ struct JsFinRegData, layout=c
 									r_s3 := t0
 								end
 							end
-							// @loc core.hydro:4201
+							// @loc core.hydro:4208
 							t0 = mem64[r_s0 + 40]
 							if t0 == 0 then
-								goto .L674
+								goto .L676
 							end
 							t0 = mem64[r_s0 + 40]
 							if r_s3 <=u t0 then
-								goto .L674
+								goto .L676
 							end
-							// @loc core.hydro:4202
+							// @loc core.hydro:4209
 							t0 = mem64[r_s0 + 40]
 							r_s3 := t0
-							.L674:
-							// @loc core.hydro:4204
+							.L676:
+							// @loc core.hydro:4211
 							t0 := r_s2
 							if t0 ~= 0 then
-								// @loc core.hydro:4205
+								// @loc core.hydro:4212
 								t0 := r_s3
 								mem64[r_s2 + 824] = t0
-								// @loc core.hydro:4206
+								// @loc core.hydro:4213
 								t0 = mem64[r_s0 + 680]
 								mem64[stack + frame.e0] = t0
 								if t0 == 0 then
-									goto .L676
+									goto .L678
 								end
 								t0 = mem64[stack + frame.e0]
 								t0 = mem8[t0 + 837]
 								if t0 == 0 then
-									goto .L676
+									goto .L678
 								end
 								movi @t0, 262144
-								goto .L675
-								.L676:
+								goto .L677
+								.L678:
 								movi @t0, 1572864
 								mem64[stack + frame.e1] = t0
 								t0 = mem64[r_s0 + 16]
@@ -17935,39 +17990,39 @@ struct JsFinRegData, layout=c
 									end
 								end
 								t0 = mem64[stack + frame.e1]
-								.L675:
+								.L677:
 								t1 := t0
 								t0 := r_s1
 								t0 += t1
 								r_s1 := t0
-								// @loc core.hydro:4207
+								// @loc core.hydro:4214
 								t0 = mem64[r_s0 + 40]
 								if t0 == 0 then
-									goto .L677
+									goto .L679
 								end
 								t0 = mem64[r_s0 + 40]
 								if r_s1 <=u t0 then
-									goto .L677
+									goto .L679
 								end
-								// @loc core.hydro:4208
+								// @loc core.hydro:4215
 								t0 = mem64[r_s0 + 40]
 								r_s1 := t0
-								.L677:
-								// @loc core.hydro:4210
+								.L679:
+								// @loc core.hydro:4217
 								t0 := r_s1
 								mem64[r_s0 + 32] = t0
 							else
-								// @loc core.hydro:4212
+								// @loc core.hydro:4219
 								t0 := r_s3
 								mem64[r_s0 + 32] = t0
 							end
-							.L667:
+							.L669:
 						end
 						ret
 					end
 
-				// @hydro-local gc_collect vm *VmState core.hydro 4216 1 0 0 8 7
-				// @loc core.hydro:4216
+				// @hydro-local gc_collect vm *VmState core.hydro 4223 1 0 0 8 7
+				// @loc core.hydro:4223
 				align 4
 				gc_collect:
 					do
@@ -17977,24 +18032,24 @@ struct JsFinRegData, layout=c
 						let r_s0 @ abi.s0
 						frame save abi.lr, abi.s0, align 16
 							r_s0 := a0
-							// @loc core.hydro:4217
+							// @loc core.hydro:4224
 							a0 := r_s0
 							invoke _gc_collect_major
-							// @loc core.hydro:4218
+							// @loc core.hydro:4225
 							t0 = mem32[r_s0 + 192]
 							if t0 == 0 then
-								// @loc core.hydro:4219
+								// @loc core.hydro:4226
 								a0 := r_s0
 								invoke core_sweep_retired_jit
 							end
-							.L678:
+							.L680:
 						end
 						ret
 					end
 
-				// @hydro-local _gc_collect_auto vm *VmState core.hydro 4223 1 0 0 8 7
-				// @hydro-local _gc_collect_auto ts *TimerState core.hydro 4227 1 1 0 8 6
-				// @loc core.hydro:4223
+				// @hydro-local _gc_collect_auto vm *VmState core.hydro 4230 1 0 0 8 7
+				// @hydro-local _gc_collect_auto ts *TimerState core.hydro 4234 1 1 0 8 6
+				// @loc core.hydro:4230
 				align 4
 				_gc_collect_auto:
 					do
@@ -18004,73 +18059,73 @@ struct JsFinRegData, layout=c
 						let r_s0 @ abi.s0, r_s1 @ abi.s1
 						frame save abi.lr, abi.s0, abi.s1, align 16
 							r_s0 := a0
-							// @loc core.hydro:4224
+							// @loc core.hydro:4231
 							t0 = mem32[r_s0 + 88]
 							if t0 ~= 0 then
-								// @loc core.hydro:4225
-								goto .L679
+								// @loc core.hydro:4232
+								goto .L681
 							end
-							// @loc core.hydro:4227
+							// @loc core.hydro:4234
 							t0 = mem64[r_s0 + 680]
 							r_s1 := t0
-							// @loc core.hydro:4228
+							// @loc core.hydro:4235
 							t0 := r_s1
 							if t0 == 0 then
-								goto .L680
+								goto .L682
 							end
 							t0 = mem8[r_s1 + 836]
 							if t0 ~= 0 then
-								goto .L680
+								goto .L682
 							end
 							t0 = mem8[r_s1 + 141]
 							if t0 ~= 0 then
-								goto .L680
+								goto .L682
 							end
 							t0 = mem64[r_s1 + 824]
 							if t0 == 0 then
-								goto .L680
+								goto .L682
 							end
-							// @loc core.hydro:4229
+							// @loc core.hydro:4236
 							a0 := r_s0
 							invoke _gc_collect_minor
-							// @loc core.hydro:4230
+							// @loc core.hydro:4237
 							t0 = mem64[r_s0 + 16]
 							t1 = mem64[r_s1 + 824]
 							if t0 >=u t1 then
-								// @loc core.hydro:4231
+								// @loc core.hydro:4238
 								a0 := r_s0
 								invoke _gc_collect_major
 							end
-							// @loc core.hydro:4233
+							// @loc core.hydro:4240
 							t0 = mem32[r_s0 + 192]
 							if t0 == 0 then
-								// @loc core.hydro:4234
+								// @loc core.hydro:4241
 								a0 := r_s0
 								invoke core_sweep_retired_jit
 							end
-							// @loc core.hydro:4236
-							goto .L679
-							.L680:
-							// @loc core.hydro:4238
+							// @loc core.hydro:4243
+							goto .L681
+							.L682:
+							// @loc core.hydro:4245
 							a0 := r_s0
 							invoke _gc_collect_major
-							// @loc core.hydro:4239
+							// @loc core.hydro:4246
 							t0 = mem32[r_s0 + 192]
 							if t0 == 0 then
-								// @loc core.hydro:4240
+								// @loc core.hydro:4247
 								a0 := r_s0
 								invoke core_sweep_retired_jit
 							end
-							.L679:
+							.L681:
 						end
 						ret
 					end
 
-				// @hydro-local core_refresh_gc_threshold vm *VmState core.hydro 4244 1 0 0 8 7
-				// @hydro-local core_refresh_gc_threshold used u64 core.hydro 4252 1 2 0 8 6
-				// @hydro-local core_refresh_gc_threshold next_thresh u64 core.hydro 4253 1 1 0 8 6
-				// @hydro-local core_refresh_gc_threshold major_thresh u64 core.hydro 4268 1 3 0 8 6
-				// @loc core.hydro:4244
+				// @hydro-local core_refresh_gc_threshold vm *VmState core.hydro 4251 1 0 0 8 7
+				// @hydro-local core_refresh_gc_threshold used u64 core.hydro 4259 1 2 0 8 6
+				// @hydro-local core_refresh_gc_threshold next_thresh u64 core.hydro 4260 1 1 0 8 6
+				// @hydro-local core_refresh_gc_threshold major_thresh u64 core.hydro 4275 1 3 0 8 6
+				// @loc core.hydro:4251
 				align 4
 				core_refresh_gc_threshold:
 					do
@@ -18080,47 +18135,47 @@ struct JsFinRegData, layout=c
 						let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
 						frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(e0: u64), align 16
 							r_s0 := a0
-							// @loc core.hydro:4245
+							// @loc core.hydro:4252
 							t0 = mem32[r_s0 + 192]
 							if t0 == 0 then
-								// @loc core.hydro:4246
+								// @loc core.hydro:4253
 								a0 := r_s0
 								invoke core_sweep_retired_jit
 							end
-							// @loc core.hydro:4248
+							// @loc core.hydro:4255
 							t0 = mem64[r_s0 + 24]
 							movi @t1, 16777216
 							if t0 >=u t1 then
-								// @loc core.hydro:4249
+								// @loc core.hydro:4256
 								a0 := r_s0
 								invoke _consolidate_fastbins
 							end
-							// @loc core.hydro:4251
+							// @loc core.hydro:4258
 							a0 := r_s0
 							invoke _release_empty_segments
-							// @loc core.hydro:4252
+							// @loc core.hydro:4259
 							t0 = mem64[r_s0 + 16]
 							r_s2 := t0
-							// @loc core.hydro:4253
+							// @loc core.hydro:4260
 							r_s1 = 0
-							// @loc core.hydro:4254
+							// @loc core.hydro:4261
 							movi @t0, 8388608
 							if r_s2 <u t0 then
-								// @loc core.hydro:4255
+								// @loc core.hydro:4262
 								t0 := r_s2
 								t0 <<= 1
 								r_s1 := t0
-								// @loc core.hydro:4256
+								// @loc core.hydro:4263
 								movi @t0, 2097152
 								if r_s1 <u t0 then
-									// @loc core.hydro:4257
+									// @loc core.hydro:4264
 									movi @r_s1, 2097152
 								end
 							else
-								// @loc core.hydro:4259
+								// @loc core.hydro:4266
 								movi @t0, 33554432
 								if r_s2 <u t0 then
-									// @loc core.hydro:4260
+									// @loc core.hydro:4267
 									t0 := r_s2
 									t0 >>= 1
 									t1 := t0
@@ -18128,7 +18183,7 @@ struct JsFinRegData, layout=c
 									t0 += t1
 									r_s1 := t0
 								else
-									// @loc core.hydro:4262
+									// @loc core.hydro:4269
 									t0 := r_s2
 									t0 >>= 2
 									t1 := t0
@@ -18143,78 +18198,78 @@ struct JsFinRegData, layout=c
 									r_s1 := t0
 								end
 							end
-							// @loc core.hydro:4264
+							// @loc core.hydro:4271
 							t0 = mem64[r_s0 + 40]
 							if t0 == 0 then
-								goto .L682
+								goto .L684
 							end
 							t0 = mem64[r_s0 + 40]
 							if r_s1 <=u t0 then
-								goto .L682
+								goto .L684
 							end
-							// @loc core.hydro:4265
+							// @loc core.hydro:4272
 							t0 = mem64[r_s0 + 40]
 							r_s1 := t0
-							.L682:
-							// @loc core.hydro:4267
+							.L684:
+							// @loc core.hydro:4274
 							t0 = mem64[r_s0 + 680]
 							if t0 ~= 0 then
-								// @loc core.hydro:4268
+								// @loc core.hydro:4275
 								r_s3 := r_s1
-								// @loc core.hydro:4269
+								// @loc core.hydro:4276
 								movi @t0, 4194304
 								if r_s3 <u t0 then
-									// @loc core.hydro:4270
+									// @loc core.hydro:4277
 									movi @r_s3, 4194304
 								end
-								// @loc core.hydro:4272
+								// @loc core.hydro:4279
 								t0 = mem64[r_s0 + 40]
 								if t0 == 0 then
-									goto .L683
+									goto .L685
 								end
 								t0 = mem64[r_s0 + 40]
 								if r_s3 <=u t0 then
-									goto .L683
+									goto .L685
 								end
-								// @loc core.hydro:4273
+								// @loc core.hydro:4280
 								t0 = mem64[r_s0 + 40]
 								r_s3 := t0
-								.L683:
-								// @loc core.hydro:4275
+								.L685:
+								// @loc core.hydro:4282
 								t0 = mem64[r_s0 + 680]
 								t0 += 824
 								t1 := t0
 								t0 := r_s3
 								mem64[t1] = t0
-								// @loc core.hydro:4276
+								// @loc core.hydro:4283
 								t0 = mem64[r_s0 + 680]
 								t0 = mem8[t0 + 837]
 								if t0 ~= 0 then
-									// @loc core.hydro:4277
+									// @loc core.hydro:4284
 									t0 := r_s2
 									movi @t1, 262144
 									t0 += t1
 									mem64[r_s0 + 32] = t0
-									// @loc core.hydro:4278
-									goto .L681
+									// @loc core.hydro:4285
+									goto .L683
 								end
 							end
-							// @loc core.hydro:4281
+							// @loc core.hydro:4288
 							t0 = mem64[r_s0 + 32]
 							if r_s1 <u t0 then
-								// @loc core.hydro:4282
+								// @loc core.hydro:4289
 								t0 := r_s1
 								mem64[r_s0 + 32] = t0
 							end
-							.L681:
+							.L683:
 						end
 						ret
 					end
 
-				// @hydro-local raw_alloc vm *VmState core.hydro 4286 1 0 0 8 7
-				// @hydro-local raw_alloc bytes u64 core.hydro 4286 1 2 0 8 7
-				// @hydro-local raw_alloc p *u8 core.hydro 4290 1 1 0 8 6
-				// @loc core.hydro:4286
+				// @hydro-local raw_alloc vm *VmState core.hydro 4293 1 0 0 8 7
+				// @hydro-local raw_alloc bytes u64 core.hydro 4293 1 2 0 8 7
+				// @hydro-local raw_alloc p *u8 core.hydro 4297 1 1 0 8 6
+				// @loc core.hydro:4293
 				align 4
 				raw_alloc:
 					do
@@ -18225,71 +18280,71 @@ struct JsFinRegData, layout=c
 						frame save abi.lr, abi.s0, abi.s1, abi.s2, align 16
 							r_s0 := a0
 							r_s2 := a1
-							// @loc core.hydro:4287
+							// @loc core.hydro:4294
 							t0 = mem32[r_s0 + 88]
 							if t0 ~= 0 then
-								goto .L685
+								goto .L687
 							end
 							t0 = mem64[r_s0 + 16]
 							t1 = mem64[r_s0 + 32]
 							if t0 <u t1 then
-								goto .L685
+								goto .L687
 							end
-							// @loc core.hydro:4288
+							// @loc core.hydro:4295
 							a0 := r_s0
 							invoke _gc_collect_auto
-							.L685:
-							// @loc core.hydro:4290
+							.L687:
+							// @loc core.hydro:4297
 							a0 := r_s0
 							a1 := r_s2
 							invoke raw_alloc_no_gc
 							t0 := r0
 							r_s1 := t0
-							// @loc core.hydro:4291
+							// @loc core.hydro:4298
 							t0 := r_s1
 							if t0 ~= 0 then
-								// @loc core.hydro:4292
+								// @loc core.hydro:4299
 								r0 := r_s1
-								goto .L684
+								goto .L686
 							end
-							// @loc core.hydro:4294
+							// @loc core.hydro:4301
 							t0 = mem32[r_s0 + 88]
 							if t0 == 0 then
-								// @loc core.hydro:4295
+								// @loc core.hydro:4302
 								a0 := r_s0
 								invoke _gc_collect_major
-								// @loc core.hydro:4296
+								// @loc core.hydro:4303
 								a0 := r_s0
 								a1 := r_s2
 								invoke raw_alloc_no_gc
 								t0 := r0
 								r_s1 := t0
-								// @loc core.hydro:4297
+								// @loc core.hydro:4304
 								t0 := r_s1
 								if t0 ~= 0 then
-									// @loc core.hydro:4298
+									// @loc core.hydro:4305
 									r0 := r_s1
-									goto .L684
+									goto .L686
 								end
 							end
-							// @loc core.hydro:4301
+							// @loc core.hydro:4308
 							t0 = 1
 							mem32[r_s0 + 92] = t0
-							// @loc core.hydro:4302
+							// @loc core.hydro:4309
 							t0 = 0
 							r0 := t0
-							.L684:
+							.L686:
 						end
 						ret
 					end
 
-				// @hydro-local raw_realloc vm *VmState core.hydro 4305 1 2 0 8 7
-				// @hydro-local raw_realloc ptr *u8 core.hydro 4305 1 3 0 8 7
-				// @hydro-local raw_realloc old_bytes u64 core.hydro 4305 1 1 0 8 7
-				// @hydro-local raw_realloc new_bytes u64 core.hydro 4305 1 0 0 8 7
-				// @hydro-local raw_realloc np *u8 core.hydro 4309 1 4 0 8 6
-				// @hydro-local raw_realloc copy_n u64 core.hydro 4313 1 1 0 8 6
-				// @loc core.hydro:4305
+				// @hydro-local raw_realloc vm *VmState core.hydro 4312 1 2 0 8 7
+				// @hydro-local raw_realloc ptr *u8 core.hydro 4312 1 3 0 8 7
+				// @hydro-local raw_realloc old_bytes u64 core.hydro 4312 1 1 0 8 7
+				// @hydro-local raw_realloc new_bytes u64 core.hydro 4312 1 0 0 8 7
+				// @hydro-local raw_realloc np *u8 core.hydro 4316 1 4 0 8 6
+				// @hydro-local raw_realloc copy_n u64 core.hydro 4320 1 1 0 8 6
+				// @loc core.hydro:4312
 				align 4
 				raw_realloc:
 					do
@@ -18302,38 +18357,38 @@ struct JsFinRegData, layout=c
 							r_s3 := a1
 							r_s1 := a2
 							r_s0 := a3
-							// @loc core.hydro:4306
+							// @loc core.hydro:4313
 							t0 := r_s3
 							if t0 == 0 then
-								// @loc core.hydro:4307
+								// @loc core.hydro:4314
 								a0 := r_s2
 								a1 := r_s0
 								invoke raw_alloc
-								goto .L686
+								goto .L688
 							end
-							// @loc core.hydro:4309
+							// @loc core.hydro:4316
 							a0 := r_s2
 							a1 := r_s0
 							invoke raw_alloc
 							t0 := r0
 							r_s4 := t0
-							// @loc core.hydro:4310
+							// @loc core.hydro:4317
 							t0 := r_s4
 							if t0 == 0 then
-								// @loc core.hydro:4311
+								// @loc core.hydro:4318
 								t0 = 0
 								r0 := t0
-								goto .L686
+								goto .L688
 							end
-							// @loc core.hydro:4313
-							// @loc core.hydro:4314
+							// @loc core.hydro:4320
+							// @loc core.hydro:4321
 							if r_s0 <u r_s1 then
-								// @loc core.hydro:4315
+								// @loc core.hydro:4322
 								r_s1 := r_s0
 							end
-							// @loc core.hydro:4317
+							// @loc core.hydro:4324
 							if r_s1 >u 0 then
-								// @loc core.hydro:4318
+								// @loc core.hydro:4325
 								a0 := r_s4
 								t0 := r_s3
 								a1 := t0
@@ -18342,25 +18397,25 @@ struct JsFinRegData, layout=c
 								invoke smem.copy
 								t0 := r0
 							end
-							// @loc core.hydro:4320
+							// @loc core.hydro:4327
 							a0 := r_s2
 							a1 := r_s3
 							invoke raw_free
-							// @loc core.hydro:4321
+							// @loc core.hydro:4328
 							r0 := r_s4
-							.L686:
+							.L688:
 						end
 						ret
 					end
 
-				// @hydro-local _gc_alloc_raw vm *VmState core.hydro 4324 1 1 0 8 7
-				// @hydro-local _gc_alloc_raw size u64 core.hydro 4324 1 0 0 8 7
-				// @hydro-local _gc_alloc_raw kind u8 core.hydro 4324 1 2 0 1 7
-				// @hydro-local _gc_alloc_raw flags u16 core.hydro 4324 1 3 0 2 7
-				// @hydro-local _gc_alloc_raw aux u32 core.hydro 4324 1 4 0 4 7
-				// @hydro-local _gc_alloc_raw p *u8 core.hydro 4325 1 0 0 8 6
-				// @hydro-local _gc_alloc_raw hdr *GcHeader core.hydro 4329 1 0 0 8 6
-				// @loc core.hydro:4324
+				// @hydro-local _gc_alloc_raw vm *VmState core.hydro 4331 1 1 0 8 7
+				// @hydro-local _gc_alloc_raw size u64 core.hydro 4331 1 0 0 8 7
+				// @hydro-local _gc_alloc_raw kind u8 core.hydro 4331 1 2 0 1 7
+				// @hydro-local _gc_alloc_raw flags u16 core.hydro 4331 1 3 0 2 7
+				// @hydro-local _gc_alloc_raw aux u32 core.hydro 4331 1 4 0 4 7
+				// @hydro-local _gc_alloc_raw p *u8 core.hydro 4332 1 0 0 8 6
+				// @hydro-local _gc_alloc_raw hdr *GcHeader core.hydro 4336 1 0 0 8 6
+				// @loc core.hydro:4331
 				align 4
 				_gc_alloc_raw:
 					do
@@ -18384,59 +18439,59 @@ struct JsFinRegData, layout=c
 							r_s2 = zext8(r_s2)
 							r_s3 := a3
 							r_s3 = zext16(r_s3)
-							// @loc core.hydro:4325
+							// @loc core.hydro:4332
 							a0 := r_s1
 							a1 := r_s0
 							invoke raw_alloc
 							t0 := r0
 							r_s0 := t0
-							// @loc core.hydro:4326
+							// @loc core.hydro:4333
 							t0 := r_s0
 							if t0 == 0 then
-								// @loc core.hydro:4327
+								// @loc core.hydro:4334
 								t0 = 0
 								r0 := t0
-								goto .L687
+								goto .L689
 							end
-							// @loc core.hydro:4329
+							// @loc core.hydro:4336
 							t0 := r_s0
 							r_s0 := t0
-							// @loc core.hydro:4330
+							// @loc core.hydro:4337
 							t0 = mem64[r_s1 + 72]
 							mem64[r_s0] = t0
-							// @loc core.hydro:4331
+							// @loc core.hydro:4338
 							t0 := r_s2
 							mem8[r_s0 + 8] = t0
-							// @loc core.hydro:4332
+							// @loc core.hydro:4339
 							t0 = 0
 							mem8[r_s0 + 9] = t0
-							// @loc core.hydro:4333
+							// @loc core.hydro:4340
 							t0 := r_s3
 							mem16[r_s0 + 10] = t0
-							// @loc core.hydro:4334
+							// @loc core.hydro:4341
 							t0 := r_s4
 							mem32[r_s0 + 12] = t0
-							// @loc core.hydro:4335
+							// @loc core.hydro:4342
 							t0 := r_s0
 							mem64[r_s1 + 72] = t0
-							// @loc core.hydro:4336
+							// @loc core.hydro:4343
 							r0 := r_s0
-							.L687:
+							.L689:
 						end
 						ret
 					end
 
-				// @hydro-local gc_alloc vm *VmState core.hydro 4339 1 2 0 8 7
-				// @hydro-local gc_alloc size u64 core.hydro 4339 1 3 0 8 7
-				// @hydro-local gc_alloc kind u8 core.hydro 4339 1 0 0 1 7
-				// @hydro-local gc_alloc flags u16 core.hydro 4339 1 4 0 2 7
-				// @hydro-local gc_alloc aux u32 core.hydro 4339 0 0 8 4 3
-				// @hydro-local gc_alloc p *u8 core.hydro 4340 1 1 0 8 6
-				// @hydro-local gc_alloc hdr *GcHeader core.hydro 4345 1 1 0 8 6
-				// @hydro-local gc_alloc ts *TimerState core.hydro 4353 1 0 0 8 6
-				// @hydro-local gc_alloc ncap u32 core.hydro 4356 1 3 0 4 6
-				// @hydro-local gc_alloc np *u8 core.hydro 4360 1 2 0 8 6
-				// @loc core.hydro:4339
+				// @hydro-local gc_alloc vm *VmState core.hydro 4346 1 2 0 8 7
+				// @hydro-local gc_alloc size u64 core.hydro 4346 1 3 0 8 7
+				// @hydro-local gc_alloc kind u8 core.hydro 4346 1 0 0 1 7
+				// @hydro-local gc_alloc flags u16 core.hydro 4346 1 4 0 2 7
+				// @hydro-local gc_alloc aux u32 core.hydro 4346 0 0 8 4 3
+				// @hydro-local gc_alloc p *u8 core.hydro 4347 1 1 0 8 6
+				// @hydro-local gc_alloc hdr *GcHeader core.hydro 4352 1 1 0 8 6
+				// @hydro-local gc_alloc ts *TimerState core.hydro 4360 1 0 0 8 6
+				// @hydro-local gc_alloc ncap u32 core.hydro 4363 1 3 0 4 6
+				// @hydro-local gc_alloc np *u8 core.hydro 4367 1 2 0 8 6
+				// @loc core.hydro:4346
 				align 4
 				gc_alloc:
 					do
@@ -18460,88 +18515,88 @@ struct JsFinRegData, layout=c
 							r_s0 = zext8(r_s0)
 							r_s4 := a3
 							r_s4 = zext16(r_s4)
-							// @loc core.hydro:4340
+							// @loc core.hydro:4347
 							a0 := r_s2
 							a1 := r_s3
 							invoke raw_alloc
 							t0 := r0
 							r_s1 := t0
-							// @loc core.hydro:4341
+							// @loc core.hydro:4348
 							t0 := r_s1
 							if t0 == 0 then
-								// @loc core.hydro:4342
+								// @loc core.hydro:4349
 								t0 = 0
 								r0 := t0
-								goto .L688
+								goto .L690
 							end
-							// @loc core.hydro:4344
+							// @loc core.hydro:4351
 							a0 := r_s1
 							t0 := r_s3
 							a1 := t0
 							invoke smem.zero
 							t0 := r0
-							// @loc core.hydro:4345
+							// @loc core.hydro:4352
 							t0 := r_s1
 							r_s1 := t0
-							// @loc core.hydro:4346
+							// @loc core.hydro:4353
 							t0 = mem64[r_s2 + 72]
 							mem64[r_s1] = t0
-							// @loc core.hydro:4347
-							t0 := r_s0
-							mem8[r_s1 + 8] = t0
-							// @loc core.hydro:4348
-							t0 = 0
-							mem8[r_s1 + 9] = t0
-							// @loc core.hydro:4349
-							t0 := r_s4
-							mem16[r_s1 + 10] = t0
-							// @loc core.hydro:4350
-							t0 = mem64[stack + frame.l4]
-							mem32[r_s1 + 12] = t0
-							// @loc core.hydro:4351
-							t0 := r_s1
-							mem64[r_s2 + 72] = t0
-							// @loc core.hydro:4352
-							if r_s0 == 12 then
-								goto .L690
-							end
-							if r_s0 == 13 then
-								goto .L690
-							end
-							if r_s0 == 14 then
-								goto .L690
-							end
-							if r_s0 ~= 15 then
-								goto .L689
-							end
-							.L690:
-							// @loc core.hydro:4353
-							t0 = mem64[r_s2 + 680]
-							r_s0 := t0
 							// @loc core.hydro:4354
 							t0 := r_s0
-							if t0 == 0 then
+							mem8[r_s1 + 8] = t0
+							// @loc core.hydro:4355
+							t0 = 0
+							mem8[r_s1 + 9] = t0
+							// @loc core.hydro:4356
+							t0 := r_s4
+							mem16[r_s1 + 10] = t0
+							// @loc core.hydro:4357
+							t0 = mem64[stack + frame.l4]
+							mem32[r_s1 + 12] = t0
+							// @loc core.hydro:4358
+							t0 := r_s1
+							mem64[r_s2 + 72] = t0
+							// @loc core.hydro:4359
+							if r_s0 == 12 then
+								goto .L692
+							end
+							if r_s0 == 13 then
+								goto .L692
+							end
+							if r_s0 == 14 then
+								goto .L692
+							end
+							if r_s0 ~= 15 then
 								goto .L691
+							end
+							.L692:
+							// @loc core.hydro:4360
+							t0 = mem64[r_s2 + 680]
+							r_s0 := t0
+							// @loc core.hydro:4361
+							t0 := r_s0
+							if t0 == 0 then
+								goto .L693
 							end
 							t0 = mem8[r_s0 + 141]
 							if t0 ~= 0 then
-								goto .L691
+								goto .L693
 							end
-							// @loc core.hydro:4355
+							// @loc core.hydro:4362
 							t0 = mem32[r_s0 + 152]
 							t1 = mem32[r_s0 + 156]
 							if t0 >=u t1 then
-								// @loc core.hydro:4356
+								// @loc core.hydro:4363
 								r_s3 = 16
-								// @loc core.hydro:4357
+								// @loc core.hydro:4364
 								t0 = mem32[r_s0 + 156]
 								if t0 >u 0 then
-									// @loc core.hydro:4358
+									// @loc core.hydro:4365
 									t0 = mem32[r_s0 + 156]
 									t0:32 <<= 1
 									r_s3 := t0
 								end
-								// @loc core.hydro:4360
+								// @loc core.hydro:4367
 								a0 := r_s2
 								t0 = mem64[r_s0 + 144]
 								a1 := t0
@@ -18554,25 +18609,25 @@ struct JsFinRegData, layout=c
 								invoke raw_realloc_no_gc
 								t0 := r0
 								r_s2 := t0
-								// @loc core.hydro:4361
+								// @loc core.hydro:4368
 								t0 := r_s2
 								if t0 ~= 0 then
-									// @loc core.hydro:4362
+									// @loc core.hydro:4369
 									t0 := r_s2
 									mem64[r_s0 + 144] = t0
-									// @loc core.hydro:4363
+									// @loc core.hydro:4370
 									t0 := r_s3
 									mem32[r_s0 + 156] = t0
 								else
-									// @loc core.hydro:4365
+									// @loc core.hydro:4372
 									t0 = 1
 									mem8[r_s0 + 141] = t0
 								end
 							end
-							// @loc core.hydro:4368
+							// @loc core.hydro:4375
 							t0 = mem8[r_s0 + 141]
 							if t0 == 0 then
-								// @loc core.hydro:4369
+								// @loc core.hydro:4376
 								t0 = mem64[r_s0 + 144]
 								mem64[stack + frame.e0] = t0
 								t0 = mem32[r_s0 + 152]
@@ -18582,25 +18637,25 @@ struct JsFinRegData, layout=c
 								t1 := t0
 								t0 := r_s1
 								mem64[t1] = t0
-								// @loc core.hydro:4370
+								// @loc core.hydro:4377
 								t0 = mem32[r_s0 + 152]
 								t0:32 += 1
 								mem32[r_s0 + 152] = t0
 							end
+							.L693:
 							.L691:
-							.L689:
-							// @loc core.hydro:4374
+							// @loc core.hydro:4381
 							r0 := r_s1
-							.L688:
+							.L690:
 						end
 						ret
 					end
 
-				// @hydro-local str_code_unit s *JsString core.hydro 4381 2 0 0 8 7
-				// @hydro-local str_code_unit idx u32 core.hydro 4381 2 1 0 4 7
-				// @hydro-local str_code_unit p *u8 core.hydro 4382 2 3 0 8 6
-				// @hydro-local str_code_unit u16p *u16 core.hydro 4386 2 3 0 8 6
-				// @loc core.hydro:4381
+				// @hydro-local str_code_unit s *JsString core.hydro 4388 2 0 0 8 7
+				// @hydro-local str_code_unit idx u32 core.hydro 4388 2 1 0 4 7
+				// @hydro-local str_code_unit p *u8 core.hydro 4389 2 3 0 8 6
+				// @hydro-local str_code_unit u16p *u16 core.hydro 4393 2 3 0 8 6
+				// @loc core.hydro:4388
 				align 4
 				str_code_unit:
 					do
@@ -18609,37 +18664,37 @@ struct JsFinRegData, layout=c
 						let t0 @ abi.t0, t1 @ abi.t1
 						let r_s5 @ abi.arg0, r_s6 @ abi.arg1, r_s8 @ abi.arg3
 						r_s6:32 := a1:32
-						// @loc core.hydro:4382
+						// @loc core.hydro:4389
 						t0 = mem64[r_s5 + 24]
 						r_s8 := t0
-						// @loc core.hydro:4383
+						// @loc core.hydro:4390
 						t0 := r_s5
 						t0 = mem16[t0 + 10]
 						t0 &= 1
 						t0 = zext16(t0)
 						if t0 == 0 then
-							// @loc core.hydro:4384
+							// @loc core.hydro:4391
 							t0 := r_s6
 							t0 = mem8[r_s8 + t0]
 							r0 := t0
-							goto .L692
+							goto .L694
 						end
-						// @loc core.hydro:4386
+						// @loc core.hydro:4393
 						t0 := r_s8
 						r_s8 := t0
-						// @loc core.hydro:4387
+						// @loc core.hydro:4394
 						t0 := r_s6
 						t0 = mem16[r_s8 + t0 * 2]
 						r0 := t0
-						.L692:
+						.L694:
 						ret
 					end
 
-				// @hydro-local hash_latin1 ptr const*u8 core.hydro 4390 2 0 0 8 7
-				// @hydro-local hash_latin1 len u32 core.hydro 4390 2 1 0 4 7
-				// @hydro-local hash_latin1 h u32 core.hydro 4391 2 2 0 4 6
-				// @hydro-local hash_latin1 i u64 core.hydro 4392 2 3 0 8 4
-				// @loc core.hydro:4390
+				// @hydro-local hash_latin1 ptr const*u8 core.hydro 4397 2 0 0 8 7
+				// @hydro-local hash_latin1 len u32 core.hydro 4397 2 1 0 4 7
+				// @hydro-local hash_latin1 h u32 core.hydro 4398 2 2 0 4 6
+				// @hydro-local hash_latin1 i u64 core.hydro 4399 2 3 0 8 4
+				// @loc core.hydro:4397
 				align 4
 				hash_latin1:
 					do
@@ -18649,19 +18704,19 @@ struct JsFinRegData, layout=c
 						let r_s5 @ abi.arg0, r_s6 @ abi.arg1, r_s7 @ abi.arg2, r_s8 @ abi.arg3
 						frame locals(e0: u64), align 16
 							r_s6:32 := a1:32
-							// @loc core.hydro:4391
+							// @loc core.hydro:4398
 							movi @r_s7, 2166136261
-							// @loc core.hydro:4392
+							// @loc core.hydro:4399
 							t0 = 0
 							r_s8 := t0
 							t0 := r_s6
 							mem64[stack + frame.e0] = t0
-							.L694:
+							.L696:
 							t1 = mem64[stack + frame.e0]
 							if r_s8 >=u t1 then
-								goto .L696
+								goto .L698
 							end
-							// @loc core.hydro:4393
+							// @loc core.hydro:4400
 							t0 = mem8[r_s5 + r_s8]
 							t1 := t0
 							t0 := r_s7
@@ -18669,28 +18724,28 @@ struct JsFinRegData, layout=c
 							movi @t1, 16777619
 							t0:32 *= t1:32
 							r_s7 := t0
-							.L695:
+							.L697:
 							r_s8 += 1
-							goto .L694
-							.L696:
-							// @loc core.hydro:4395
+							goto .L696
+							.L698:
+							// @loc core.hydro:4402
 							if r_s7 == 0 then
-								// @loc core.hydro:4396
+								// @loc core.hydro:4403
 								r0 = 1
-								goto .L693
+								goto .L695
 							end
-							// @loc core.hydro:4398
+							// @loc core.hydro:4405
 							r0 := r_s7
-							.L693:
+							.L695:
 						end
 						ret
 					end
 
-				// @hydro-local hash_utf16 ptr const*u16 core.hydro 4401 2 0 0 8 7
-				// @hydro-local hash_utf16 len u32 core.hydro 4401 2 1 0 4 7
-				// @hydro-local hash_utf16 h u32 core.hydro 4402 2 2 0 4 6
-				// @hydro-local hash_utf16 i u64 core.hydro 4403 2 3 0 8 4
-				// @loc core.hydro:4401
+				// @hydro-local hash_utf16 ptr const*u16 core.hydro 4408 2 0 0 8 7
+				// @hydro-local hash_utf16 len u32 core.hydro 4408 2 1 0 4 7
+				// @hydro-local hash_utf16 h u32 core.hydro 4409 2 2 0 4 6
+				// @hydro-local hash_utf16 i u64 core.hydro 4410 2 3 0 8 4
+				// @loc core.hydro:4408
 				align 4
 				hash_utf16:
 					do
@@ -18700,19 +18755,19 @@ struct JsFinRegData, layout=c
 						let r_s5 @ abi.arg0, r_s6 @ abi.arg1, r_s7 @ abi.arg2, r_s8 @ abi.arg3
 						frame locals(e0: u64), align 16
 							r_s6:32 := a1:32
-							// @loc core.hydro:4402
+							// @loc core.hydro:4409
 							movi @r_s7, 2166136261
-							// @loc core.hydro:4403
+							// @loc core.hydro:4410
 							t0 = 0
 							r_s8 := t0
 							t0 := r_s6
 							mem64[stack + frame.e0] = t0
-							.L698:
+							.L700:
 							t1 = mem64[stack + frame.e0]
 							if r_s8 >=u t1 then
-								goto .L700
+								goto .L702
 							end
-							// @loc core.hydro:4404
+							// @loc core.hydro:4411
 							t0 = mem16[r_s5 + r_s8 * 2]
 							t1 := t0
 							t0 := r_s7
@@ -18720,26 +18775,26 @@ struct JsFinRegData, layout=c
 							movi @t1, 16777619
 							t0:32 *= t1:32
 							r_s7 := t0
-							.L699:
+							.L701:
 							r_s8 += 1
-							goto .L698
-							.L700:
-							// @loc core.hydro:4406
+							goto .L700
+							.L702:
+							// @loc core.hydro:4413
 							if r_s7 == 0 then
-								// @loc core.hydro:4407
+								// @loc core.hydro:4414
 								r0 = 1
-								goto .L697
+								goto .L699
 							end
-							// @loc core.hydro:4409
+							// @loc core.hydro:4416
 							r0 := r_s7
-							.L697:
+							.L699:
 						end
 						ret
 					end
 
-				// @hydro-local str_hash s *JsString core.hydro 4412 1 0 0 8 7
-				// @hydro-local str_hash h u32 core.hydro 4416 1 1 0 4 6
-				// @loc core.hydro:4412
+				// @hydro-local str_hash s *JsString core.hydro 4419 1 0 0 8 7
+				// @hydro-local str_hash h u32 core.hydro 4423 1 1 0 4 6
+				// @loc core.hydro:4419
 				align 4
 				str_hash:
 					do
@@ -18749,26 +18804,26 @@ struct JsFinRegData, layout=c
 						let r_s0 @ abi.s0, r_s1 @ abi.s1
 						frame save abi.lr, abi.s0, abi.s1, align 16
 							r_s0 := a0
-							// @loc core.hydro:4413
+							// @loc core.hydro:4420
 							t0 = mem32[r_s0 + 20]
 							if t0 ~= 0 then
-								// @loc core.hydro:4414
+								// @loc core.hydro:4421
 								t0 = mem32[r_s0 + 20]
 								r0 := t0
-								goto .L701
+								goto .L703
 							end
-							// @loc core.hydro:4416
+							// @loc core.hydro:4423
 							movi @r_s1, 2166136261
-							// @loc core.hydro:4417
+							// @loc core.hydro:4424
 							t0 = mem32[r_s0 + 16]
 							if t0 >u 0 then
-								// @loc core.hydro:4418
+								// @loc core.hydro:4425
 								t0 := r_s0
 								t0 = mem16[t0 + 10]
 								t0 &= 1
 								t0 = zext16(t0)
 								if t0 == 0 then
-									// @loc core.hydro:4419
+									// @loc core.hydro:4426
 									t0 = mem64[r_s0 + 24]
 									a0 := t0
 									t0 = mem32[r_s0 + 16]
@@ -18777,7 +18832,7 @@ struct JsFinRegData, layout=c
 									t0:32 := r0:32
 									r_s1 := t0
 								else
-									// @loc core.hydro:4421
+									// @loc core.hydro:4428
 									t0 = mem64[r_s0 + 24]
 									a0 := t0
 									t0 = mem32[r_s0 + 16]
@@ -18787,25 +18842,25 @@ struct JsFinRegData, layout=c
 									r_s1 := t0
 								end
 							end
-							// @loc core.hydro:4424
+							// @loc core.hydro:4431
 							t0 := r_s1
 							mem32[r_s0 + 20] = t0
-							// @loc core.hydro:4425
+							// @loc core.hydro:4432
 							r0 := r_s1
-							.L701:
+							.L703:
 						end
 						ret
 					end
 
-				// @hydro-local str_eq a *JsString core.hydro 4428 1 2 0 8 7
-				// @hydro-local str_eq b *JsString core.hydro 4428 1 3 0 8 7
-				// @hydro-local str_eq af u16 core.hydro 4432 0 0 40 2 2
-				// @hydro-local str_eq bf u16 core.hydro 4433 0 0 48 2 2
-				// @hydro-local str_eq len u32 core.hydro 4437 1 1 0 4 6
-				// @hydro-local str_eq ad *u8 core.hydro 4448 1 0 0 8 6
-				// @hydro-local str_eq bd *u8 core.hydro 4449 1 4 0 8 6
-				// @hydro-local str_eq i u64 core.hydro 4476 1 0 0 8 4
-				// @loc core.hydro:4428
+				// @hydro-local str_eq a *JsString core.hydro 4435 1 2 0 8 7
+				// @hydro-local str_eq b *JsString core.hydro 4435 1 3 0 8 7
+				// @hydro-local str_eq af u16 core.hydro 4439 0 0 40 2 2
+				// @hydro-local str_eq bf u16 core.hydro 4440 0 0 48 2 2
+				// @hydro-local str_eq len u32 core.hydro 4444 1 1 0 4 6
+				// @hydro-local str_eq ad *u8 core.hydro 4455 1 0 0 8 6
+				// @hydro-local str_eq bd *u8 core.hydro 4456 1 4 0 8 6
+				// @hydro-local str_eq i u64 core.hydro 4483 1 0 0 8 4
+				// @loc core.hydro:4435
 				align 4
 				str_eq:
 					do
@@ -18816,81 +18871,81 @@ struct JsFinRegData, layout=c
 						frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, e2: u64, e3: u64, e4: u64, l2: u64, l3: u64), align 16
 							r_s2 := a0
 							r_s3 := a1
-							// @loc core.hydro:4429
+							// @loc core.hydro:4436
 							if r_s2 == r_s3 then
-								// @loc core.hydro:4430
+								// @loc core.hydro:4437
 								r0 = 1
-								goto .L702
+								goto .L704
 							end
-							// @loc core.hydro:4432
+							// @loc core.hydro:4439
 							t0 := r_s2
 							t0 = mem16[t0 + 10]
 							mem64[stack + frame.l2] = t0
-							// @loc core.hydro:4433
+							// @loc core.hydro:4440
 							t0 := r_s3
 							t0 = mem16[t0 + 10]
 							mem64[stack + frame.l3] = t0
-							// @loc core.hydro:4434
+							// @loc core.hydro:4441
 							t0 = mem64[stack + frame.l2]
 							t1 = mem64[stack + frame.l3]
 							t0 &= t1
 							t1 = 2
 							t0 &= t1
 							if t0 ~= 0 then
-								// @loc core.hydro:4435
+								// @loc core.hydro:4442
 								r0 = 0
-								goto .L702
+								goto .L704
 							end
-							// @loc core.hydro:4437
+							// @loc core.hydro:4444
 							t0 = mem32[r_s2 + 16]
 							r_s1 := t0
-							// @loc core.hydro:4438
+							// @loc core.hydro:4445
 							t0 = mem32[r_s3 + 16]
 							if r_s1 ~= t0 then
-								// @loc core.hydro:4439
+								// @loc core.hydro:4446
 								r0 = 0
-								goto .L702
+								goto .L704
 							end
-							// @loc core.hydro:4441
+							// @loc core.hydro:4448
 							t0 = mem32[r_s2 + 20]
 							if t0 == 0 then
-								goto .L703
+								goto .L705
 							end
 							t0 = mem32[r_s3 + 20]
 							if t0 == 0 then
-								goto .L703
+								goto .L705
 							end
 							t0 = mem32[r_s2 + 20]
 							t1 = mem32[r_s3 + 20]
 							if t0 == t1 then
-								goto .L703
+								goto .L705
 							end
-							// @loc core.hydro:4442
+							// @loc core.hydro:4449
 							r0 = 0
-							goto .L702
-							.L703:
-							// @loc core.hydro:4444
+							goto .L704
+							.L705:
+							// @loc core.hydro:4451
 							if r_s1 == 0 then
-								// @loc core.hydro:4445
+								// @loc core.hydro:4452
 								r0 = 1
-								goto .L702
+								goto .L704
 							end
-							// @loc core.hydro:4447
+							// @loc core.hydro:4454
 							t0 = mem64[stack + frame.l2]
 							t1 = mem64[stack + frame.l3]
 							t0 |= t1
 							t0 &= 1
 							t0 = zext16(t0)
 							if t0 == 0 then
-								// @loc core.hydro:4448
+								// @loc core.hydro:4455
 								t0 = mem64[r_s2 + 24]
 								r_s0 := t0
-								// @loc core.hydro:4449
+								// @loc core.hydro:4456
 								t0 = mem64[r_s3 + 24]
 								r_s4 := t0
-								// @loc core.hydro:4450
+								// @loc core.hydro:4457
 								if r_s1 == 1 then
-									// @loc core.hydro:4451
+									// @loc core.hydro:4458
 									t0 = mem8[r_s0]
 									t1 = mem8[r_s4]
 									if_arch aarch64
@@ -18902,11 +18957,11 @@ struct JsFinRegData, layout=c
 										movzx @t0:32, r10b
 									end
 									r0 := t0
-									goto .L702
+									goto .L704
 								end
-								// @loc core.hydro:4453
+								// @loc core.hydro:4460
 								if r_s1 == 2 then
-									// @loc core.hydro:4454
+									// @loc core.hydro:4461
 									t0 := r_s0
 									t0 = mem16[t0]
 									mem64[stack + frame.e0] = t0
@@ -18923,11 +18978,11 @@ struct JsFinRegData, layout=c
 										movzx @t0:32, r10b
 									end
 									r0 := t0
-									goto .L702
+									goto .L704
 								end
-								// @loc core.hydro:4456
+								// @loc core.hydro:4463
 								if r_s1 == 4 then
-									// @loc core.hydro:4457
+									// @loc core.hydro:4464
 									t0 := r_s0
 									t0 = mem32[t0]
 									mem64[stack + frame.e0] = t0
@@ -18944,11 +18999,11 @@ struct JsFinRegData, layout=c
 										movzx @t0:32, r10b
 									end
 									r0 := t0
-									goto .L702
+									goto .L704
 								end
-								// @loc core.hydro:4459
+								// @loc core.hydro:4466
 								if r_s1 == 8 then
-									// @loc core.hydro:4460
+									// @loc core.hydro:4467
 									t0 := r_s0
 									t0 = mem64[t0]
 									mem64[stack + frame.e0] = t0
@@ -18965,21 +19020,21 @@ struct JsFinRegData, layout=c
 										movzx @t0:32, r10b
 									end
 									r0 := t0
-									goto .L702
+									goto .L704
 								end
-								// @loc core.hydro:4462
+								// @loc core.hydro:4469
 								t0 = mem8[r_s0]
 								t1 = mem8[r_s4]
 								if t0 ~= t1 then
-									// @loc core.hydro:4463
+									// @loc core.hydro:4470
 									r0 = 0
-									goto .L702
+									goto .L704
 								end
-								// @loc core.hydro:4465
+								// @loc core.hydro:4472
 								if r_s1 <=u 8 then
-									// @loc core.hydro:4466
+									// @loc core.hydro:4473
 									if r_s1 == 3 then
-										// @loc core.hydro:4467
+										// @loc core.hydro:4474
 										t0 = mem8[r_s0 + 1]
 										t1 = mem8[r_s4 + 1]
 										if_arch aarch64
@@ -18991,7 +19046,7 @@ struct JsFinRegData, layout=c
 											movzx @t0:32, r10b
 										end
 										if t0 == 0 then
-											goto .L704
+											goto .L706
 										end
 										t0 = mem8[r_s0 + 2]
 										t1 = mem8[r_s4 + 2]
@@ -19003,11 +19058,11 @@ struct JsFinRegData, layout=c
 											sete r10b
 											movzx @t0:32, r10b
 										end
-										.L704:
+										.L706:
 										r0 := t0
-										goto .L702
+										goto .L704
 									end
-									// @loc core.hydro:4469
+									// @loc core.hydro:4476
 									t0 := r_s0
 									t0 = mem32[t0]
 									mem64[stack + frame.e0] = t0
@@ -19024,7 +19079,7 @@ struct JsFinRegData, layout=c
 										movzx @t0:32, r10b
 									end
 									if t0 == 0 then
-										goto .L705
+										goto .L707
 									end
 									t0 := r_s0
 									mem64[stack + frame.e0] = t0
@@ -19053,11 +19108,11 @@ struct JsFinRegData, layout=c
 										sete r10b
 										movzx @t0:32, r10b
 									end
-									.L705:
+									.L707:
 									r0 := t0
-									goto .L702
+									goto .L704
 								end
-								// @loc core.hydro:4471
+								// @loc core.hydro:4478
 								t0 := r_s0
 								a0 := t0
 								t0 := r_s4
@@ -19065,16 +19120,16 @@ struct JsFinRegData, layout=c
 								t0 := r_s1
 								a2 := t0
 								invoke smem.eq
-								goto .L702
+								goto .L704
 							end
-							// @loc core.hydro:4473
+							// @loc core.hydro:4480
 							t0 = mem64[stack + frame.l2]
 							t1 = mem64[stack + frame.l3]
 							t0 &= t1
 							t0 &= 1
 							t0 = zext16(t0)
 							if t0 ~= 0 then
-								// @loc core.hydro:4474
+								// @loc core.hydro:4481
 								t0 = mem64[r_s2 + 24]
 								a0 := t0
 								t0 = mem64[r_s3 + 24]
@@ -19083,19 +19138,19 @@ struct JsFinRegData, layout=c
 								t0 <<= 1
 								a2 := t0
 								invoke smem.eq
-								goto .L702
+								goto .L704
 							end
-							// @loc core.hydro:4476
+							// @loc core.hydro:4483
 							t0 = 0
 							r_s0 := t0
 							t0 := r_s1
 							mem64[stack + frame.e0] = t0
-							.L706:
+							.L708:
 							t1 = mem64[stack + frame.e0]
 							if r_s0 >=u t1 then
-								goto .L708
+								goto .L710
 							end
-							// @loc core.hydro:4477
+							// @loc core.hydro:4484
 							t0:32 := r_s0:32
 							mem64[stack + frame.e1] = t0
 							t0 = mem64[r_s2 + 24]
@@ -19109,7 +19164,7 @@ struct JsFinRegData, layout=c
 								t1 = mem64[stack + frame.e2]
 								t0 += t1
 								t0 = mem8[t0]
-								goto .L709
+								goto .L711
 							end
 							t0 = mem64[stack + frame.e2]
 							mem64[stack + frame.e3] = t0
@@ -19118,7 +19173,7 @@ struct JsFinRegData, layout=c
 							t1 = mem64[stack + frame.e3]
 							t0 += t1
 							t0 = mem16[t0]
-							.L709:
+							.L711:
 							mem64[stack + frame.e1] = t0
 							t0:32 := r_s0:32
 							mem64[stack + frame.e2] = t0
@@ -19133,7 +19188,7 @@ struct JsFinRegData, layout=c
 								t1 = mem64[stack + frame.e3]
 								t0 += t1
 								t0 = mem8[t0]
-								goto .L710
+								goto .L712
 							end
 							t0 = mem64[stack + frame.e3]
 							mem64[stack + frame.e4] = t0
@@ -19142,32 +19197,32 @@ struct JsFinRegData, layout=c
 							t1 = mem64[stack + frame.e4]
 							t0 += t1
 							t0 = mem16[t0]
-							.L710:
+							.L712:
 							t1 := t0
 							t0 = mem64[stack + frame.e1]
 							if t0 ~= t1 then
-								// @loc core.hydro:4478
+								// @loc core.hydro:4485
 								r0 = 0
-								goto .L702
+								goto .L704
 							end
-							.L707:
+							.L709:
 							r_s0 += 1
-							goto .L706
-							.L708:
-							// @loc core.hydro:4481
+							goto .L708
+							.L710:
+							// @loc core.hydro:4488
 							r0 = 1
-							.L702:
+							.L704:
 						end
 						ret
 					end
 
-				// @hydro-local str_eq_ascii s *JsString core.hydro 4484 1 0 0 8 7
-				// @hydro-local str_eq_ascii ptr const*u8 core.hydro 4484 1 1 0 8 7
-				// @hydro-local str_eq_ascii len u32 core.hydro 4484 1 2 0 4 7
-				// @hydro-local str_eq_ascii sd *u8 core.hydro 4492 1 3 0 8 6
-				// @hydro-local str_eq_ascii u16p *u16 core.hydro 4501 1 3 0 8 6
-				// @hydro-local str_eq_ascii i u64 core.hydro 4502 1 0 0 8 4
-				// @loc core.hydro:4484
+				// @hydro-local str_eq_ascii s *JsString core.hydro 4491 1 0 0 8 7
+				// @hydro-local str_eq_ascii ptr const*u8 core.hydro 4491 1 1 0 8 7
+				// @hydro-local str_eq_ascii len u32 core.hydro 4491 1 2 0 4 7
+				// @hydro-local str_eq_ascii sd *u8 core.hydro 4499 1 3 0 8 6
+				// @hydro-local str_eq_ascii u16p *u16 core.hydro 4508 1 3 0 8 6
+				// @hydro-local str_eq_ascii i u64 core.hydro 4509 1 0 0 8 4
+				// @loc core.hydro:4491
 				align 4
 				str_eq_ascii:
 					do
@@ -19179,93 +19234,93 @@ struct JsFinRegData, layout=c
 							r_s0 := a0
 							r_s1 := a1
 							r_s2:32 := a2:32
-							// @loc core.hydro:4485
+							// @loc core.hydro:4492
 							t0 = mem32[r_s0 + 16]
 							if t0 ~= r_s2 then
-								// @loc core.hydro:4486
+								// @loc core.hydro:4493
 								r0 = 0
-								goto .L711
+								goto .L713
 							end
-							// @loc core.hydro:4488
+							// @loc core.hydro:4495
 							if r_s2 == 0 then
-								// @loc core.hydro:4489
+								// @loc core.hydro:4496
 								r0 = 1
-								goto .L711
+								goto .L713
 							end
-							// @loc core.hydro:4491
+							// @loc core.hydro:4498
 							t0 := r_s0
 							t0 = mem16[t0 + 10]
 							t0 &= 1
 							t0 = zext16(t0)
 							if t0 == 0 then
-								// @loc core.hydro:4492
+								// @loc core.hydro:4499
 								t0 = mem64[r_s0 + 24]
 								r_s3 := t0
-								// @loc core.hydro:4493
+								// @loc core.hydro:4500
 								t0 = mem8[r_s3]
 								t1 = mem8[r_s1]
 								if t0 ~= t1 then
-									// @loc core.hydro:4494
+									// @loc core.hydro:4501
 									r0 = 0
-									goto .L711
+									goto .L713
 								end
-								// @loc core.hydro:4496
+								// @loc core.hydro:4503
 								if r_s2 == 1 then
-									// @loc core.hydro:4497
+									// @loc core.hydro:4504
 									r0 = 1
-									goto .L711
+									goto .L713
 								end
-								// @loc core.hydro:4499
+								// @loc core.hydro:4506
 								t0 := r_s3
 								a0 := t0
 								a1 := r_s1
 								t0 := r_s2
 								a2 := t0
 								invoke smem.eq
-								goto .L711
+								goto .L713
 							end
-							// @loc core.hydro:4501
+							// @loc core.hydro:4508
 							t0 = mem64[r_s0 + 24]
 							r_s3 := t0
-							// @loc core.hydro:4502
+							// @loc core.hydro:4509
 							t0 = 0
 							r_s0 := t0
 							t0 := r_s2
 							mem64[stack + frame.e0] = t0
-							.L712:
+							.L714:
 							t1 = mem64[stack + frame.e0]
 							if r_s0 >=u t1 then
-								goto .L714
+								goto .L716
 							end
-							// @loc core.hydro:4503
+							// @loc core.hydro:4510
 							t0 = mem16[r_s3 + r_s0 * 2]
 							mem64[stack + frame.e1] = t0
 							t0 = mem8[r_s1 + r_s0]
 							t1 := t0
 							t0 = mem64[stack + frame.e1]
 							if t0 ~= t1 then
-								// @loc core.hydro:4504
+								// @loc core.hydro:4511
 								r0 = 0
-								goto .L711
+								goto .L713
 							end
-							.L713:
+							.L715:
 							r_s0 += 1
-							goto .L712
-							.L714:
-							// @loc core.hydro:4507
+							goto .L714
+							.L716:
+							// @loc core.hydro:4514
 							r0 = 1
-							.L711:
+							.L713:
 						end
 						ret
 					end
 
-				// @hydro-local str_cmp a *JsString core.hydro 4510 1 4 0 8 7
-				// @hydro-local str_cmp b *JsString core.hydro 4510 1 3 0 8 7
-				// @hydro-local str_cmp min_len u32 core.hydro 4511 0 0 32 4 2
-				// @hydro-local str_cmp i u64 core.hydro 4515 1 0 0 8 4
-				// @hydro-local str_cmp ca u16 core.hydro 4516 1 1 0 2 6
-				// @hydro-local str_cmp cb u16 core.hydro 4517 1 2 0 2 6
-				// @loc core.hydro:4510
+				// @hydro-local str_cmp a *JsString core.hydro 4517 1 4 0 8 7
+				// @hydro-local str_cmp b *JsString core.hydro 4517 1 3 0 8 7
+				// @hydro-local str_cmp min_len u32 core.hydro 4518 0 0 32 4 2
+				// @hydro-local str_cmp i u64 core.hydro 4522 1 0 0 8 4
+				// @hydro-local str_cmp ca u16 core.hydro 4523 1 1 0 2 6
+				// @hydro-local str_cmp cb u16 core.hydro 4524 1 2 0 2 6
+				// @loc core.hydro:4517
 				align 4
 				str_cmp:
 					do
@@ -19276,28 +19331,28 @@ struct JsFinRegData, layout=c
 						frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, e2: u64, e3: u64, l2: u64), align 16
 							r_s4 := a0
 							r_s3 := a1
-							// @loc core.hydro:4511
+							// @loc core.hydro:4518
 							t0 = mem32[r_s4 + 16]
 							mem64[stack + frame.l2] = t0
-							// @loc core.hydro:4512
+							// @loc core.hydro:4519
 							t0 = mem32[r_s3 + 16]
 							t1 = mem64[stack + frame.l2]
 							if t0 <u t1 then
-								// @loc core.hydro:4513
+								// @loc core.hydro:4520
 								t0 = mem32[r_s3 + 16]
 								mem64[stack + frame.l2] = t0
 							end
-							// @loc core.hydro:4515
+							// @loc core.hydro:4522
 							t0 = 0
 							r_s0 := t0
 							t0 = mem64[stack + frame.l2]
 							mem64[stack + frame.e0] = t0
-							.L716:
+							.L718:
 							t1 = mem64[stack + frame.e0]
 							if r_s0 >=u t1 then
-								goto .L718
+								goto .L720
 							end
-							// @loc core.hydro:4516
+							// @loc core.hydro:4523
 							t0:32 := r_s0:32
 							mem64[stack + frame.e1] = t0
 							t0 = mem64[r_s4 + 24]
@@ -19311,7 +19366,7 @@ struct JsFinRegData, layout=c
 								t1 = mem64[stack + frame.e2]
 								t0 += t1
 								t0 = mem8[t0]
-								goto .L719
+								goto .L721
 							end
 							t0 = mem64[stack + frame.e2]
 							mem64[stack + frame.e3] = t0
@@ -19320,9 +19375,9 @@ struct JsFinRegData, layout=c
 							t1 = mem64[stack + frame.e3]
 							t0 += t1
 							t0 = mem16[t0]
-							.L719:
+							.L721:
 							r_s1 := t0
-							// @loc core.hydro:4517
+							// @loc core.hydro:4524
 							t0:32 := r_s0:32
 							mem64[stack + frame.e1] = t0
 							t0 = mem64[r_s3 + 24]
@@ -19336,7 +19391,7 @@ struct JsFinRegData, layout=c
 								t1 = mem64[stack + frame.e2]
 								t0 += t1
 								t0 = mem8[t0]
-								goto .L720
+								goto .L722
 							end
 							t0 = mem64[stack + frame.e2]
 							mem64[stack + frame.e3] = t0
@@ -19345,60 +19400,60 @@ struct JsFinRegData, layout=c
 							t1 = mem64[stack + frame.e3]
 							t0 += t1
 							t0 = mem16[t0]
-							.L720:
+							.L722:
 							r_s2 := t0
-							// @loc core.hydro:4518
+							// @loc core.hydro:4525
 							if r_s1 <u r_s2 then
-								// @loc core.hydro:4519
+								// @loc core.hydro:4526
 								movi @t0, 18446744073709551615
 								r0 := t0
-								goto .L715
+								goto .L717
 							else
-								// @loc core.hydro:4520
+								// @loc core.hydro:4527
 								if r_s1 >u r_s2 then
-									// @loc core.hydro:4521
+									// @loc core.hydro:4528
 									r0 = 1
-									goto .L715
+									goto .L717
 								end
 							end
-							.L717:
+							.L719:
 							r_s0 += 1
-							goto .L716
-							.L718:
-							// @loc core.hydro:4524
+							goto .L718
+							.L720:
+							// @loc core.hydro:4531
 							t0 = mem32[r_s4 + 16]
 							t1 = mem32[r_s3 + 16]
 							if t0 <u t1 then
-								// @loc core.hydro:4525
+								// @loc core.hydro:4532
 								movi @t0, 18446744073709551615
 								r0 := t0
-								goto .L715
+								goto .L717
 							else
-								// @loc core.hydro:4526
+								// @loc core.hydro:4533
 								t0 = mem32[r_s4 + 16]
 								t1 = mem32[r_s3 + 16]
 								if t0 >u t1 then
-									// @loc core.hydro:4527
+									// @loc core.hydro:4534
 									r0 = 1
-									goto .L715
+									goto .L717
 								end
 							end
-							// @loc core.hydro:4529
+							// @loc core.hydro:4536
 							r0 = 0
-							.L715:
+							.L717:
 						end
 						ret
 					end
 
-				// @hydro-local str_new_latin1 vm *VmState core.hydro 4532 1 3 0 8 7
-				// @hydro-local str_new_latin1 ptr const*u8 core.hydro 4532 1 1 0 8 7
-				// @hydro-local str_new_latin1 len u32 core.hydro 4532 1 0 0 4 7
-				// @hydro-local str_new_latin1 ts *TimerState core.hydro 4534 1 2 0 8 6
-				// @hydro-local str_new_latin1 s *JsString core.hydro 4540 1 2 0 8 6
-				// @hydro-local str_new_latin1 buf *u8 core.hydro 4544 1 4 0 8 6
-				// @hydro-local str_new_latin1 buf *u8 core.hydro 4554 1 2 0 8 6
-				// @hydro-local str_new_latin1 s *JsString core.hydro 4561 1 1 0 8 6
-				// @loc core.hydro:4532
+				// @hydro-local str_new_latin1 vm *VmState core.hydro 4539 1 3 0 8 7
+				// @hydro-local str_new_latin1 ptr const*u8 core.hydro 4539 1 1 0 8 7
+				// @hydro-local str_new_latin1 len u32 core.hydro 4539 1 0 0 4 7
+				// @hydro-local str_new_latin1 ts *TimerState core.hydro 4541 1 2 0 8 6
+				// @hydro-local str_new_latin1 s *JsString core.hydro 4547 1 2 0 8 6
+				// @hydro-local str_new_latin1 buf *u8 core.hydro 4551 1 4 0 8 6
+				// @hydro-local str_new_latin1 buf *u8 core.hydro 4561 1 2 0 8 6
+				// @hydro-local str_new_latin1 s *JsString core.hydro 4568 1 1 0 8 6
+				// @loc core.hydro:4539
 				align 4
 				str_new_latin1:
 					do
@@ -19410,31 +19465,31 @@ struct JsFinRegData, layout=c
 							r_s3 := a0
 							r_s1 := a1
 							r_s0:32 := a2:32
-							// @loc core.hydro:4533
+							// @loc core.hydro:4540
 							if r_s0 ~= 1 then
-								goto .L722
+								goto .L724
 							end
 							t0 := r_s1
 							if t0 == 0 then
-								goto .L722
+								goto .L724
 							end
 							t0 = mem8[r_s1]
 							if t0 >=u 128 then
-								goto .L722
+								goto .L724
 							end
-							// @loc core.hydro:4534
+							// @loc core.hydro:4541
 							t0 = mem64[r_s3 + 680]
 							r_s2 := t0
-							// @loc core.hydro:4535
+							// @loc core.hydro:4542
 							t0 := r_s2
 							if t0 == 0 then
-								goto .L723
+								goto .L725
 							end
 							t0 = mem64[r_s2 + 160]
 							if t0 == 0 then
-								goto .L723
+								goto .L725
 							end
-							// @loc core.hydro:4536
+							// @loc core.hydro:4543
 							t0 = mem64[r_s2 + 160]
 							mem64[stack + frame.e0] = t0
 							t0 = mem8[r_s1]
@@ -19443,12 +19498,12 @@ struct JsFinRegData, layout=c
 							t0 += t1
 							t0 = mem64[t0]
 							r0 := t0
-							goto .L721
-							.L723:
-							.L722:
-							// @loc core.hydro:4539
+							goto .L723
+							.L725:
+							.L724:
+							// @loc core.hydro:4546
 							if r_s0 <=u 48 then
-								// @loc core.hydro:4540
+								// @loc core.hydro:4547
 								t0 := r_s0
 								t1 := t0
 								t0 = 32
@@ -19462,7 +19517,7 @@ struct JsFinRegData, layout=c
 								mem64[stack + frame.e1] = t0
 								if t0 == 0 then
 									t0 = 0
-									goto .L724
+									goto .L726
 								end
 								t0 = mem64[stack + frame.e1]
 								mem64[stack + frame.e2] = t0
@@ -19492,17 +19547,17 @@ struct JsFinRegData, layout=c
 								t0 = mem64[stack + frame.e2]
 								mem64[r_s3 + 72] = t0
 								t0 = mem64[stack + frame.e2]
-								.L724:
+								.L726:
 								r_s2 := t0
-								// @loc core.hydro:4541
+								// @loc core.hydro:4548
 								t0 := r_s2
 								if t0 == 0 then
-									// @loc core.hydro:4542
+									// @loc core.hydro:4549
 									t0 = 0
 									r0 := t0
-									goto .L721
+									goto .L723
 								end
-								// @loc core.hydro:4544
+								// @loc core.hydro:4551
 								t0 := r_s2
 								mem64[stack + frame.e0] = t0
 								t0 = 32
@@ -19510,59 +19565,59 @@ struct JsFinRegData, layout=c
 								t0 = mem64[stack + frame.e0]
 								t0 += t1
 								r_s4 := t0
-								// @loc core.hydro:4545
+								// @loc core.hydro:4552
 								if r_s0 <=u 0 then
-									goto .L725
+									goto .L727
 								end
 								t0 := r_s1
 								if t0 == 0 then
-									goto .L725
+									goto .L727
 								end
-								// @loc core.hydro:4546
+								// @loc core.hydro:4553
 								a0 := r_s4
 								a1 := r_s1
 								t0 := r_s0
 								a2 := t0
 								invoke smem.copy
 								t0 := r0
-								.L725:
-								// @loc core.hydro:4548
+								.L727:
+								// @loc core.hydro:4555
 								t0 := r_s0
 								t1 := t0
 								t0 = 0
 								mem8[r_s4 + t1] = t0
-								// @loc core.hydro:4549
+								// @loc core.hydro:4556
 								t0 := r_s0
 								mem32[r_s2 + 16] = t0
-								// @loc core.hydro:4550
+								// @loc core.hydro:4557
 								t0 = 0
 								mem32[r_s2 + 20] = t0
-								// @loc core.hydro:4551
+								// @loc core.hydro:4558
 								t0 := r_s4
 								mem64[r_s2 + 24] = t0
-								// @loc core.hydro:4552
+								// @loc core.hydro:4559
 								r0 := r_s2
-								goto .L721
+								goto .L723
 							end
-							// @loc core.hydro:4554
+							// @loc core.hydro:4561
 							a0 := r_s3
 							t0 := r_s0
 							a1 := t0
 							invoke raw_alloc
 							t0 := r0
 							r_s2 := t0
-							// @loc core.hydro:4555
+							// @loc core.hydro:4562
 							t0 := r_s2
 							if t0 == 0 then
-								// @loc core.hydro:4556
+								// @loc core.hydro:4563
 								t0 = 0
 								r0 := t0
-								goto .L721
+								goto .L723
 							end
-							// @loc core.hydro:4558
+							// @loc core.hydro:4565
 							t0 := r_s1
 							if t0 ~= 0 then
-								// @loc core.hydro:4559
+								// @loc core.hydro:4566
 								a0 := r_s2
 								a1 := r_s1
 								t0 := r_s0
@@ -19570,7 +19625,7 @@ struct JsFinRegData, layout=c
 								invoke smem.copy
 								t0 := r0
 							end
-							// @loc core.hydro:4561
+							// @loc core.hydro:4568
 							a0 := r_s3
 							t0 = 32
 							a1 := t0
@@ -19587,45 +19642,45 @@ struct JsFinRegData, layout=c
 							invoke gc_alloc
 							t0 := r0
 							r_s1 := t0
-							// @loc core.hydro:4562
+							// @loc core.hydro:4569
 							t0 := r_s1
 							if t0 == 0 then
-								// @loc core.hydro:4563
+								// @loc core.hydro:4570
 								a0 := r_s3
 								a1 := r_s2
 								invoke raw_free
-								// @loc core.hydro:4564
+								// @loc core.hydro:4571
 								t0 = 0
 								r0 := t0
-								goto .L721
+								goto .L723
 							end
-							// @loc core.hydro:4566
+							// @loc core.hydro:4573
 							t0 := r_s0
 							mem32[r_s1 + 16] = t0
-							// @loc core.hydro:4567
+							// @loc core.hydro:4574
 							t0 := r_s2
 							mem64[r_s1 + 24] = t0
-							// @loc core.hydro:4568
+							// @loc core.hydro:4575
 							r0 := r_s1
-							.L721:
+							.L723:
 						end
 						ret
 					end
 
-				// @hydro-local str_new_utf16 vm *VmState core.hydro 4571 1 3 0 8 7
-				// @hydro-local str_new_utf16 ptr const*u16 core.hydro 4571 1 0 0 8 7
-				// @hydro-local str_new_utf16 len u32 core.hydro 4571 1 2 0 4 7
-				// @hydro-local str_new_utf16 need16 bool core.hydro 4573 1 4 0 1 6
-				// @hydro-local str_new_utf16 i u64 core.hydro 4575 1 1 0 8 4
-				// @hydro-local str_new_utf16 s *JsString core.hydro 4586 0 0 8 8 2
-				// @hydro-local str_new_utf16 buf *u8 core.hydro 4590 1 4 0 8 6
-				// @hydro-local str_new_utf16 i u64 core.hydro 4591 1 1 0 8 4
-				// @hydro-local str_new_utf16 buf *u8 core.hydro 4599 1 4 0 8 6
-				// @hydro-local str_new_utf16 i u64 core.hydro 4603 1 1 0 8 4
-				// @hydro-local str_new_utf16 s *JsString core.hydro 4606 1 1 0 8 6
-				// @hydro-local str_new_utf16 buf *u8 core.hydro 4616 1 1 0 8 6
-				// @hydro-local str_new_utf16 s *JsString core.hydro 4623 1 0 0 8 6
-				// @loc core.hydro:4571
+				// @hydro-local str_new_utf16 vm *VmState core.hydro 4578 1 3 0 8 7
+				// @hydro-local str_new_utf16 ptr const*u16 core.hydro 4578 1 0 0 8 7
+				// @hydro-local str_new_utf16 len u32 core.hydro 4578 1 2 0 4 7
+				// @hydro-local str_new_utf16 need16 bool core.hydro 4580 1 4 0 1 6
+				// @hydro-local str_new_utf16 i u64 core.hydro 4582 1 1 0 8 4
+				// @hydro-local str_new_utf16 s *JsString core.hydro 4593 0 0 8 8 2
+				// @hydro-local str_new_utf16 buf *u8 core.hydro 4597 1 4 0 8 6
+				// @hydro-local str_new_utf16 i u64 core.hydro 4598 1 1 0 8 4
+				// @hydro-local str_new_utf16 buf *u8 core.hydro 4606 1 4 0 8 6
+				// @hydro-local str_new_utf16 i u64 core.hydro 4610 1 1 0 8 4
+				// @hydro-local str_new_utf16 s *JsString core.hydro 4613 1 1 0 8 6
+				// @hydro-local str_new_utf16 buf *u8 core.hydro 4623 1 1 0 8 6
+				// @hydro-local str_new_utf16 s *JsString core.hydro 4630 1 0 0 8 6
+				// @loc core.hydro:4578
 				align 4
 				str_new_utf16:
 					do
@@ -19637,44 +19692,44 @@ struct JsFinRegData, layout=c
 							r_s3 := a0
 							r_s0 := a1
 							r_s2:32 := a2:32
-							// @loc core.hydro:4573
+							// @loc core.hydro:4580
 							r_s4 = 0
-							// @loc core.hydro:4574
+							// @loc core.hydro:4581
 							t0 := r_s0
 							if t0 ~= 0 then
-								// @loc core.hydro:4575
+								// @loc core.hydro:4582
 								t0 = 0
 								r_s1 := t0
 								t0 := r_s2
 								mem64[stack + frame.e0] = t0
-								.L727:
+								.L729:
 								t1 = mem64[stack + frame.e0]
 								if r_s1 >=u t1 then
-									goto .L729
+									goto .L731
 								end
-								// @loc core.hydro:4576
+								// @loc core.hydro:4583
 								t0 = mem16[r_s0 + r_s1 * 2]
 								if t0 >u 255 then
-									// @loc core.hydro:4577
+									// @loc core.hydro:4584
 									r_s4 = 1
-									// @loc core.hydro:4578
-									goto .L729
+									// @loc core.hydro:4585
+									goto .L731
 								end
-								.L728:
+								.L730:
 								r_s1 += 1
-								goto .L727
-								.L729:
+								goto .L729
+								.L731:
 							else
-								// @loc core.hydro:4582
+								// @loc core.hydro:4589
 								r_s4 = 1
 							end
-							// @loc core.hydro:4584
+							// @loc core.hydro:4591
 							if r_s4 ~= 0 then
-								goto .L730
+								goto .L732
 							end
-							// @loc core.hydro:4585
+							// @loc core.hydro:4592
 							if r_s2 <=u 48 then
-								// @loc core.hydro:4586
+								// @loc core.hydro:4593
 								a0 := r_s3
 								t0 := r_s2
 								t1 := t0
@@ -19695,14 +19750,14 @@ struct JsFinRegData, layout=c
 								invoke gc_alloc
 								t0 := r0
 								mem64[stack + frame.l5] = t0
-								// @loc core.hydro:4587
+								// @loc core.hydro:4594
 								if t0 == 0 then
-									// @loc core.hydro:4588
+									// @loc core.hydro:4595
 									t0 = 0
 									r0 := t0
-									goto .L726
+									goto .L728
 								end
-								// @loc core.hydro:4590
+								// @loc core.hydro:4597
 								t0 = mem64[stack + frame.l5]
 								mem64[stack + frame.e0] = t0
 								t0 = 32
@@ -19710,80 +19765,80 @@ struct JsFinRegData, layout=c
 								t0 = mem64[stack + frame.e0]
 								t0 += t1
 								r_s4 := t0
-								// @loc core.hydro:4591
+								// @loc core.hydro:4598
 								t0 = 0
 								r_s1 := t0
 								t0 := r_s2
 								mem64[stack + frame.e0] = t0
-								.L731:
+								.L733:
 								t1 = mem64[stack + frame.e0]
 								if r_s1 >=u t1 then
-									goto .L733
+									goto .L735
 								end
-								// @loc core.hydro:4592
+								// @loc core.hydro:4599
 								t0 = mem16[r_s0 + r_s1 * 2]
 								t0 = zext8(t0)
 								mem8[r_s4 + r_s1] = t0
-								.L732:
+								.L734:
 								r_s1 += 1
-								goto .L731
-								.L733:
-								// @loc core.hydro:4594
+								goto .L733
+								.L735:
+								// @loc core.hydro:4601
 								t0 := r_s2
 								t1 := t0
 								t0 = 0
 								mem8[r_s4 + t1] = t0
-								// @loc core.hydro:4595
+								// @loc core.hydro:4602
 								t0 = mem64[stack + frame.l5]
 								t0 += 16
 								t1 := t0
 								t0 := r_s2
 								mem32[t1] = t0
-								// @loc core.hydro:4596
+								// @loc core.hydro:4603
 								t0 = mem64[stack + frame.l5]
 								t0 += 24
 								t1 := t0
 								t0 := r_s4
 								mem64[t1] = t0
-								// @loc core.hydro:4597
+								// @loc core.hydro:4604
 								t0 = mem64[stack + frame.l5]
 								r0 := t0
-								goto .L726
+								goto .L728
 							end
-							// @loc core.hydro:4599
+							// @loc core.hydro:4606
 							a0 := r_s3
 							t0 := r_s2
 							a1 := t0
 							invoke raw_alloc
 							t0 := r0
 							r_s4 := t0
-							// @loc core.hydro:4600
+							// @loc core.hydro:4607
 							t0 := r_s4
 							if t0 == 0 then
-								// @loc core.hydro:4601
+								// @loc core.hydro:4608
 								t0 = 0
 								r0 := t0
-								goto .L726
+								goto .L728
 							end
-							// @loc core.hydro:4603
+							// @loc core.hydro:4610
 							t0 = 0
 							r_s1 := t0
 							t0 := r_s2
 							mem64[stack + frame.e0] = t0
-							.L734:
+							.L736:
 							t1 = mem64[stack + frame.e0]
 							if r_s1 >=u t1 then
-								goto .L736
+								goto .L738
 							end
-							// @loc core.hydro:4604
+							// @loc core.hydro:4611
 							t0 = mem16[r_s0 + r_s1 * 2]
 							t0 = zext8(t0)
 							mem8[r_s4 + r_s1] = t0
-							.L735:
+							.L737:
 							r_s1 += 1
-							goto .L734
-							.L736:
-							// @loc core.hydro:4606
+							goto .L736
+							.L738:
+							// @loc core.hydro:4613
 							a0 := r_s3
 							t0 = 32
 							a1 := t0
@@ -19800,29 +19855,29 @@ struct JsFinRegData, layout=c
 							invoke gc_alloc
 							t0 := r0
 							r_s1 := t0
-							// @loc core.hydro:4607
+							// @loc core.hydro:4614
 							t0 := r_s1
 							if t0 == 0 then
-								// @loc core.hydro:4608
+								// @loc core.hydro:4615
 								a0 := r_s3
 								a1 := r_s4
 								invoke raw_free
-								// @loc core.hydro:4609
+								// @loc core.hydro:4616
 								t0 = 0
 								r0 := t0
-								goto .L726
+								goto .L728
 							end
-							// @loc core.hydro:4611
+							// @loc core.hydro:4618
 							t0 := r_s2
 							mem32[r_s1 + 16] = t0
-							// @loc core.hydro:4612
+							// @loc core.hydro:4619
 							t0 := r_s4
 							mem64[r_s1 + 24] = t0
-							// @loc core.hydro:4613
+							// @loc core.hydro:4620
 							r0 := r_s1
-							goto .L726
-							.L730:
-							// @loc core.hydro:4616
+							goto .L728
+							.L732:
+							// @loc core.hydro:4623
 							a0 := r_s3
 							t0 := r_s2
 							t0 <<= 1
@@ -19830,23 +19885,23 @@ struct JsFinRegData, layout=c
 							invoke raw_alloc
 							t0 := r0
 							r_s1 := t0
-							// @loc core.hydro:4617
+							// @loc core.hydro:4624
 							t0 := r_s1
 							if t0 == 0 then
-								// @loc core.hydro:4618
+								// @loc core.hydro:4625
 								t0 = 0
 								r0 := t0
-								goto .L726
+								goto .L728
 							end
-							// @loc core.hydro:4620
+							// @loc core.hydro:4627
 							t0 := r_s0
 							if t0 == 0 then
-								goto .L737
+								goto .L739
 							end
 							if r_s2 <=u 0 then
-								goto .L737
+								goto .L739
 							end
-							// @loc core.hydro:4621
+							// @loc core.hydro:4628
 							a0 := r_s1
 							t0 := r_s0
 							a1 := t0
@@ -19855,8 +19910,8 @@ struct JsFinRegData, layout=c
 							a2 := t0
 							invoke smem.copy
 							t0 := r0
-							.L737:
-							// @loc core.hydro:4623
+							.L739:
+							// @loc core.hydro:4630
 							a0 := r_s3
 							t0 = 32
 							a1 := t0
@@ -19873,66 +19928,66 @@ struct JsFinRegData, layout=c
 							invoke gc_alloc
 							t0 := r0
 							r_s0 := t0
-							// @loc core.hydro:4624
+							// @loc core.hydro:4631
 							t0 := r_s0
 							if t0 == 0 then
-								// @loc core.hydro:4625
+								// @loc core.hydro:4632
 								a0 := r_s3
 								a1 := r_s1
 								invoke raw_free
-								// @loc core.hydro:4626
+								// @loc core.hydro:4633
 								t0 = 0
 								r0 := t0
-								goto .L726
+								goto .L728
 							end
-							// @loc core.hydro:4628
+							// @loc core.hydro:4635
 							t0 := r_s2
 							mem32[r_s0 + 16] = t0
-							// @loc core.hydro:4629
+							// @loc core.hydro:4636
 							t0 := r_s1
 							mem64[r_s0 + 24] = t0
-							// @loc core.hydro:4630
+							// @loc core.hydro:4637
 							r0 := r_s0
-							.L726:
+							.L728:
 						end
 						ret
 					end
 
-				// @hydro-local str_new_utf8 vm *VmState core.hydro 4634 0 0 8 8 3
-				// @hydro-local str_new_utf8 ptr const*u8 core.hydro 4634 1 2 0 8 7
-				// @hydro-local str_new_utf8 byte_len u64 core.hydro 4634 1 4 0 8 7
-				// @hydro-local str_new_utf8 ascii bool core.hydro 4636 1 1 0 1 6
-				// @hydro-local str_new_utf8 i u64 core.hydro 4637 1 0 0 8 4
-				// @hydro-local str_new_utf8 u16_len u32 core.hydro 4648 1 3 0 4 6
-				// @hydro-local str_new_utf8 all_latin1 bool core.hydro 4649 0 0 16 1 2
-				// @hydro-local str_new_utf8 i u64 core.hydro 4650 1 0 0 8 6
-				// @hydro-local str_new_utf8 c0 u32 core.hydro 4652 1 1 0 4 6
-				// @hydro-local str_new_utf8 c1 u32 core.hydro 4657 0 0 24 4 2
-				// @hydro-local str_new_utf8 cp u32 core.hydro 4658 0 0 32 4 2
-				// @hydro-local str_new_utf8 s *JsString core.hydro 4681 0 0 40 8 2
-				// @hydro-local str_new_utf8 buf *u8 core.hydro 4685 0 0 48 8 2
-				// @hydro-local str_new_utf8 out u64 core.hydro 4686 1 1 0 8 6
-				// @hydro-local str_new_utf8 c0 u32 core.hydro 4689 0 0 56 4 2
-				// @hydro-local str_new_utf8 c1 u32 core.hydro 4695 0 0 64 4 2
-				// @hydro-local str_new_utf8 buf *u8 core.hydro 4706 0 0 72 8 2
-				// @hydro-local str_new_utf8 out u64 core.hydro 4710 1 1 0 8 6
-				// @hydro-local str_new_utf8 c0 u32 core.hydro 4713 0 0 80 4 2
-				// @hydro-local str_new_utf8 c1 u32 core.hydro 4719 0 0 88 4 2
-				// @hydro-local str_new_utf8 s *JsString core.hydro 4725 1 1 0 8 6
-				// @hydro-local str_new_utf8 buf *u8 core.hydro 4735 0 0 96 8 2
-				// @hydro-local str_new_utf8 u16p *u16 core.hydro 4739 0 0 104 8 2
-				// @hydro-local str_new_utf8 out u64 core.hydro 4740 1 1 0 8 6
-				// @hydro-local str_new_utf8 c0 u32 core.hydro 4743 0 0 112 4 2
-				// @hydro-local str_new_utf8 c1 u32 core.hydro 4749 0 0 120 4 2
-				// @hydro-local str_new_utf8 c1 u32 core.hydro 4754 0 0 128 4 2
-				// @hydro-local str_new_utf8 c2 u32 core.hydro 4755 0 0 136 4 2
-				// @hydro-local str_new_utf8 c1 u32 core.hydro 4760 0 0 144 4 2
-				// @hydro-local str_new_utf8 c2 u32 core.hydro 4761 0 0 152 4 2
-				// @hydro-local str_new_utf8 c3 u32 core.hydro 4762 0 0 160 4 2
-				// @hydro-local str_new_utf8 cp u32 core.hydro 4763 0 0 168 4 2
-				// @hydro-local str_new_utf8 adj u32 core.hydro 4764 0 0 176 4 2
-				// @hydro-local str_new_utf8 s *JsString core.hydro 4775 1 0 0 8 6
-				// @loc core.hydro:4634
+				// @hydro-local str_new_utf8 vm *VmState core.hydro 4641 0 0 8 8 3
+				// @hydro-local str_new_utf8 ptr const*u8 core.hydro 4641 1 2 0 8 7
+				// @hydro-local str_new_utf8 byte_len u64 core.hydro 4641 1 4 0 8 7
+				// @hydro-local str_new_utf8 ascii bool core.hydro 4643 1 1 0 1 6
+				// @hydro-local str_new_utf8 i u64 core.hydro 4644 1 0 0 8 4
+				// @hydro-local str_new_utf8 u16_len u32 core.hydro 4655 1 3 0 4 6
+				// @hydro-local str_new_utf8 all_latin1 bool core.hydro 4656 0 0 16 1 2
+				// @hydro-local str_new_utf8 i u64 core.hydro 4657 1 0 0 8 6
+				// @hydro-local str_new_utf8 c0 u32 core.hydro 4659 1 1 0 4 6
+				// @hydro-local str_new_utf8 c1 u32 core.hydro 4664 0 0 24 4 2
+				// @hydro-local str_new_utf8 cp u32 core.hydro 4665 0 0 32 4 2
+				// @hydro-local str_new_utf8 s *JsString core.hydro 4688 0 0 40 8 2
+				// @hydro-local str_new_utf8 buf *u8 core.hydro 4692 0 0 48 8 2
+				// @hydro-local str_new_utf8 out u64 core.hydro 4693 1 1 0 8 6
+				// @hydro-local str_new_utf8 c0 u32 core.hydro 4696 0 0 56 4 2
+				// @hydro-local str_new_utf8 c1 u32 core.hydro 4702 0 0 64 4 2
+				// @hydro-local str_new_utf8 buf *u8 core.hydro 4713 0 0 72 8 2
+				// @hydro-local str_new_utf8 out u64 core.hydro 4717 1 1 0 8 6
+				// @hydro-local str_new_utf8 c0 u32 core.hydro 4720 0 0 80 4 2
+				// @hydro-local str_new_utf8 c1 u32 core.hydro 4726 0 0 88 4 2
+				// @hydro-local str_new_utf8 s *JsString core.hydro 4732 1 1 0 8 6
+				// @hydro-local str_new_utf8 buf *u8 core.hydro 4742 0 0 96 8 2
+				// @hydro-local str_new_utf8 u16p *u16 core.hydro 4746 0 0 104 8 2
+				// @hydro-local str_new_utf8 out u64 core.hydro 4747 1 1 0 8 6
+				// @hydro-local str_new_utf8 c0 u32 core.hydro 4750 0 0 112 4 2
+				// @hydro-local str_new_utf8 c1 u32 core.hydro 4756 0 0 120 4 2
+				// @hydro-local str_new_utf8 c1 u32 core.hydro 4761 0 0 128 4 2
+				// @hydro-local str_new_utf8 c2 u32 core.hydro 4762 0 0 136 4 2
+				// @hydro-local str_new_utf8 c1 u32 core.hydro 4767 0 0 144 4 2
+				// @hydro-local str_new_utf8 c2 u32 core.hydro 4768 0 0 152 4 2
+				// @hydro-local str_new_utf8 c3 u32 core.hydro 4769 0 0 160 4 2
+				// @hydro-local str_new_utf8 cp u32 core.hydro 4770 0 0 168 4 2
+				// @hydro-local str_new_utf8 adj u32 core.hydro 4771 0 0 176 4 2
+				// @hydro-local str_new_utf8 s *JsString core.hydro 4782 1 0 0 8 6
+				// @loc core.hydro:4641
 				align 4
 				str_new_utf8:
 					do
@@ -19944,80 +19999,80 @@ struct JsFinRegData, layout=c
 							mem64[stack + frame.l0] = a0
 							r_s2 := a1
 							r_s4 := a2
-							// @loc core.hydro:4636
+							// @loc core.hydro:4643
 							r_s1 = 1
-							// @loc core.hydro:4637
+							// @loc core.hydro:4644
 							t0 = 0
 							r_s0 := t0
 							t0 := r_s4
 							mem64[stack + frame.e0] = t0
-							.L739:
+							.L741:
 							t1 = mem64[stack + frame.e0]
 							if r_s0 >=u t1 then
-								goto .L741
+								goto .L743
 							end
-							// @loc core.hydro:4638
+							// @loc core.hydro:4645
 							t0 = mem8[r_s2 + r_s0]
 							if t0 >=u 128 then
-								// @loc core.hydro:4639
+								// @loc core.hydro:4646
 								r_s1 = 0
-								// @loc core.hydro:4640
-								goto .L741
+								// @loc core.hydro:4647
+								goto .L743
 							end
-							.L740:
+							.L742:
 							r_s0 += 1
-							goto .L739
-							.L741:
-							// @loc core.hydro:4643
+							goto .L741
+							.L743:
+							// @loc core.hydro:4650
 							if r_s1 ~= 0 then
-								// @loc core.hydro:4644
+								// @loc core.hydro:4651
 								a0 = mem64[stack + frame.l0]
 								a1 := r_s2
 								t0:32 := r_s4:32
 								a2 := t0
 								invoke str_new_latin1
-								goto .L738
+								goto .L740
 							end
-							// @loc core.hydro:4648
+							// @loc core.hydro:4655
 							r_s3 = 0
-							// @loc core.hydro:4649
+							// @loc core.hydro:4656
 							t0 = 1
 							mem64[stack + frame.l6] = t0
-							// @loc core.hydro:4650
+							// @loc core.hydro:4657
 							r_s0 = 0
-							// @loc core.hydro:4651
-							.L742:
+							// @loc core.hydro:4658
+							.L744:
 							if r_s0 >=u r_s4 then
-								goto .L743
+								goto .L745
 							end
-							// @loc core.hydro:4652
+							// @loc core.hydro:4659
 							t0 = mem8[r_s2 + r_s0]
 							r_s1 := t0
-							// @loc core.hydro:4653
+							// @loc core.hydro:4660
 							if r_s1 <u 128 then
-								// @loc core.hydro:4654
+								// @loc core.hydro:4661
 								r_s3:32 += 1
-								// @loc core.hydro:4655
+								// @loc core.hydro:4662
 								r_s0 += 1
 							else
-								// @loc core.hydro:4656
+								// @loc core.hydro:4663
 								t0 := r_s1
 								t1 = 224
 								t0:32 &= t1:32
 								if t0 ~= 192 then
-									goto .L744
+									goto .L746
 								end
 								t0 := r_s0
 								t0 += 1
 								if t0 >=u r_s4 then
-									goto .L744
+									goto .L746
 								end
-								// @loc core.hydro:4657
+								// @loc core.hydro:4664
 								t0 := r_s0
 								t0 += 1
 								t0 = mem8[r_s2 + t0]
 								mem64[stack + frame.l9] = t0
-								// @loc core.hydro:4658
+								// @loc core.hydro:4665
 								t0 := r_s1
 								t0:32 &= 31
 								t0:32 <<= 6
@@ -20028,79 +20083,79 @@ struct JsFinRegData, layout=c
 								t0 = mem64[stack + frame.e0]
 								t0:32 |= t1:32
 								mem64[stack + frame.l10] = t0
-								// @loc core.hydro:4659
+								// @loc core.hydro:4666
 								if t0 >u 255 then
-									// @loc core.hydro:4660
+									// @loc core.hydro:4667
 									t0 = 0
 									mem64[stack + frame.l6] = t0
 								end
-								// @loc core.hydro:4662
+								// @loc core.hydro:4669
 								r_s3:32 += 1
-								// @loc core.hydro:4663
+								// @loc core.hydro:4670
 								r_s0 += 2
-								goto .L745
-								.L744:
-								// @loc core.hydro:4664
+								goto .L747
+								.L746:
+								// @loc core.hydro:4671
 								t0 := r_s1
 								t1 = 240
 								t0:32 &= t1:32
 								if t0 ~= 224 then
-									goto .L746
+									goto .L748
 								end
 								t0 := r_s0
 								t0 += 2
 								if t0 >=u r_s4 then
-									goto .L746
+									goto .L748
 								end
-								// @loc core.hydro:4665
+								// @loc core.hydro:4672
 								t0 = 0
 								mem64[stack + frame.l6] = t0
-								// @loc core.hydro:4666
+								// @loc core.hydro:4673
 								r_s3:32 += 1
-								// @loc core.hydro:4667
+								// @loc core.hydro:4674
 								r_s0 += 3
-								goto .L747
-								.L746:
-								// @loc core.hydro:4668
+								goto .L749
+								.L748:
+								// @loc core.hydro:4675
 								t0 := r_s1
 								t1 = 248
 								t0:32 &= t1:32
 								if t0 ~= 240 then
-									goto .L748
+									goto .L750
 								end
 								t0 := r_s0
 								t0 += 3
 								if t0 >=u r_s4 then
-									goto .L748
+									goto .L750
 								end
-								// @loc core.hydro:4669
+								// @loc core.hydro:4676
 								t0 = 0
 								mem64[stack + frame.l6] = t0
-								// @loc core.hydro:4670
+								// @loc core.hydro:4677
 								r_s3:32 += 2
-								// @loc core.hydro:4671
+								// @loc core.hydro:4678
 								r_s0 += 4
-								goto .L749
-								.L748:
-								// @loc core.hydro:4673
+								goto .L751
+								.L750:
+								// @loc core.hydro:4680
 								t0 = 0
 								mem64[stack + frame.l6] = t0
-								// @loc core.hydro:4674
+								// @loc core.hydro:4681
 								r_s3:32 += 1
-								// @loc core.hydro:4675
+								// @loc core.hydro:4682
 								r_s0 += 1
+								.L751:
 								.L749:
 								.L747:
-								.L745:
 							end
-							goto .L742
-							.L743:
-							// @loc core.hydro:4679
+							goto .L744
+							.L745:
+							// @loc core.hydro:4686
 							t0 = mem64[stack + frame.l6]
 							if t0 ~= 0 then
-								// @loc core.hydro:4680
+								// @loc core.hydro:4687
 								if r_s3 <=u 48 then
-									// @loc core.hydro:4681
+									// @loc core.hydro:4688
 									a0 = mem64[stack + frame.l0]
 									t0 := r_s3
 									t1 := t0
@@ -20121,14 +20176,14 @@ struct JsFinRegData, layout=c
 									invoke gc_alloc
 									t0 := r0
 									mem64[stack + frame.l11] = t0
-									// @loc core.hydro:4682
+									// @loc core.hydro:4689
 									if t0 == 0 then
-										// @loc core.hydro:4683
+										// @loc core.hydro:4690
 										t0 = 0
 										r0 := t0
-										goto .L738
+										goto .L740
 									end
-									// @loc core.hydro:4685
+									// @loc core.hydro:4692
 									t0 = mem64[stack + frame.l11]
 									mem64[stack + frame.e0] = t0
 									t0 = 32
@@ -20136,36 +20191,36 @@ struct JsFinRegData, layout=c
 									t0 = mem64[stack + frame.e0]
 									t0 += t1
 									mem64[stack + frame.l12] = t0
-									// @loc core.hydro:4686
+									// @loc core.hydro:4693
 									r_s1 = 0
-									// @loc core.hydro:4687
+									// @loc core.hydro:4694
 									r_s0 = 0
-									// @loc core.hydro:4688
-									.L750:
+									// @loc core.hydro:4695
+									.L752:
 									if r_s0 >=u r_s4 then
-										goto .L751
+										goto .L753
 									end
-									// @loc core.hydro:4689
+									// @loc core.hydro:4696
 									t0 = mem8[r_s2 + r_s0]
 									mem64[stack + frame.l14] = t0
-									// @loc core.hydro:4690
+									// @loc core.hydro:4697
 									if t0 <u 128 then
-										// @loc core.hydro:4691
+										// @loc core.hydro:4698
 										t0 = mem64[stack + frame.l14]
 										t0 = zext8(t0)
 										t1 = mem64[stack + frame.l12]
 										mem8[t1 + r_s1] = t0
-										// @loc core.hydro:4692
+										// @loc core.hydro:4699
 										r_s1 += 1
-										// @loc core.hydro:4693
+										// @loc core.hydro:4700
 										r_s0 += 1
 									else
-										// @loc core.hydro:4695
+										// @loc core.hydro:4702
 										t0 := r_s0
 										t0 += 1
 										t0 = mem8[r_s2 + t0]
 										mem64[stack + frame.l15] = t0
-										// @loc core.hydro:4696
+										// @loc core.hydro:4703
 										t0 = mem64[stack + frame.l14]
 										t0:32 &= 31
 										t0:32 <<= 6
@@ -20178,81 +20233,81 @@ struct JsFinRegData, layout=c
 										t0 = zext8(t0)
 										t1 = mem64[stack + frame.l12]
 										mem8[t1 + r_s1] = t0
-										// @loc core.hydro:4697
+										// @loc core.hydro:4704
 										r_s1 += 1
-										// @loc core.hydro:4698
+										// @loc core.hydro:4705
 										r_s0 += 2
 									end
-									goto .L750
-									.L751:
-									// @loc core.hydro:4701
+									goto .L752
+									.L753:
+									// @loc core.hydro:4708
 									t0 := r_s3
 									t1 = mem64[stack + frame.l12]
 									t0 += t1
 									t1 := t0
 									t0 = 0
 									mem8[t1] = t0
-									// @loc core.hydro:4702
+									// @loc core.hydro:4709
 									t0 = mem64[stack + frame.l11]
 									t0 += 16
 									t1 := t0
 									t0 := r_s3
 									mem32[t1] = t0
-									// @loc core.hydro:4703
+									// @loc core.hydro:4710
 									t0 = mem64[stack + frame.l11]
 									t0 += 24
 									t1 := t0
 									t0 = mem64[stack + frame.l12]
 									mem64[t1] = t0
-									// @loc core.hydro:4704
+									// @loc core.hydro:4711
 									t0 = mem64[stack + frame.l11]
 									r0 := t0
-									goto .L738
+									goto .L740
 								end
-								// @loc core.hydro:4706
+								// @loc core.hydro:4713
 								a0 = mem64[stack + frame.l0]
 								t0 := r_s3
 								a1 := t0
 								invoke raw_alloc
 								t0 := r0
 								mem64[stack + frame.l16] = t0
-								// @loc core.hydro:4707
+								// @loc core.hydro:4714
 								if t0 == 0 then
-									// @loc core.hydro:4708
+									// @loc core.hydro:4715
 									t0 = 0
 									r0 := t0
-									goto .L738
+									goto .L740
 								end
-								// @loc core.hydro:4710
+								// @loc core.hydro:4717
 								r_s1 = 0
-								// @loc core.hydro:4711
+								// @loc core.hydro:4718
 								r_s0 = 0
-								// @loc core.hydro:4712
-								.L752:
+								// @loc core.hydro:4719
+								.L754:
 								if r_s0 >=u r_s4 then
-									goto .L753
+									goto .L755
 								end
-								// @loc core.hydro:4713
+								// @loc core.hydro:4720
 								t0 = mem8[r_s2 + r_s0]
 								mem64[stack + frame.l18] = t0
-								// @loc core.hydro:4714
+								// @loc core.hydro:4721
 								if t0 <u 128 then
-									// @loc core.hydro:4715
+									// @loc core.hydro:4722
 									t0 = mem64[stack + frame.l18]
 									t0 = zext8(t0)
 									t1 = mem64[stack + frame.l16]
 									mem8[t1 + r_s1] = t0
-									// @loc core.hydro:4716
+									// @loc core.hydro:4723
 									r_s1 += 1
-									// @loc core.hydro:4717
+									// @loc core.hydro:4724
 									r_s0 += 1
 								else
-									// @loc core.hydro:4719
+									// @loc core.hydro:4726
 									t0 := r_s0
 									t0 += 1
 									t0 = mem8[r_s2 + t0]
 									mem64[stack + frame.l19] = t0
-									// @loc core.hydro:4720
+									// @loc core.hydro:4727
 									t0 = mem64[stack + frame.l18]
 									t0:32 &= 31
 									t0:32 <<= 6
@@ -20265,14 +20320,14 @@ struct JsFinRegData, layout=c
 									t0 = zext8(t0)
 									t1 = mem64[stack + frame.l16]
 									mem8[t1 + r_s1] = t0
-									// @loc core.hydro:4721
+									// @loc core.hydro:4728
 									r_s1 += 1
-									// @loc core.hydro:4722
+									// @loc core.hydro:4729
 									r_s0 += 2
 								end
-								goto .L752
-								.L753:
-								// @loc core.hydro:4725
+								goto .L754
+								.L755:
+								// @loc core.hydro:4732
 								a0 = mem64[stack + frame.l0]
 								t0 = 32
 								a1 := t0
@@ -20289,29 +20344,29 @@ struct JsFinRegData, layout=c
 								invoke gc_alloc
 								t0 := r0
 								r_s1 := t0
-								// @loc core.hydro:4726
+								// @loc core.hydro:4733
 								t0 := r_s1
 								if t0 == 0 then
-									// @loc core.hydro:4727
+									// @loc core.hydro:4734
 									a0 = mem64[stack + frame.l0]
 									a1 = mem64[stack + frame.l16]
 									invoke raw_free
-									// @loc core.hydro:4728
+									// @loc core.hydro:4735
 									t0 = 0
 									r0 := t0
-									goto .L738
+									goto .L740
 								end
-								// @loc core.hydro:4730
+								// @loc core.hydro:4737
 								t0 := r_s3
 								mem32[r_s1 + 16] = t0
-								// @loc core.hydro:4731
+								// @loc core.hydro:4738
 								t0 = mem64[stack + frame.l16]
 								mem64[r_s1 + 24] = t0
-								// @loc core.hydro:4732
+								// @loc core.hydro:4739
 								r0 := r_s1
-								goto .L738
+								goto .L740
 							end
-							// @loc core.hydro:4735
+							// @loc core.hydro:4742
 							a0 = mem64[stack + frame.l0]
 							t0 := r_s3
 							t0 <<= 1
@@ -20319,58 +20374,58 @@ struct JsFinRegData, layout=c
 							invoke raw_alloc
 							t0 := r0
 							mem64[stack + frame.l21] = t0
-							// @loc core.hydro:4736
+							// @loc core.hydro:4743
 							if t0 == 0 then
-								// @loc core.hydro:4737
+								// @loc core.hydro:4744
 								t0 = 0
 								r0 := t0
-								goto .L738
+								goto .L740
 							end
-							// @loc core.hydro:4739
+							// @loc core.hydro:4746
 							t0 = mem64[stack + frame.l21]
 							mem64[stack + frame.l22] = t0
-							// @loc core.hydro:4740
+							// @loc core.hydro:4747
 							r_s1 = 0
-							// @loc core.hydro:4741
+							// @loc core.hydro:4748
 							r_s0 = 0
-							// @loc core.hydro:4742
-							.L754:
+							// @loc core.hydro:4749
+							.L756:
 							if r_s0 >=u r_s4 then
-								goto .L755
+								goto .L757
 							end
-							// @loc core.hydro:4743
+							// @loc core.hydro:4750
 							t0 = mem8[r_s2 + r_s0]
 							mem64[stack + frame.l24] = t0
-							// @loc core.hydro:4744
+							// @loc core.hydro:4751
 							if t0 <u 128 then
-								// @loc core.hydro:4745
+								// @loc core.hydro:4752
 								t0 = mem64[stack + frame.l24]
 								t0 = zext16(t0)
 								t1 = mem64[stack + frame.l22]
 								mem16[t1 + r_s1 * 2] = t0
-								// @loc core.hydro:4746
+								// @loc core.hydro:4753
 								r_s1 += 1
-								// @loc core.hydro:4747
+								// @loc core.hydro:4754
 								r_s0 += 1
 							else
-								// @loc core.hydro:4748
+								// @loc core.hydro:4755
 								t0 = mem64[stack + frame.l24]
 								t1 = 224
 								t0:32 &= t1:32
 								if t0 ~= 192 then
-									goto .L756
+									goto .L758
 								end
 								t0 := r_s0
 								t0 += 1
 								if t0 >=u r_s4 then
-									goto .L756
+									goto .L758
 								end
-								// @loc core.hydro:4749
+								// @loc core.hydro:4756
 								t0 := r_s0
 								t0 += 1
 								t0 = mem8[r_s2 + t0]
 								mem64[stack + frame.l25] = t0
-								// @loc core.hydro:4750
+								// @loc core.hydro:4757
 								t0 = mem64[stack + frame.l24]
 								t0:32 &= 31
 								t0:32 <<= 6
@@ -20383,35 +20438,35 @@ struct JsFinRegData, layout=c
 								t0 = zext16(t0)
 								t1 = mem64[stack + frame.l22]
 								mem16[t1 + r_s1 * 2] = t0
-								// @loc core.hydro:4751
+								// @loc core.hydro:4758
 								r_s1 += 1
-								// @loc core.hydro:4752
+								// @loc core.hydro:4759
 								r_s0 += 2
-								goto .L757
-								.L756:
-								// @loc core.hydro:4753
+								goto .L759
+								.L758:
+								// @loc core.hydro:4760
 								t0 = mem64[stack + frame.l24]
 								t1 = 240
 								t0:32 &= t1:32
 								if t0 ~= 224 then
-									goto .L758
+									goto .L760
 								end
 								t0 := r_s0
 								t0 += 2
 								if t0 >=u r_s4 then
-									goto .L758
+									goto .L760
 								end
-								// @loc core.hydro:4754
+								// @loc core.hydro:4761
 								t0 := r_s0
 								t0 += 1
 								t0 = mem8[r_s2 + t0]
 								mem64[stack + frame.l26] = t0
-								// @loc core.hydro:4755
+								// @loc core.hydro:4762
 								t0 := r_s0
 								t0 += 2
 								t0 = mem8[r_s2 + t0]
 								mem64[stack + frame.l27] = t0
-								// @loc core.hydro:4756
+								// @loc core.hydro:4763
 								t0 = mem64[stack + frame.l24]
 								t0:32 &= 15
 								t0:32 <<= 12
@@ -20431,40 +20486,40 @@ struct JsFinRegData, layout=c
 								t0 = zext16(t0)
 								t1 = mem64[stack + frame.l22]
 								mem16[t1 + r_s1 * 2] = t0
-								// @loc core.hydro:4757
+								// @loc core.hydro:4764
 								r_s1 += 1
-								// @loc core.hydro:4758
+								// @loc core.hydro:4765
 								r_s0 += 3
-								goto .L759
-								.L758:
-								// @loc core.hydro:4759
+								goto .L761
+								.L760:
+								// @loc core.hydro:4766
 								t0 = mem64[stack + frame.l24]
 								t1 = 248
 								t0:32 &= t1:32
 								if t0 ~= 240 then
-									goto .L760
+									goto .L762
 								end
 								t0 := r_s0
 								t0 += 3
 								if t0 >=u r_s4 then
-									goto .L760
+									goto .L762
 								end
-								// @loc core.hydro:4760
+								// @loc core.hydro:4767
 								t0 := r_s0
 								t0 += 1
 								t0 = mem8[r_s2 + t0]
 								mem64[stack + frame.l28] = t0
-								// @loc core.hydro:4761
+								// @loc core.hydro:4768
 								t0 := r_s0
 								t0 += 2
 								t0 = mem8[r_s2 + t0]
 								mem64[stack + frame.l29] = t0
-								// @loc core.hydro:4762
+								// @loc core.hydro:4769
 								t0 := r_s0
 								t0 += 3
 								t0 = mem8[r_s2 + t0]
 								mem64[stack + frame.l30] = t0
-								// @loc core.hydro:4763
+								// @loc core.hydro:4770
 								t0 = mem64[stack + frame.l24]
 								t0:32 &= 7
 								t0:32 <<= 18
@@ -20489,18 +20544,18 @@ struct JsFinRegData, layout=c
 								t0 = mem64[stack + frame.e0]
 								t0:32 |= t1:32
 								mem64[stack + frame.l31] = t0
-								// @loc core.hydro:4764
+								// @loc core.hydro:4771
 								movi @t1, 65536
 								t0:32 -= t1:32
 								mem64[stack + frame.l32] = t0
-								// @loc core.hydro:4765
+								// @loc core.hydro:4772
 								t0 >>= 10
 								t1 = 55296
 								t0:32 |= t1:32
 								t0 = zext16(t0)
 								t1 = mem64[stack + frame.l22]
 								mem16[t1 + r_s1 * 2] = t0
-								// @loc core.hydro:4766
+								// @loc core.hydro:4773
 								t0 := r_s1
 								t0 += 1
 								t0 <<= 1
@@ -20514,27 +20569,27 @@ struct JsFinRegData, layout=c
 								t0 = zext16(t0)
 								t1 = mem64[stack + frame.e0]
 								mem16[t1] = t0
-								// @loc core.hydro:4767
+								// @loc core.hydro:4774
 								r_s1 += 2
-								// @loc core.hydro:4768
+								// @loc core.hydro:4775
 								r_s0 += 4
-								goto .L761
-								.L760:
-								// @loc core.hydro:4770
+								goto .L763
+								.L762:
+								// @loc core.hydro:4777
 								t0 = 65533
 								t1 = mem64[stack + frame.l22]
 								mem16[t1 + r_s1 * 2] = t0
-								// @loc core.hydro:4771
+								// @loc core.hydro:4778
 								r_s1 += 1
-								// @loc core.hydro:4772
+								// @loc core.hydro:4779
 								r_s0 += 1
+								.L763:
 								.L761:
 								.L759:
-								.L757:
 							end
-							goto .L754
-							.L755:
-							// @loc core.hydro:4775
+							goto .L756
+							.L757:
+							// @loc core.hydro:4782
 							a0 = mem64[stack + frame.l0]
 							t0 = 32
 							a1 := t0
@@ -20551,35 +20606,35 @@ struct JsFinRegData, layout=c
 							invoke gc_alloc
 							t0 := r0
 							r_s0 := t0
-							// @loc core.hydro:4776
+							// @loc core.hydro:4783
 							t0 := r_s0
 							if t0 == 0 then
-								// @loc core.hydro:4777
+								// @loc core.hydro:4784
 								a0 = mem64[stack + frame.l0]
 								a1 = mem64[stack + frame.l21]
 								invoke raw_free
-								// @loc core.hydro:4778
+								// @loc core.hydro:4785
 								t0 = 0
 								r0 := t0
-								goto .L738
+								goto .L740
 							end
-							// @loc core.hydro:4780
+							// @loc core.hydro:4787
 							t0 := r_s3
 							mem32[r_s0 + 16] = t0
-							// @loc core.hydro:4781
+							// @loc core.hydro:4788
 							t0 = mem64[stack + frame.l21]
 							mem64[r_s0 + 24] = t0
-							// @loc core.hydro:4782
+							// @loc core.hydro:4789
 							r0 := r_s0
-							.L738:
+							.L740:
 						end
 						ret
 					end
 
-				// @hydro-local str_new_cstr vm *VmState core.hydro 4785 1 2 0 8 7
-				// @hydro-local str_new_cstr cstr const*u8 core.hydro 4785 1 1 0 8 7
-				// @hydro-local str_new_cstr n u64 core.hydro 4786 1 0 0 8 6
-				// @loc core.hydro:4785
+				// @hydro-local str_new_cstr vm *VmState core.hydro 4792 1 2 0 8 7
+				// @hydro-local str_new_cstr cstr const*u8 core.hydro 4792 1 1 0 8 7
+				// @hydro-local str_new_cstr n u64 core.hydro 4793 1 0 0 8 6
+				// @loc core.hydro:4792
 				align 4
 				str_new_cstr:
 					do
@@ -20590,36 +20645,36 @@ struct JsFinRegData, layout=c
 						frame save abi.lr, abi.s0, abi.s1, abi.s2, align 16
 							r_s2 := a0
 							r_s1 := a1
-							// @loc core.hydro:4786
+							// @loc core.hydro:4793
 							r_s0 = 0
-							// @loc core.hydro:4787
-							.L763:
+							// @loc core.hydro:4794
+							.L765:
 							t0 = mem8[r_s1 + r_s0]
 							if t0 == 0 then
-								goto .L764
+								goto .L766
 							end
-							// @loc core.hydro:4788
+							// @loc core.hydro:4795
 							r_s0 += 1
-							goto .L763
-							.L764:
-							// @loc core.hydro:4790
+							goto .L765
+							.L766:
+							// @loc core.hydro:4797
 							a0 := r_s2
 							a1 := r_s1
 							a2 := r_s0
 							invoke str_new_utf8
-							.L762:
+							.L764:
 						end
 						ret
 					end
 
-				// @hydro-local _intern_grow vm *VmState core.hydro 4793 1 4 0 8 7
-				// @hydro-local _intern_grow new_cap u32 core.hydro 4794 0 0 16 4 2
-				// @hydro-local _intern_grow nb **JsString core.hydro 4798 1 1 0 8 6
-				// @hydro-local _intern_grow mask u64 core.hydro 4803 1 2 0 8 6
-				// @hydro-local _intern_grow i u64 core.hydro 4805 0 0 24 8 0
-				// @hydro-local _intern_grow s *JsString core.hydro 4806 1 3 0 8 6
-				// @hydro-local _intern_grow slot u64 core.hydro 4808 1 0 0 8 6
-				// @loc core.hydro:4793
+				// @hydro-local _intern_grow vm *VmState core.hydro 4800 1 4 0 8 7
+				// @hydro-local _intern_grow new_cap u32 core.hydro 4801 0 0 16 4 2
+				// @hydro-local _intern_grow nb **JsString core.hydro 4805 1 1 0 8 6
+				// @hydro-local _intern_grow mask u64 core.hydro 4810 1 2 0 8 6
+				// @hydro-local _intern_grow i u64 core.hydro 4812 0 0 24 8 0
+				// @hydro-local _intern_grow s *JsString core.hydro 4813 1 3 0 8 6
+				// @hydro-local _intern_grow slot u64 core.hydro 4815 1 0 0 8 6
+				// @loc core.hydro:4800
 				align 4
 				_intern_grow:
 					do
@@ -20629,18 +20684,18 @@ struct JsFinRegData, layout=c
 						let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
 						frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, l1: u64, l4: u64), align 16
 							r_s4 := a0
-							// @loc core.hydro:4794
+							// @loc core.hydro:4801
 							t0 = 256
 							mem64[stack + frame.l1] = t0
-							// @loc core.hydro:4795
+							// @loc core.hydro:4802
 							t0 = mem32[r_s4 + 136]
 							if t0 >u 0 then
-								// @loc core.hydro:4796
+								// @loc core.hydro:4803
 								t0 = mem32[r_s4 + 136]
 								t0:32 <<= 1
 								mem64[stack + frame.l1] = t0
 							end
-							// @loc core.hydro:4798
+							// @loc core.hydro:4805
 							a0 := r_s4
 							t0 = mem64[stack + frame.l1]
 							t0 <<= 3
@@ -20648,14 +20703,14 @@ struct JsFinRegData, layout=c
 							invoke raw_alloc_no_gc
 							t0 := r0
 							r_s1 := t0
-							// @loc core.hydro:4799
+							// @loc core.hydro:4806
 							t0 := r_s1
 							if t0 == 0 then
-								// @loc core.hydro:4800
+								// @loc core.hydro:4807
 								r0 = 0
-								goto .L765
+								goto .L767
 							end
-							// @loc core.hydro:4802
+							// @loc core.hydro:4809
 							t0 := r_s1
 							a0 := t0
 							t0 = mem64[stack + frame.l1]
@@ -20663,25 +20718,25 @@ struct JsFinRegData, layout=c
 							a1 := t0
 							invoke smem.zero
 							t0 := r0
-							// @loc core.hydro:4803
+							// @loc core.hydro:4810
 							t0 = mem64[stack + frame.l1]
 							t0:32 -= 1
 							r_s2 := t0
-							// @loc core.hydro:4804
+							// @loc core.hydro:4811
 							t0 = mem64[r_s4 + 128]
 							if t0 ~= 0 then
-								// @loc core.hydro:4805
+								// @loc core.hydro:4812
 								t0 = 0
 								mem64[stack + frame.l4] = t0
 								t0 = mem32[r_s4 + 136]
 								mem64[stack + frame.e0] = t0
-								.L766:
+								.L768:
 								t1 = mem64[stack + frame.e0]
 								t0 = mem64[stack + frame.l4]
 								if t0 >=u t1 then
-									goto .L768
+									goto .L770
 								end
-								// @loc core.hydro:4806
+								// @loc core.hydro:4813
 								t0 = mem64[r_s4 + 128]
 								mem64[stack + frame.e1] = t0
 								t0 = mem64[stack + frame.l4]
@@ -20690,64 +20745,64 @@ struct JsFinRegData, layout=c
 								t0 += t1
 								t0 = mem64[t0]
 								r_s3 := t0
-								// @loc core.hydro:4807
+								// @loc core.hydro:4814
 								t0 := r_s3
 								if t0 ~= 0 then
-									// @loc core.hydro:4808
+									// @loc core.hydro:4815
 									a0 := r_s3
 									invoke str_hash
 									t0:32 := r0:32
 									t0 &= r_s2
 									r_s0 := t0
-									// @loc core.hydro:4809
-									.L769:
+									// @loc core.hydro:4816
+									.L771:
 									t0 = mem64[r_s1 + r_s0 * 8]
 									if t0 == 0 then
-										goto .L770
+										goto .L772
 									end
-									// @loc core.hydro:4810
+									// @loc core.hydro:4817
 									t0 := r_s0
 									t0 += 1
 									t0 &= r_s2
 									r_s0 := t0
-									goto .L769
-									.L770:
-									// @loc core.hydro:4812
+									goto .L771
+									.L772:
+									// @loc core.hydro:4819
 									t0 := r_s3
 									mem64[r_s1 + r_s0 * 8] = t0
 								end
-								.L767:
+								.L769:
 								t0 = mem64[stack + frame.l4]
 								t0 += 1
 								mem64[stack + frame.l4] = t0
-								goto .L766
-								.L768:
-								// @loc core.hydro:4815
+								goto .L768
+								.L770:
+								// @loc core.hydro:4822
 								a0 := r_s4
 								t0 = mem64[r_s4 + 128]
 								a1 := t0
 								invoke raw_free
 							end
-							// @loc core.hydro:4817
+							// @loc core.hydro:4824
 							t0 := r_s1
 							mem64[r_s4 + 128] = t0
-							// @loc core.hydro:4818
+							// @loc core.hydro:4825
 							t0 = mem64[stack + frame.l1]
 							mem32[r_s4 + 136] = t0
-							// @loc core.hydro:4819
+							// @loc core.hydro:4826
 							r0 = 1
-							.L765:
+							.L767:
 						end
 						ret
 					end
 
-				// @hydro-local str_intern vm *VmState core.hydro 4822 1 1 0 8 7
-				// @hydro-local str_intern s *JsString core.hydro 4822 1 0 0 8 7
-				// @hydro-local str_intern mask u64 core.hydro 4834 1 4 0 8 6
-				// @hydro-local str_intern h u32 core.hydro 4835 1 2 0 4 6
-				// @hydro-local str_intern slot u64 core.hydro 4836 1 2 0 8 6
-				// @hydro-local str_intern cur *JsString core.hydro 4838 1 3 0 8 6
-				// @loc core.hydro:4822
+				// @hydro-local str_intern vm *VmState core.hydro 4829 1 1 0 8 7
+				// @hydro-local str_intern s *JsString core.hydro 4829 1 0 0 8 7
+				// @hydro-local str_intern mask u64 core.hydro 4841 1 4 0 8 6
+				// @hydro-local str_intern h u32 core.hydro 4842 1 2 0 4 6
+				// @hydro-local str_intern slot u64 core.hydro 4843 1 2 0 8 6
+				// @hydro-local str_intern cur *JsString core.hydro 4845 1 3 0 8 6
+				// @loc core.hydro:4829
 				align 4
 				str_intern:
 					do
@@ -20758,27 +20813,27 @@ struct JsFinRegData, layout=c
 						frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64), align 16
 							r_s1 := a0
 							r_s0 := a1
-							// @loc core.hydro:4823
+							// @loc core.hydro:4830
 							t0 := r_s0
 							if t0 == 0 then
-								// @loc core.hydro:4824
+								// @loc core.hydro:4831
 								r0 := r_s0
-								goto .L771
+								goto .L773
 							end
-							// @loc core.hydro:4826
+							// @loc core.hydro:4833
 							t0 := r_s0
 							t0 = mem16[t0 + 10]
 							t1 = 2
 							t0 &= t1
 							if t0 ~= 0 then
-								// @loc core.hydro:4827
+								// @loc core.hydro:4834
 								r0 := r_s0
-								goto .L771
+								goto .L773
 							end
-							// @loc core.hydro:4829
+							// @loc core.hydro:4836
 							t0 = mem32[r_s1 + 136]
 							if t0 == 0 then
-								goto .L773
+								goto .L775
 							end
 							t0 = mem32[r_s1 + 140]
 							t0:32 += 1
@@ -20790,44 +20845,44 @@ struct JsFinRegData, layout=c
 							t1 := t0
 							t0 = mem64[stack + frame.e0]
 							if t0 <u t1 then
-								goto .L772
+								goto .L774
 							end
-							.L773:
-							// @loc core.hydro:4830
+							.L775:
+							// @loc core.hydro:4837
 							a0 := r_s1
 							invoke _intern_grow
 							t0 := r0
 							if t0 ~= 0 then
-								goto .L774
+								goto .L776
 							end
-							// @loc core.hydro:4831
+							// @loc core.hydro:4838
 							r0 := r_s0
-							goto .L771
+							goto .L773
+							.L776:
 							.L774:
-							.L772:
-							// @loc core.hydro:4834
+							// @loc core.hydro:4841
 							t0 = mem32[r_s1 + 136]
 							t0:32 -= 1
 							r_s4 := t0
-							// @loc core.hydro:4835
+							// @loc core.hydro:4842
 							a0 := r_s0
 							invoke str_hash
 							t0:32 := r0:32
 							r_s2 := t0
-							// @loc core.hydro:4836
+							// @loc core.hydro:4843
 							t0 := r_s2
 							t0 &= r_s4
 							r_s2 := t0
-							// @loc core.hydro:4837
-							.L775:
-							// @loc core.hydro:4838
+							// @loc core.hydro:4844
+							.L777:
+							// @loc core.hydro:4845
 							t0 = mem64[r_s1 + 128]
 							t0 = mem64[t0 + r_s2 * 8]
 							r_s3 := t0
-							// @loc core.hydro:4839
+							// @loc core.hydro:4846
 							t0 := r_s3
 							if t0 == 0 then
-								// @loc core.hydro:4840
+								// @loc core.hydro:4847
 								t0 = mem64[r_s1 + 128]
 								mem64[stack + frame.e0] = t0
 								t0 := r_s2
@@ -20837,11 +20892,11 @@ struct JsFinRegData, layout=c
 								t1 := t0
 								t0 := r_s0
 								mem64[t1] = t0
-								// @loc core.hydro:4841
+								// @loc core.hydro:4848
 								t0 = mem32[r_s1 + 140]
 								t0:32 += 1
 								mem32[r_s1 + 140] = t0
-								// @loc core.hydro:4842
+								// @loc core.hydro:4849
 								t0 := r_s0
 								t0 += 10
 								mem64[stack + frame.e0] = t0
@@ -20851,54 +20906,54 @@ struct JsFinRegData, layout=c
 								t0 |= t1
 								t1 = mem64[stack + frame.e0]
 								mem16[t1] = t0
-								// @loc core.hydro:4843
+								// @loc core.hydro:4850
 								t0 = mem64[r_s1 + 680]
 								if t0 ~= 0 then
-									// @loc core.hydro:4844
+									// @loc core.hydro:4851
 									t0 = mem64[r_s1 + 680]
 									t0 += 838
 									t1 := t0
 									t0 = 1
 									mem8[t1] = t0
 								end
-								// @loc core.hydro:4846
+								// @loc core.hydro:4853
 								r0 := r_s0
-								goto .L771
+								goto .L773
 							end
-							// @loc core.hydro:4848
+							// @loc core.hydro:4855
 							a0 := r_s3
 							a1 := r_s0
 							invoke str_eq
 							t0 := r0
 							if t0 ~= 0 then
-								// @loc core.hydro:4849
+								// @loc core.hydro:4856
 								r0 := r_s3
-								goto .L771
+								goto .L773
 							end
-							// @loc core.hydro:4851
+							// @loc core.hydro:4858
 							t0 := r_s2
 							t0 += 1
 							t0 &= r_s4
 							r_s2 := t0
-							goto .L775
-							.L776:
-							// @loc core.hydro:4853
+							goto .L777
+							.L778:
+							// @loc core.hydro:4860
 							r0 := r_s0
-							.L771:
+							.L773:
 						end
 						ret
 					end
 
-				// @hydro-local str_intern_latin1 vm *VmState core.hydro 4856 1 2 0 8 7
-				// @hydro-local str_intern_latin1 ptr const*u8 core.hydro 4856 1 3 0 8 7
-				// @hydro-local str_intern_latin1 len u32 core.hydro 4856 1 4 0 4 7
-				// @hydro-local str_intern_latin1 ts *TimerState core.hydro 4858 1 0 0 8 6
-				// @hydro-local str_intern_latin1 h u32 core.hydro 4864 0 0 8 4 2
-				// @hydro-local str_intern_latin1 mask u64 core.hydro 4865 0 0 16 8 2
-				// @hydro-local str_intern_latin1 slot u64 core.hydro 4866 1 1 0 8 6
-				// @hydro-local str_intern_latin1 cur *JsString core.hydro 4868 1 0 0 8 6
-				// @hydro-local str_intern_latin1 s *JsString core.hydro 4878 1 0 0 8 6
-				// @loc core.hydro:4856
+				// @hydro-local str_intern_latin1 vm *VmState core.hydro 4863 1 2 0 8 7
+				// @hydro-local str_intern_latin1 ptr const*u8 core.hydro 4863 1 3 0 8 7
+				// @hydro-local str_intern_latin1 len u32 core.hydro 4863 1 4 0 4 7
+				// @hydro-local str_intern_latin1 ts *TimerState core.hydro 4865 1 0 0 8 6
+				// @hydro-local str_intern_latin1 h u32 core.hydro 4871 0 0 8 4 2
+				// @hydro-local str_intern_latin1 mask u64 core.hydro 4872 0 0 16 8 2
+				// @hydro-local str_intern_latin1 slot u64 core.hydro 4873 1 1 0 8 6
+				// @hydro-local str_intern_latin1 cur *JsString core.hydro 4875 1 0 0 8 6
+				// @hydro-local str_intern_latin1 s *JsString core.hydro 4885 1 0 0 8 6
+				// @loc core.hydro:4863
 				align 4
 				str_intern_latin1:
 					do
@@ -20910,31 +20965,31 @@ struct JsFinRegData, layout=c
 							r_s2 := a0
 							r_s3 := a1
 							r_s4:32 := a2:32
-							// @loc core.hydro:4857
+							// @loc core.hydro:4864
 							if r_s4 ~= 1 then
-								goto .L778
+								goto .L780
 							end
 							t0 := r_s3
 							if t0 == 0 then
-								goto .L778
+								goto .L780
 							end
 							t0 = mem8[r_s3]
 							if t0 >=u 128 then
-								goto .L778
+								goto .L780
 							end
-							// @loc core.hydro:4858
+							// @loc core.hydro:4865
 							t0 = mem64[r_s2 + 680]
 							r_s0 := t0
-							// @loc core.hydro:4859
+							// @loc core.hydro:4866
 							t0 := r_s0
 							if t0 == 0 then
-								goto .L779
+								goto .L781
 							end
 							t0 = mem64[r_s0 + 160]
 							if t0 == 0 then
-								goto .L779
+								goto .L781
 							end
-							// @loc core.hydro:4860
+							// @loc core.hydro:4867
 							t0 = mem64[r_s0 + 160]
 							mem64[stack + frame.e0] = t0
 							t0 = mem8[r_s3]
@@ -20943,44 +20998,44 @@ struct JsFinRegData, layout=c
 							t0 += t1
 							t0 = mem64[t0]
 							r0 := t0
-							goto .L777
-							.L779:
-							.L778:
-							// @loc core.hydro:4863
+							goto .L779
+							.L781:
+							.L780:
+							// @loc core.hydro:4870
 							t0 = mem32[r_s2 + 136]
 							if t0 >u 0 then
-								// @loc core.hydro:4864
+								// @loc core.hydro:4871
 								a0 := r_s3
 								a1 := r_s4
 								invoke hash_latin1
 								t0:32 := r0:32
 								mem64[stack + frame.l4] = t0
-								// @loc core.hydro:4865
+								// @loc core.hydro:4872
 								t0 = mem32[r_s2 + 136]
 								t0:32 -= 1
 								mem64[stack + frame.l5] = t0
-								// @loc core.hydro:4866
+								// @loc core.hydro:4873
 								t0 = mem64[stack + frame.l4]
 								t1 = mem64[stack + frame.l5]
 								t0 &= t1
 								r_s1 := t0
-								// @loc core.hydro:4867
-								.L780:
-								// @loc core.hydro:4868
+								// @loc core.hydro:4874
+								.L782:
+								// @loc core.hydro:4875
 								t0 = mem64[r_s2 + 128]
 								t0 = mem64[t0 + r_s1 * 8]
 								r_s0 := t0
-								// @loc core.hydro:4869
+								// @loc core.hydro:4876
 								t0 := r_s0
 								if t0 == 0 then
-									// @loc core.hydro:4870
-									goto .L781
+									// @loc core.hydro:4877
+									goto .L783
 								end
-								// @loc core.hydro:4872
+								// @loc core.hydro:4879
 								t0 = mem32[r_s0 + 20]
 								t1 = mem64[stack + frame.l4]
 								if t0 ~= t1 then
-									goto .L782
+									goto .L784
 								end
 								a0 := r_s0
 								a1 := r_s3
@@ -20988,53 +21043,53 @@ struct JsFinRegData, layout=c
 								invoke str_eq_ascii
 								t0 := r0
 								if t0 == 0 then
-									goto .L782
+									goto .L784
 								end
-								// @loc core.hydro:4873
+								// @loc core.hydro:4880
 								r0 := r_s0
-								goto .L777
-								.L782:
-								// @loc core.hydro:4875
+								goto .L779
+								.L784:
+								// @loc core.hydro:4882
 								t0 := r_s1
 								t0 += 1
 								t1 = mem64[stack + frame.l5]
 								t0 &= t1
 								r_s1 := t0
-								goto .L780
-								.L781:
+								goto .L782
+								.L783:
 							end
-							// @loc core.hydro:4878
+							// @loc core.hydro:4885
 							a0 := r_s2
 							a1 := r_s3
 							a2 := r_s4
 							invoke str_new_latin1
 							t0 := r0
 							r_s0 := t0
-							// @loc core.hydro:4879
+							// @loc core.hydro:4886
 							t0 := r_s0
 							if t0 == 0 then
-								// @loc core.hydro:4880
+								// @loc core.hydro:4887
 								r0 := r_s0
-								goto .L777
+								goto .L779
 							end
-							// @loc core.hydro:4882
+							// @loc core.hydro:4889
 							a0 := r_s2
 							a1 := r_s0
 							invoke str_intern
-							.L777:
+							.L779:
 						end
 						ret
 					end
 
-				// @hydro-local str_intern_cstr vm *VmState core.hydro 4885 1 4 0 8 7
-				// @hydro-local str_intern_cstr cstr const*u8 core.hydro 4885 1 3 0 8 7
-				// @hydro-local str_intern_cstr n u32 core.hydro 4886 1 1 0 4 6
-				// @hydro-local str_intern_cstr h u32 core.hydro 4892 0 0 0 4 2
-				// @hydro-local str_intern_cstr mask u64 core.hydro 4893 0 0 8 8 2
-				// @hydro-local str_intern_cstr slot u64 core.hydro 4894 1 2 0 8 6
-				// @hydro-local str_intern_cstr cur *JsString core.hydro 4896 1 0 0 8 6
-				// @hydro-local str_intern_cstr s *JsString core.hydro 4906 1 0 0 8 6
-				// @loc core.hydro:4885
+				// @hydro-local str_intern_cstr vm *VmState core.hydro 4892 1 4 0 8 7
+				// @hydro-local str_intern_cstr cstr const*u8 core.hydro 4892 1 3 0 8 7
+				// @hydro-local str_intern_cstr n u32 core.hydro 4893 1 1 0 4 6
+				// @hydro-local str_intern_cstr h u32 core.hydro 4899 0 0 0 4 2
+				// @hydro-local str_intern_cstr mask u64 core.hydro 4900 0 0 8 8 2
+				// @hydro-local str_intern_cstr slot u64 core.hydro 4901 1 2 0 8 6
+				// @hydro-local str_intern_cstr cur *JsString core.hydro 4903 1 0 0 8 6
+				// @hydro-local str_intern_cstr s *JsString core.hydro 4913 1 0 0 8 6
+				// @loc core.hydro:4892
 				align 4
 				str_intern_cstr:
 					do
@@ -21045,54 +21100,54 @@ struct JsFinRegData, layout=c
 						frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l3: u64, l4: u64), align 16
 							r_s4 := a0
 							r_s3 := a1
-							// @loc core.hydro:4886
+							// @loc core.hydro:4893
 							r_s1 = 0
-							// @loc core.hydro:4887
-							.L784:
+							// @loc core.hydro:4894
+							.L786:
 							t0 := r_s1
 							t0 = mem8[r_s3 + t0]
 							if t0 == 0 then
-								goto .L785
+								goto .L787
 							end
-							// @loc core.hydro:4888
+							// @loc core.hydro:4895
 							r_s1:32 += 1
-							goto .L784
-							.L785:
-							// @loc core.hydro:4891
+							goto .L786
+							.L787:
+							// @loc core.hydro:4898
 							t0 = mem32[r_s4 + 136]
 							if t0 >u 0 then
-								// @loc core.hydro:4892
+								// @loc core.hydro:4899
 								a0 := r_s3
 								a1 := r_s1
 								invoke hash_latin1
 								t0:32 := r0:32
 								mem64[stack + frame.l3] = t0
-								// @loc core.hydro:4893
+								// @loc core.hydro:4900
 								t0 = mem32[r_s4 + 136]
 								t0:32 -= 1
 								mem64[stack + frame.l4] = t0
-								// @loc core.hydro:4894
+								// @loc core.hydro:4901
 								t0 = mem64[stack + frame.l3]
 								t1 = mem64[stack + frame.l4]
 								t0 &= t1
 								r_s2 := t0
-								// @loc core.hydro:4895
-								.L786:
-								// @loc core.hydro:4896
+								// @loc core.hydro:4902
+								.L788:
+								// @loc core.hydro:4903
 								t0 = mem64[r_s4 + 128]
 								t0 = mem64[t0 + r_s2 * 8]
 								r_s0 := t0
-								// @loc core.hydro:4897
+								// @loc core.hydro:4904
 								t0 := r_s0
 								if t0 == 0 then
-									// @loc core.hydro:4898
-									goto .L787
+									// @loc core.hydro:4905
+									goto .L789
 								end
-								// @loc core.hydro:4900
+								// @loc core.hydro:4907
 								t0 = mem32[r_s0 + 20]
 								t1 = mem64[stack + frame.l3]
 								if t0 ~= t1 then
-									goto .L788
+									goto .L790
 								end
 								a0 := r_s0
 								a1 := r_s3
@@ -21100,22 +21155,22 @@ struct JsFinRegData, layout=c
 								invoke str_eq_ascii
 								t0 := r0
 								if t0 == 0 then
-									goto .L788
+									goto .L790
 								end
-								// @loc core.hydro:4901
+								// @loc core.hydro:4908
 								r0 := r_s0
-								goto .L783
-								.L788:
-								// @loc core.hydro:4903
+								goto .L785
+								.L790:
+								// @loc core.hydro:4910
 								t0 := r_s2
 								t0 += 1
 								t1 = mem64[stack + frame.l4]
 								t0 &= t1
 								r_s2 := t0
-								goto .L786
-								.L787:
+								goto .L788
+								.L789:
 							end
-							// @loc core.hydro:4906
+							// @loc core.hydro:4913
 							a0 := r_s4
 							a1 := r_s3
 							t0 := r_s1
@@ -21123,29 +21178,29 @@ struct JsFinRegData, layout=c
 							invoke str_new_utf8
 							t0 := r0
 							r_s0 := t0
-							// @loc core.hydro:4907
+							// @loc core.hydro:4914
 							t0 := r_s0
 							if t0 == 0 then
-								// @loc core.hydro:4908
+								// @loc core.hydro:4915
 								r0 := r_s0
-								goto .L783
+								goto .L785
 							end
-							// @loc core.hydro:4910
+							// @loc core.hydro:4917
 							a0 := r_s4
 							a1 := r_s0
 							invoke str_intern
-							.L783:
+							.L785:
 						end
 						ret
 					end
 
-				// @hydro-local sym_new vm *VmState core.hydro 4917 1 0 0 8 7
-				// @hydro-local sym_new desc *JsString core.hydro 4917 1 2 0 8 7
-				// @hydro-local sym_new registered bool core.hydro 4917 1 3 0 1 7
-				// @hydro-local sym_new mark u32 core.hydro 4918 1 4 0 4 6
-				// @hydro-local sym_new flg u16 core.hydro 4920 1 1 0 2 6
-				// @hydro-local sym_new sym *JsSymbol core.hydro 4924 1 1 0 8 6
-				// @loc core.hydro:4917
+				// @hydro-local sym_new vm *VmState core.hydro 4924 1 0 0 8 7
+				// @hydro-local sym_new desc *JsString core.hydro 4924 1 2 0 8 7
+				// @hydro-local sym_new registered bool core.hydro 4924 1 3 0 1 7
+				// @hydro-local sym_new mark u32 core.hydro 4925 1 4 0 4 6
+				// @hydro-local sym_new flg u16 core.hydro 4927 1 1 0 2 6
+				// @hydro-local sym_new sym *JsSymbol core.hydro 4931 1 1 0 8 6
+				// @loc core.hydro:4924
 				align 4
 				sym_new:
 					do
@@ -21157,25 +21212,25 @@ struct JsFinRegData, layout=c
 							r_s0 := a0
 							r_s2 := a1
 							r_s3 := a2
-							// @loc core.hydro:4918
+							// @loc core.hydro:4925
 							t0 = mem32[r_s0 + 104]
 							r_s4 := t0
-							// @loc core.hydro:4919
+							// @loc core.hydro:4926
 							t0 := r_s2
 							if t0 == 0 then
-								goto .L790
+								goto .L792
 							end
 							t0 := r_s2
 							if t0 == 0 then
 								movi @t0, 18444773748872577024
-								goto .L791
+								goto .L793
 							end
 							t0 := r_s2
 							movi @t1, 281474976710655
 							t0 &= t1
 							movi @t1, 18445336698825998336
 							t0 |= t1
-							.L791:
+							.L793:
 							mem64[stack + frame.e0] = t0
 							t0 = mem32[r_s0 + 104]
 							mem64[stack + frame.e1] = t0
@@ -21193,20 +21248,20 @@ struct JsFinRegData, layout=c
 								t0 = mem64[stack + frame.e1]
 								t0:32 += 1
 								mem32[r_s0 + 104] = t0
-								goto .L790
+								goto .L792
 							end
 							a0 := r_s0
 							a1 = mem64[stack + frame.e0]
 							invoke _gc_root_push_slow
-							.L790:
-							// @loc core.hydro:4920
+							.L792:
+							// @loc core.hydro:4927
 							r_s1 = 0
-							// @loc core.hydro:4921
+							// @loc core.hydro:4928
 							if r_s3 ~= 0 then
-								// @loc core.hydro:4922
+								// @loc core.hydro:4929
 								r_s1 = 1
 							end
-							// @loc core.hydro:4924
+							// @loc core.hydro:4931
 							a0 := r_s0
 							t0 = 32
 							a1 := t0
@@ -21223,36 +21278,36 @@ struct JsFinRegData, layout=c
 							invoke gc_alloc
 							t0 := r0
 							r_s1 := t0
-							// @loc core.hydro:4925
+							// @loc core.hydro:4932
 							t0 := r_s4
 							mem32[r_s0 + 104] = t0
-							.L792:
-							// @loc core.hydro:4926
+							.L794:
+							// @loc core.hydro:4933
 							t0 := r_s1
 							if t0 == 0 then
-								// @loc core.hydro:4927
+								// @loc core.hydro:4934
 								r0 := r_s1
-								goto .L789
+								goto .L791
 							end
-							// @loc core.hydro:4929
+							// @loc core.hydro:4936
 							t0 := r_s2
 							mem64[r_s1 + 16] = t0
-							// @loc core.hydro:4930
+							// @loc core.hydro:4937
 							t0 = mem64[r_s0 + 144]
 							t0 += 1
 							mem64[r_s0 + 144] = t0
-							// @loc core.hydro:4931
+							// @loc core.hydro:4938
 							t0 = mem64[r_s0 + 144]
 							mem64[r_s1 + 24] = t0
-							// @loc core.hydro:4932
+							// @loc core.hydro:4939
 							r0 := r_s1
-							.L789:
+							.L791:
 						end
 						ret
 					end
 
-				// @hydro-local obj_props_hdr o *JsObject core.hydro 4939 2 0 0 8 7
-				// @loc core.hydro:4939
+				// @hydro-local obj_props_hdr o *JsObject core.hydro 4946 2 0 0 8 7
+				// @loc core.hydro:4946
 				align 4
 				obj_props_hdr:
 					do
@@ -21260,16 +21315,16 @@ struct JsFinRegData, layout=c
 						let r0 @ abi.ret0, r1 @ abi.ret1
 						let t0 @ abi.t0, t1 @ abi.t1
 						let r_s5 @ abi.arg0
-						// @loc core.hydro:4940
+						// @loc core.hydro:4947
 						t0 = mem64[r_s5 + 24]
 						t0 -= 16
 						r0 := t0
-						.L793:
+						.L795:
 						ret
 					end
 
-				// @hydro-local obj_prop_live o *JsObject core.hydro 4943 2 0 0 8 7
-				// @loc core.hydro:4943
+				// @hydro-local obj_prop_live o *JsObject core.hydro 4950 2 0 0 8 7
+				// @loc core.hydro:4950
 				align 4
 				obj_prop_live:
 					do
@@ -21277,32 +21332,32 @@ struct JsFinRegData, layout=c
 						let r0 @ abi.ret0, r1 @ abi.ret1
 						let t0 @ abi.t0, t1 @ abi.t1
 						let r_s5 @ abi.arg0
-						// @loc core.hydro:4944
+						// @loc core.hydro:4951
 						t0 = mem64[r_s5 + 24]
 						if t0 == 0 then
 							r0 = 0
-							goto .L794
+							goto .L796
 						end
-						// @loc core.hydro:4945
+						// @loc core.hydro:4952
 						t0 = mem64[r_s5 + 24]
 						t0 -= 16
 						t0 = mem32[t0 + 12]
 						r0 := t0
-						.L794:
+						.L796:
 						ret
 					end
 
-				// @hydro-local obj_props_grow vm *VmState core.hydro 4948 0 0 8 8 3
-				// @hydro-local obj_props_grow o *JsObject core.hydro 4948 1 3 0 8 7
-				// @hydro-local obj_props_grow ncap u32 core.hydro 4948 1 4 0 4 7
-				// @hydro-local obj_props_grow old_p u64 core.hydro 4949 1 0 0 8 6
-				// @hydro-local obj_props_grow old_base *u8 core.hydro 4950 1 1 0 8 6
-				// @hydro-local obj_props_grow old_bytes u64 core.hydro 4951 1 2 0 8 6
-				// @hydro-local obj_props_grow oh *PropBufHdr core.hydro 4953 0 0 16 8 2
-				// @hydro-local obj_props_grow new_bytes u64 core.hydro 4957 0 0 24 8 2
-				// @hydro-local obj_props_grow np *u8 core.hydro 4958 1 1 0 8 6
-				// @hydro-local obj_props_grow nh *PropBufHdr core.hydro 4962 1 2 0 8 6
-				// @loc core.hydro:4948
+				// @hydro-local obj_props_grow vm *VmState core.hydro 4955 0 0 8 8 3
+				// @hydro-local obj_props_grow o *JsObject core.hydro 4955 1 3 0 8 7
+				// @hydro-local obj_props_grow ncap u32 core.hydro 4955 1 4 0 4 7
+				// @hydro-local obj_props_grow old_p u64 core.hydro 4956 1 0 0 8 6
+				// @hydro-local obj_props_grow old_base *u8 core.hydro 4957 1 1 0 8 6
+				// @hydro-local obj_props_grow old_bytes u64 core.hydro 4958 1 2 0 8 6
+				// @hydro-local obj_props_grow oh *PropBufHdr core.hydro 4960 0 0 16 8 2
+				// @hydro-local obj_props_grow new_bytes u64 core.hydro 4964 0 0 24 8 2
+				// @hydro-local obj_props_grow np *u8 core.hydro 4965 1 1 0 8 6
+				// @hydro-local obj_props_grow nh *PropBufHdr core.hydro 4969 1 2 0 8 6
+				// @loc core.hydro:4955
 				align 4
 				obj_props_grow:
 					do
@@ -21314,23 +21369,23 @@ struct JsFinRegData, layout=c
 							mem64[stack + frame.l0] = a0
 							r_s3 := a1
 							r_s4:32 := a2:32
-							// @loc core.hydro:4949
+							// @loc core.hydro:4956
 							t0 = mem64[r_s3 + 24]
 							r_s0 := t0
-							// @loc core.hydro:4950
+							// @loc core.hydro:4957
 							t0 = 0
 							r_s1 := t0
-							// @loc core.hydro:4951
+							// @loc core.hydro:4958
 							r_s2 = 0
-							// @loc core.hydro:4952
+							// @loc core.hydro:4959
 							if r_s0 ~= 0 then
-								// @loc core.hydro:4953
+								// @loc core.hydro:4960
 								t0 := r_s0
 								t0 -= 16
 								mem64[stack + frame.l6] = t0
-								// @loc core.hydro:4954
+								// @loc core.hydro:4961
 								r_s1 := t0
-								// @loc core.hydro:4955
+								// @loc core.hydro:4962
 								t0 = mem64[stack + frame.l6]
 								t0 = mem32[t0 + 8]
 								mem64[stack + frame.e0] = t0
@@ -21341,7 +21396,7 @@ struct JsFinRegData, layout=c
 								t0 += 16
 								r_s2 := t0
 							end
-							// @loc core.hydro:4957
+							// @loc core.hydro:4964
 							t0 := r_s4
 							mem64[stack + frame.e0] = t0
 							t0 = 32
@@ -21350,7 +21405,7 @@ struct JsFinRegData, layout=c
 							t0 *= t1
 							t0 += 16
 							mem64[stack + frame.l7] = t0
-							// @loc core.hydro:4958
+							// @loc core.hydro:4965
 							a0 = mem64[stack + frame.l0]
 							a1 := r_s1
 							a2 := r_s2
@@ -21358,44 +21413,44 @@ struct JsFinRegData, layout=c
 							invoke raw_realloc
 							t0 := r0
 							r_s1 := t0
-							// @loc core.hydro:4959
+							// @loc core.hydro:4966
 							t0 := r_s1
 							if t0 == 0 then
-								// @loc core.hydro:4960
+								// @loc core.hydro:4967
 								r0 = 0
-								goto .L795
+								goto .L797
 							end
-							// @loc core.hydro:4962
+							// @loc core.hydro:4969
 							t0 := r_s1
 							r_s2 := t0
-							// @loc core.hydro:4963
+							// @loc core.hydro:4970
 							if r_s0 == 0 then
-								// @loc core.hydro:4964
+								// @loc core.hydro:4971
 								t0 = 0
 								mem64[r_s2] = t0
-								// @loc core.hydro:4965
+								// @loc core.hydro:4972
 								t0 = 0
 								mem32[r_s2 + 12] = t0
 							end
-							// @loc core.hydro:4967
+							// @loc core.hydro:4974
 							t0 := r_s4
 							mem32[r_s2 + 8] = t0
-							// @loc core.hydro:4968
+							// @loc core.hydro:4975
 							t0 := r_s1
 							t0 += 16
 							mem64[r_s3 + 24] = t0
-							// @loc core.hydro:4969
+							// @loc core.hydro:4976
 							r0 = 1
-							.L795:
+							.L797:
 						end
 						ret
 					end
 
-				// @hydro-local _alloc_inst_shape vm *VmState core.hydro 4972 1 0 0 8 7
-				// @hydro-local _alloc_inst_shape proto *JsObject core.hydro 4972 1 1 0 8 7
-				// @hydro-local _alloc_inst_shape sid u32 core.hydro 4978 1 2 0 4 6
-				// @hydro-local _alloc_inst_shape d *ShapeDesc core.hydro 4981 1 0 0 8 6
-				// @loc core.hydro:4972
+				// @hydro-local _alloc_inst_shape vm *VmState core.hydro 4979 1 0 0 8 7
+				// @hydro-local _alloc_inst_shape proto *JsObject core.hydro 4979 1 1 0 8 7
+				// @hydro-local _alloc_inst_shape sid u32 core.hydro 4985 1 2 0 4 6
+				// @hydro-local _alloc_inst_shape d *ShapeDesc core.hydro 4988 1 0 0 8 6
+				// @loc core.hydro:4979
 				align 4
 				_alloc_inst_shape:
 					do
@@ -21406,31 +21461,31 @@ struct JsFinRegData, layout=c
 						frame save abi.lr, abi.s0, abi.s1, abi.s2, locals(e0: u64), align 16
 							r_s0 := a0
 							r_s1 := a1
-							// @loc core.hydro:4973
+							// @loc core.hydro:4980
 							t0 := r_s1
 							t0 = mem32[t0 + 12]
 							if t0 ~= 0 then
-								// @loc core.hydro:4974
+								// @loc core.hydro:4981
 								r0 = 0
-								goto .L796
+								goto .L798
 							end
-							// @loc core.hydro:4976
+							// @loc core.hydro:4983
 							t0 = mem32[r_s1 + 76]
 							if t0 == 0 then
-								// @loc core.hydro:4977
+								// @loc core.hydro:4984
 								t0 = mem32[r_s0 + 696]
 								movi @t1, 4294967295
 								if t0 == t1 then
-									goto .L797
+									goto .L799
 								end
 								t0 = mem64[r_s0 + 688]
 								if t0 == 0 then
-									goto .L797
+									goto .L799
 								end
-								// @loc core.hydro:4978
+								// @loc core.hydro:4985
 								t0 = mem32[r_s0 + 696]
 								r_s2 := t0
-								// @loc core.hydro:4979
+								// @loc core.hydro:4986
 								a0 := r_s0
 								t0 = mem64[r_s0 + 688]
 								a1 := t0
@@ -21438,11 +21493,11 @@ struct JsFinRegData, layout=c
 								invoke _shape_descs_ensure
 								t0 := r0
 								if t0 ~= 0 then
-									// @loc core.hydro:4980
+									// @loc core.hydro:4987
 									t0 = mem32[r_s0 + 696]
 									t0:32 += 1
 									mem32[r_s0 + 696] = t0
-									// @loc core.hydro:4981
+									// @loc core.hydro:4988
 									t0 = mem64[r_s0 + 688]
 									t0 = mem64[t0 + 8]
 									mem64[stack + frame.e0] = t0
@@ -21451,47 +21506,47 @@ struct JsFinRegData, layout=c
 									t1 = mem64[stack + frame.e0]
 									t0 += t1
 									r_s0 := t0
-									// @loc core.hydro:4982
+									// @loc core.hydro:4989
 									t0 = 0
 									mem64[r_s0] = t0
-									// @loc core.hydro:4983
+									// @loc core.hydro:4990
 									t0 = 0
 									mem32[r_s0 + 8] = t0
-									// @loc core.hydro:4984
+									// @loc core.hydro:4991
 									t0 = 0
 									mem8[r_s0 + 12] = t0
-									// @loc core.hydro:4985
+									// @loc core.hydro:4992
 									t0 = 0
 									mem8[r_s0 + 13] = t0
-									// @loc core.hydro:4986
+									// @loc core.hydro:4993
 									t0 = 1
 									mem8[r_s0 + 14] = t0
-									// @loc core.hydro:4987
+									// @loc core.hydro:4994
 									t0 = 0
 									mem8[r_s0 + 15] = t0
-									// @loc core.hydro:4988
+									// @loc core.hydro:4995
 									t0 := r_s2
 									mem32[r_s1 + 76] = t0
 								end
-								.L797:
+								.L799:
 							end
-							// @loc core.hydro:4992
+							// @loc core.hydro:4999
 							t0 = mem32[r_s1 + 76]
 							r0 := t0
-							.L796:
+							.L798:
 						end
 						ret
 					end
 
-				// @hydro-local obj_alloc vm *VmState core.hydro 4995 1 4 0 8 7
-				// @hydro-local obj_alloc proto *JsObject core.hydro 4995 1 1 0 8 7
-				// @hydro-local obj_alloc class_id u32 core.hydro 4995 1 2 0 4 7
-				// @hydro-local obj_alloc extra_flags u16 core.hydro 4995 1 0 0 2 7
-				// @hydro-local obj_alloc mark u32 core.hydro 4996 1 3 0 4 6
-				// @hydro-local obj_alloc flg u16 core.hydro 4998 1 0 0 2 6
-				// @hydro-local obj_alloc obj *JsObject core.hydro 4999 1 0 0 8 6
-				// @hydro-local obj_alloc rl *JsRealm core.hydro 5013 1 3 0 8 6
-				// @loc core.hydro:4995
+				// @hydro-local obj_alloc vm *VmState core.hydro 5002 1 4 0 8 7
+				// @hydro-local obj_alloc proto *JsObject core.hydro 5002 1 1 0 8 7
+				// @hydro-local obj_alloc class_id u32 core.hydro 5002 1 2 0 4 7
+				// @hydro-local obj_alloc extra_flags u16 core.hydro 5002 1 0 0 2 7
+				// @hydro-local obj_alloc mark u32 core.hydro 5003 1 3 0 4 6
+				// @hydro-local obj_alloc flg u16 core.hydro 5005 1 0 0 2 6
+				// @hydro-local obj_alloc obj *JsObject core.hydro 5006 1 0 0 8 6
+				// @hydro-local obj_alloc rl *JsRealm core.hydro 5020 1 3 0 8 6
+				// @loc core.hydro:5002
 				align 4
 				obj_alloc:
 					do
@@ -21505,13 +21560,13 @@ struct JsFinRegData, layout=c
 							r_s2:32 := a2:32
 							r_s0 := a3
 							r_s0 = zext16(r_s0)
-							// @loc core.hydro:4996
+							// @loc core.hydro:5003
 							t0 = mem32[r_s4 + 104]
 							r_s3 := t0
-							// @loc core.hydro:4997
+							// @loc core.hydro:5004
 							t0 := r_s1
 							if t0 == 0 then
-								goto .L799
+								goto .L801
 							end
 							t0 := r_s1
 							movi @t1, 281474976710655
@@ -21535,18 +21590,18 @@ struct JsFinRegData, layout=c
 								t0 = mem64[stack + frame.e1]
 								t0:32 += 1
 								mem32[r_s4 + 104] = t0
-								goto .L799
+								goto .L801
 							end
 							a0 := r_s4
 							a1 = mem64[stack + frame.e0]
 							invoke _gc_root_push_slow
-							.L799:
-							// @loc core.hydro:4998
+							.L801:
+							// @loc core.hydro:5005
 							t0 := r_s0
 							t0 |= 1
 							t0 = zext16(t0)
 							r_s0 := t0
-							// @loc core.hydro:4999
+							// @loc core.hydro:5006
 							a0 := r_s4
 							t0 = 80
 							a1 := t0
@@ -21563,38 +21618,38 @@ struct JsFinRegData, layout=c
 							invoke gc_alloc
 							t0 := r0
 							r_s0 := t0
-							// @loc core.hydro:5000
+							// @loc core.hydro:5007
 							t0 := r_s3
 							mem32[r_s4 + 104] = t0
-							.L800:
-							// @loc core.hydro:5001
+							.L802:
+							// @loc core.hydro:5008
 							t0 := r_s0
 							if t0 == 0 then
-								// @loc core.hydro:5002
+								// @loc core.hydro:5009
 								r0 := r_s0
-								goto .L798
+								goto .L800
 							end
-							// @loc core.hydro:5004
+							// @loc core.hydro:5011
 							t0 := r_s1
 							mem64[r_s0 + 16] = t0
-							// @loc core.hydro:5005
+							// @loc core.hydro:5012
 							movi @t0, 18444773748872577024
 							mem64[r_s0 + 48] = t0
-							// @loc core.hydro:5006
+							// @loc core.hydro:5013
 							t0 := r_s1
 							if t0 ~= 0 then
-								// @loc core.hydro:5007
+								// @loc core.hydro:5014
 								t0 := r_s1
 								t0 = mem16[t0 + 10]
 								t1 = 256
 								t0 &= t1
 								if t0 ~= 0 then
-									// @loc core.hydro:5008
+									// @loc core.hydro:5015
 									a0 := r_s4
 									a1 := r_s1
 									invoke obj_spill_inline_to_props
 								end
-								// @loc core.hydro:5010
+								// @loc core.hydro:5017
 								t0 := r_s1
 								t0 += 10
 								mem64[stack + frame.e0] = t0
@@ -21604,44 +21659,44 @@ struct JsFinRegData, layout=c
 								t0 |= t1
 								t1 = mem64[stack + frame.e0]
 								mem16[t1] = t0
-								// @loc core.hydro:5011
+								// @loc core.hydro:5018
 								t0 = 0
 								mem32[r_s1 + 72] = t0
 							end
-							// @loc core.hydro:5013
+							// @loc core.hydro:5020
 							t0 = mem64[r_s4 + 760]
 							r_s3 := t0
-							// @loc core.hydro:5014
+							// @loc core.hydro:5021
 							if r_s2 == 24 then
-								goto .L802
+								goto .L804
 							end
 							if r_s2 == 27 then
-								goto .L802
+								goto .L804
 							end
 							if r_s2 == 23 then
-								goto .L802
+								goto .L804
 							end
 							if r_s2 == 5 then
-								goto .L802
+								goto .L804
 							end
 							if r_s2 ~= 0 then
-								goto .L801
+								goto .L803
 							end
-							.L802:
-							// @loc core.hydro:5015
+							.L804:
+							// @loc core.hydro:5022
 							t0 = 0
 							mem32[r_s0 + 72] = t0
-							goto .L803
-							.L801:
-							// @loc core.hydro:5016
+							goto .L805
+							.L803:
+							// @loc core.hydro:5023
 							if r_s2 ~= 1 then
-								goto .L804
+								goto .L806
 							end
 							t0 = mem64[r_s4 + 280]
 							if r_s1 ~= t0 then
-								goto .L804
+								goto .L806
 							end
-							// @loc core.hydro:5017
+							// @loc core.hydro:5024
 							t0 := r_s3
 							if t0 ~= 0 then
 								t0 = mem32[r_s3 + 340]
@@ -21650,17 +21705,17 @@ struct JsFinRegData, layout=c
 								t0 = 2
 								mem32[r_s0 + 72] = t0
 							end
-							goto .L805
-							.L804:
-							// @loc core.hydro:5018
+							goto .L807
+							.L806:
+							// @loc core.hydro:5025
 							if r_s2 ~= 14 then
-								goto .L806
+								goto .L808
 							end
 							t0 = mem64[r_s4 + 416]
 							if r_s1 ~= t0 then
-								goto .L806
+								goto .L808
 							end
-							// @loc core.hydro:5019
+							// @loc core.hydro:5026
 							t0 := r_s3
 							if t0 ~= 0 then
 								t0 = mem32[r_s3 + 344]
@@ -21669,17 +21724,17 @@ struct JsFinRegData, layout=c
 								t0 = 3
 								mem32[r_s0 + 72] = t0
 							end
-							goto .L807
-							.L806:
-							// @loc core.hydro:5020
+							goto .L809
+							.L808:
+							// @loc core.hydro:5027
 							if r_s2 ~= 15 then
-								goto .L808
+								goto .L810
 							end
 							t0 = mem64[r_s4 + 424]
 							if r_s1 ~= t0 then
-								goto .L808
+								goto .L810
 							end
-							// @loc core.hydro:5021
+							// @loc core.hydro:5028
 							t0 := r_s3
 							if t0 ~= 0 then
 								t0 = mem32[r_s3 + 348]
@@ -21688,17 +21743,17 @@ struct JsFinRegData, layout=c
 								t0 = 4
 								mem32[r_s0 + 72] = t0
 							end
-							goto .L809
-							.L808:
-							// @loc core.hydro:5022
+							goto .L811
+							.L810:
+							// @loc core.hydro:5029
 							if r_s2 ~= 16 then
-								goto .L810
+								goto .L812
 							end
 							t0 = mem64[r_s4 + 432]
 							if r_s1 ~= t0 then
-								goto .L810
+								goto .L812
 							end
-							// @loc core.hydro:5023
+							// @loc core.hydro:5030
 							t0 := r_s3
 							if t0 ~= 0 then
 								t0 = mem32[r_s3 + 916]
@@ -21707,17 +21762,17 @@ struct JsFinRegData, layout=c
 								t0 = 8
 								mem32[r_s0 + 72] = t0
 							end
-							goto .L811
-							.L810:
-							// @loc core.hydro:5024
+							goto .L813
+							.L812:
+							// @loc core.hydro:5031
 							if r_s2 ~= 17 then
-								goto .L812
+								goto .L814
 							end
 							t0 = mem64[r_s4 + 440]
 							if r_s1 ~= t0 then
-								goto .L812
+								goto .L814
 							end
-							// @loc core.hydro:5025
+							// @loc core.hydro:5032
 							t0 := r_s3
 							if t0 ~= 0 then
 								t0 = mem32[r_s3 + 920]
@@ -21726,17 +21781,17 @@ struct JsFinRegData, layout=c
 								t0 = 9
 								mem32[r_s0 + 72] = t0
 							end
-							goto .L813
-							.L812:
-							// @loc core.hydro:5026
+							goto .L815
+							.L814:
+							// @loc core.hydro:5033
 							if r_s2 ~= 13 then
-								goto .L814
+								goto .L816
 							end
 							t0 = mem64[r_s4 + 408]
 							if r_s1 ~= t0 then
-								goto .L814
+								goto .L816
 							end
-							// @loc core.hydro:5027
+							// @loc core.hydro:5034
 							t0 := r_s3
 							if t0 ~= 0 then
 								t0 = mem32[r_s3 + 352]
@@ -21745,21 +21800,21 @@ struct JsFinRegData, layout=c
 								t0 = 5
 								mem32[r_s0 + 72] = t0
 							end
-							goto .L815
-							.L814:
-							// @loc core.hydro:5028
+							goto .L817
+							.L816:
+							// @loc core.hydro:5035
 							if r_s2 == 2 then
-								goto .L817
+								goto .L819
 							end
 							if r_s2 ~= 3 then
-								goto .L816
+								goto .L818
 							end
-							.L817:
+							.L819:
 							t0 = mem64[r_s4 + 272]
 							if r_s1 ~= t0 then
-								goto .L816
+								goto .L818
 							end
-							// @loc core.hydro:5029
+							// @loc core.hydro:5036
 							t0 := r_s3
 							if t0 ~= 0 then
 								t0 = mem32[r_s3 + 356]
@@ -21768,35 +21823,35 @@ struct JsFinRegData, layout=c
 								t0 = 6
 								mem32[r_s0 + 72] = t0
 							end
-							goto .L818
-							.L816:
-							// @loc core.hydro:5031
+							goto .L820
+							.L818:
+							// @loc core.hydro:5038
 							t0 = 0
 							mem32[r_s0 + 72] = t0
-							.L818:
+							.L820:
+							.L817:
 							.L815:
 							.L813:
 							.L811:
 							.L809:
 							.L807:
 							.L805:
-							.L803:
-							// @loc core.hydro:5033
+							// @loc core.hydro:5040
 							r0 := r_s0
-							.L798:
+							.L800:
 						end
 						ret
 					end
 
-				// @hydro-local obj_alloc_ordinary vm *VmState core.hydro 5036 1 2 0 8 7
-				// @hydro-local obj_alloc_ordinary proto *JsObject core.hydro 5036 1 1 0 8 7
-				// @hydro-local obj_alloc_ordinary sz u64 core.hydro 5037 1 3 0 8 6
-				// @hydro-local obj_alloc_ordinary obj *JsObject core.hydro 5038 1 0 0 8 6
-				// @hydro-local obj_alloc_ordinary mark u32 core.hydro 5042 1 4 0 4 6
-				// @hydro-local obj_alloc_ordinary in_vals *u64 core.hydro 5061 1 3 0 8 6
-				// @hydro-local obj_alloc_ordinary sid u32 core.hydro 5077 1 3 0 4 6
-				// @hydro-local obj_alloc_ordinary rl *JsRealm core.hydro 5078 1 4 0 8 6
-				// @loc core.hydro:5036
+				// @hydro-local obj_alloc_ordinary vm *VmState core.hydro 5043 1 2 0 8 7
+				// @hydro-local obj_alloc_ordinary proto *JsObject core.hydro 5043 1 1 0 8 7
+				// @hydro-local obj_alloc_ordinary sz u64 core.hydro 5044 1 3 0 8 6
+				// @hydro-local obj_alloc_ordinary obj *JsObject core.hydro 5045 1 0 0 8 6
+				// @hydro-local obj_alloc_ordinary mark u32 core.hydro 5049 1 4 0 4 6
+				// @hydro-local obj_alloc_ordinary in_vals *u64 core.hydro 5068 1 3 0 8 6
+				// @hydro-local obj_alloc_ordinary sid u32 core.hydro 5084 1 3 0 4 6
+				// @hydro-local obj_alloc_ordinary rl *JsRealm core.hydro 5085 1 4 0 8 6
+				// @loc core.hydro:5043
 				align 4
 				obj_alloc_ordinary:
 					do
@@ -21807,34 +21862,34 @@ struct JsFinRegData, layout=c
 						frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, e2: u64), outargs 48, align 16
 							r_s2 := a0
 							r_s1 := a1
-							// @loc core.hydro:5037
+							// @loc core.hydro:5044
 							t0 = 8
 							t0 <<= 3
 							t1 := t0
 							t0 = 80
 							t0 += t1
 							r_s3 := t0
-							// @loc core.hydro:5038
-							// @loc core.hydro:5039
+							// @loc core.hydro:5045
+							// @loc core.hydro:5046
 							t0 = mem64[r_s2 + 16]
 							t0 += r_s3
 							t1 = mem64[r_s2 + 32]
 							if t0 >=u t1 then
-								goto .L820
+								goto .L822
 							end
 							t0 := r_s1
 							if t0 == 0 then
-								goto .L821
+								goto .L823
 							end
 							t0 := r_s1
 							t0 = mem16[t0 + 10]
 							t1 = 32
 							t0 &= t1
 							if t0 == 0 then
-								goto .L820
+								goto .L822
 							end
-							.L821:
-							// @loc core.hydro:5040
+							.L823:
+							// @loc core.hydro:5047
 							a0 := r_s2
 							a1 := r_s3
 							invoke raw_alloc
@@ -21842,7 +21897,7 @@ struct JsFinRegData, layout=c
 							mem64[stack + frame.e0] = t0
 							if t0 == 0 then
 								t0 = 0
-								goto .L822
+								goto .L824
 							end
 							t0 = mem64[stack + frame.e0]
 							mem64[stack + frame.e1] = t0
@@ -21872,17 +21927,17 @@ struct JsFinRegData, layout=c
 							t0 = mem64[stack + frame.e1]
 							mem64[r_s2 + 72] = t0
 							t0 = mem64[stack + frame.e1]
-							.L822:
+							.L824:
 							r_s0 := t0
-							goto .L823
-							.L820:
-							// @loc core.hydro:5042
+							goto .L825
+							.L822:
+							// @loc core.hydro:5049
 							t0 = mem32[r_s2 + 104]
 							r_s4 := t0
-							// @loc core.hydro:5043
+							// @loc core.hydro:5050
 							t0 := r_s1
 							if t0 == 0 then
-								goto .L824
+								goto .L826
 							end
 							t0 := r_s1
 							movi @t1, 281474976710655
@@ -21906,13 +21961,13 @@ struct JsFinRegData, layout=c
 								t0 = mem64[stack + frame.e1]
 								t0:32 += 1
 								mem32[r_s2 + 104] = t0
-								goto .L824
+								goto .L826
 							end
 							a0 := r_s2
 							a1 = mem64[stack + frame.e0]
 							invoke _gc_root_push_slow
-							.L824:
-							// @loc core.hydro:5044
+							.L826:
+							// @loc core.hydro:5051
 							a0 := r_s2
 							a1 := r_s3
 							invoke raw_alloc
@@ -21920,7 +21975,7 @@ struct JsFinRegData, layout=c
 							mem64[stack + frame.e0] = t0
 							if t0 == 0 then
 								t0 = 0
-								goto .L825
+								goto .L827
 							end
 							t0 = mem64[stack + frame.e0]
 							mem64[stack + frame.e1] = t0
@@ -21950,54 +22005,54 @@ struct JsFinRegData, layout=c
 							t0 = mem64[stack + frame.e1]
 							mem64[r_s2 + 72] = t0
 							t0 = mem64[stack + frame.e1]
-							.L825:
+							.L827:
 							r_s0 := t0
-							// @loc core.hydro:5045
+							// @loc core.hydro:5052
 							t0 := r_s4
 							mem32[r_s2 + 104] = t0
-							.L826:
-							.L823:
-							// @loc core.hydro:5047
+							.L828:
+							.L825:
+							// @loc core.hydro:5054
 							t0 := r_s0
 							if t0 == 0 then
-								// @loc core.hydro:5048
+								// @loc core.hydro:5055
 								r0 := r_s0
-								goto .L819
+								goto .L821
 							end
-							// @loc core.hydro:5050
+							// @loc core.hydro:5057
 							t0 := r_s1
 							mem64[r_s0 + 16] = t0
-							// @loc core.hydro:5051
-							t0 = 0
-							mem64[r_s0 + 24] = t0
-							// @loc core.hydro:5052
-							t0 = 0
-							mem64[r_s0 + 32] = t0
-							// @loc core.hydro:5053
-							t0 = 0
-							mem64[r_s0 + 40] = t0
-							// @loc core.hydro:5054
-							movi @t0, 18444773748872577024
-							mem64[r_s0 + 48] = t0
-							// @loc core.hydro:5055
-							t0 = 0
-							mem32[r_s0 + 56] = t0
-							// @loc core.hydro:5056
-							t0 = 0
-							mem32[r_s0 + 60] = t0
-							// @loc core.hydro:5057
-							t0 = 0
-							mem32[r_s0 + 64] = t0
 							// @loc core.hydro:5058
 							t0 = 0
-							mem32[r_s0 + 68] = t0
+							mem64[r_s0 + 24] = t0
 							// @loc core.hydro:5059
 							t0 = 0
-							mem32[r_s0 + 72] = t0
+							mem64[r_s0 + 32] = t0
 							// @loc core.hydro:5060
 							t0 = 0
-							mem32[r_s0 + 76] = t0
+							mem64[r_s0 + 40] = t0
 							// @loc core.hydro:5061
+							movi @t0, 18444773748872577024
+							mem64[r_s0 + 48] = t0
+							// @loc core.hydro:5062
+							t0 = 0
+							mem32[r_s0 + 56] = t0
+							// @loc core.hydro:5063
+							t0 = 0
+							mem32[r_s0 + 60] = t0
+							// @loc core.hydro:5064
+							t0 = 0
+							mem32[r_s0 + 64] = t0
+							// @loc core.hydro:5065
+							t0 = 0
+							mem32[r_s0 + 68] = t0
+							// @loc core.hydro:5066
+							t0 = 0
+							mem32[r_s0 + 72] = t0
+							// @loc core.hydro:5067
+							t0 = 0
+							mem32[r_s0 + 76] = t0
+							// @loc core.hydro:5068
 							t0 := r_s0
 							mem64[stack + frame.e0] = t0
 							t0 = 80
@@ -22005,54 +22060,54 @@ struct JsFinRegData, layout=c
 							t0 = mem64[stack + frame.e0]
 							t0 += t1
 							r_s3 := t0
-							// @loc core.hydro:5062
-							movi @t0, 18444773748872577024
-							mem64[r_s3] = t0
-							// @loc core.hydro:5063
-							movi @t0, 18444773748872577024
-							mem64[r_s3 + 8] = t0
-							// @loc core.hydro:5064
-							movi @t0, 18444773748872577024
-							mem64[r_s3 + 16] = t0
-							// @loc core.hydro:5065
-							movi @t0, 18444773748872577024
-							mem64[r_s3 + 24] = t0
-							// @loc core.hydro:5066
-							movi @t0, 18444773748872577024
-							mem64[r_s3 + 32] = t0
-							// @loc core.hydro:5067
-							movi @t0, 18444773748872577024
-							mem64[r_s3 + 40] = t0
-							// @loc core.hydro:5068
-							movi @t0, 18444773748872577024
-							mem64[r_s3 + 48] = t0
 							// @loc core.hydro:5069
 							movi @t0, 18444773748872577024
-							mem64[r_s3 + 56] = t0
+							mem64[r_s3] = t0
 							// @loc core.hydro:5070
+							movi @t0, 18444773748872577024
+							mem64[r_s3 + 8] = t0
+							// @loc core.hydro:5071
+							movi @t0, 18444773748872577024
+							mem64[r_s3 + 16] = t0
+							// @loc core.hydro:5072
+							movi @t0, 18444773748872577024
+							mem64[r_s3 + 24] = t0
+							// @loc core.hydro:5073
+							movi @t0, 18444773748872577024
+							mem64[r_s3 + 32] = t0
+							// @loc core.hydro:5074
+							movi @t0, 18444773748872577024
+							mem64[r_s3 + 40] = t0
+							// @loc core.hydro:5075
+							movi @t0, 18444773748872577024
+							mem64[r_s3 + 48] = t0
+							// @loc core.hydro:5076
+							movi @t0, 18444773748872577024
+							mem64[r_s3 + 56] = t0
+							// @loc core.hydro:5077
 							t0 := r_s1
 							if t0 == 0 then
-								goto .L827
+								goto .L829
 							end
 							t0 := r_s1
 							t0 = mem16[t0 + 10]
 							t1 = 32
 							t0 &= t1
 							if t0 ~= 0 then
-								goto .L827
+								goto .L829
 							end
-							// @loc core.hydro:5071
+							// @loc core.hydro:5078
 							t0 := r_s1
 							t0 = mem16[t0 + 10]
 							t1 = 256
 							t0 &= t1
 							if t0 ~= 0 then
-								// @loc core.hydro:5072
+								// @loc core.hydro:5079
 								a0 := r_s2
 								a1 := r_s1
 								invoke obj_spill_inline_to_props
 							end
-							// @loc core.hydro:5074
+							// @loc core.hydro:5081
 							t0 := r_s1
 							t0 += 10
 							mem64[stack + frame.e0] = t0
@@ -22062,19 +22117,19 @@ struct JsFinRegData, layout=c
 							t0 |= t1
 							t1 = mem64[stack + frame.e0]
 							mem16[t1] = t0
-							// @loc core.hydro:5075
+							// @loc core.hydro:5082
 							t0 = 0
 							mem32[r_s1 + 72] = t0
-							.L827:
-							// @loc core.hydro:5077
+							.L829:
+							// @loc core.hydro:5084
 							r_s3 = 0
-							// @loc core.hydro:5078
+							// @loc core.hydro:5085
 							t0 = mem64[r_s2 + 760]
 							r_s4 := t0
-							// @loc core.hydro:5079
+							// @loc core.hydro:5086
 							t0 := r_s1
 							if t0 == 0 then
-								// @loc core.hydro:5080
+								// @loc core.hydro:5087
 								t0 := r_s4
 								if t0 ~= 0 then
 									t0 = mem32[r_s4 + 360]
@@ -22083,10 +22138,10 @@ struct JsFinRegData, layout=c
 									r_s3 = 7
 								end
 							else
-								// @loc core.hydro:5081
+								// @loc core.hydro:5088
 								t0 = mem64[r_s2 + 264]
 								if r_s1 == t0 then
-									// @loc core.hydro:5082
+									// @loc core.hydro:5089
 									t0 := r_s4
 									if t0 ~= 0 then
 										t0 = mem32[r_s4 + 336]
@@ -22095,47 +22150,47 @@ struct JsFinRegData, layout=c
 										r_s3 = 1
 									end
 								else
-									// @loc core.hydro:5083
+									// @loc core.hydro:5090
 									t0 := r_s1
 									t0 = mem32[t0 + 12]
 									if t0 ~= 0 then
-										goto .L828
+										goto .L830
 									end
 									t0 = mem32[r_s1 + 76]
 									if t0 == 0 then
-										goto .L828
+										goto .L830
 									end
-									// @loc core.hydro:5084
+									// @loc core.hydro:5091
 									t0 = mem32[r_s1 + 76]
 									r_s3 := t0
-									goto .L829
-									.L828:
-									// @loc core.hydro:5086
+									goto .L831
+									.L830:
+									// @loc core.hydro:5093
 									a0 := r_s2
 									a1 := r_s1
 									invoke _alloc_inst_shape
 									t0:32 := r0:32
 									r_s3 := t0
-									.L829:
+									.L831:
 								end
 							end
-							// @loc core.hydro:5088
+							// @loc core.hydro:5095
 							t0 := r_s3
 							mem32[r_s0 + 72] = t0
-							// @loc core.hydro:5089
+							// @loc core.hydro:5096
 							if r_s3 == 0 then
-								goto .L830
+								goto .L832
 							end
 							t0 = mem64[r_s2 + 688]
 							if t0 == 0 then
-								goto .L830
+								goto .L832
 							end
 							t0 = mem64[r_s2 + 688]
 							t0 = mem32[t0 + 24]
 							if r_s3 >=u t0 then
-								goto .L830
+								goto .L832
 							end
-							// @loc core.hydro:5090
+							// @loc core.hydro:5097
 							t0 = mem64[r_s2 + 688]
 							t0 = mem64[t0 + 8]
 							mem64[stack + frame.e0] = t0
@@ -22145,7 +22200,7 @@ struct JsFinRegData, layout=c
 							t0 += t1
 							t0 = mem8[t0 + 14]
 							if t0 ~= 0 then
-								// @loc core.hydro:5091
+								// @loc core.hydro:5098
 								t0 := r_s0
 								t0 += 10
 								mem64[stack + frame.e0] = t0
@@ -22156,24 +22211,503 @@ struct JsFinRegData, layout=c
 								t1 = mem64[stack + frame.e0]
 								mem16[t1] = t0
 							end
-							.L830:
-							// @loc core.hydro:5094
+							.L832:
+							// @loc core.hydro:5101
 							r0 := r_s0
-							.L819:
+							.L821:
 						end
 						ret
 					end
 
-				// @hydro-local obj_alloc_inline_aux vm *VmState core.hydro 5097 1 4 0 8 7
-				// @hydro-local obj_alloc_inline_aux proto *JsObject core.hydro 5097 1 1 0 8 7
-				// @hydro-local obj_alloc_inline_aux class_id u32 core.hydro 5097 1 2 0 4 7
-				// @hydro-local obj_alloc_inline_aux extra_flags u16 core.hydro 5097 1 0 0 2 7
-				// @hydro-local obj_alloc_inline_aux extra_bytes u64 core.hydro 5097 1 3 0 8 7
-				// @hydro-local obj_alloc_inline_aux mark u32 core.hydro 5098 0 0 24 4 2
-				// @hydro-local obj_alloc_inline_aux flg u16 core.hydro 5100 1 0 0 2 6
-				// @hydro-local obj_alloc_inline_aux obj *JsObject core.hydro 5101 1 0 0 8 6
-				// @hydro-local obj_alloc_inline_aux rl *JsRealm core.hydro 5116 1 3 0 8 6
-				// @loc core.hydro:5097
+				// @hydro-local obj_alloc_inline_arr vm *VmState core.hydro 5104 1 3 0 8 7
+				// @hydro-local obj_alloc_inline_arr proto *JsObject core.hydro 5104 1 1 0 8 7
+				// @hydro-local obj_alloc_inline_arr init_len u32 core.hydro 5104 1 4 0 4 7
+				// @hydro-local obj_alloc_inline_arr sz u64 core.hydro 5105 1 2 0 8 6
+				// @hydro-local obj_alloc_inline_arr obj *JsObject core.hydro 5106 1 0 0 8 6
+				// @hydro-local obj_alloc_inline_arr mark u32 core.hydro 5110 0 0 24 4 2
+				// @hydro-local obj_alloc_inline_arr i u64 core.hydro 5129 1 2 0 8 4
+				// @hydro-local obj_alloc_inline_arr rl *JsRealm core.hydro 5140 1 1 0 8 6
+				// @loc core.hydro:5104
+				align 4
+				obj_alloc_inline_arr:
+					do
+						let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+						let r0 @ abi.ret0, r1 @ abi.ret1
+						let t0 @ abi.t0, t1 @ abi.t1
+						let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
+						frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, e2: u64, l5: u64), outargs 48, align 16
+							r_s3 := a0
+							r_s1 := a1
+							r_s4:32 := a2:32
+							// @loc core.hydro:5105
+							t0 = 8
+							t0 <<= 3
+							t1 := t0
+							t0 = 80
+							t0 += t1
+							r_s2 := t0
+							// @loc core.hydro:5106
+							// @loc core.hydro:5107
+							t0 = mem64[r_s3 + 16]
+							t0 += r_s2
+							t1 = mem64[r_s3 + 32]
+							if t0 >=u t1 then
+								goto .L834
+							end
+							t0 := r_s1
+							if t0 == 0 then
+								goto .L835
+							end
+							t0 := r_s1
+							t0 = mem16[t0 + 10]
+							t1 = 32
+							t0 &= t1
+							if t0 == 0 then
+								goto .L834
+							end
+							.L835:
+							// @loc core.hydro:5108
+							a0 := r_s3
+							a1 := r_s2
+							invoke raw_alloc
+							t0 := r0
+							mem64[stack + frame.e0] = t0
+							if t0 == 0 then
+								t0 = 0
+								goto .L836
+							end
+							t0 = mem64[stack + frame.e0]
+							mem64[stack + frame.e1] = t0
+							t1 := t0
+							t0 = mem64[r_s3 + 72]
+							mem64[t1] = t0
+							t0 = mem64[stack + frame.e1]
+							t0 += 8
+							t1 := t0
+							t0 = 4
+							mem8[t1] = t0
+							t0 = mem64[stack + frame.e1]
+							t0 += 9
+							t1 := t0
+							t0 = 0
+							mem8[t1] = t0
+							t0 = mem64[stack + frame.e1]
+							t0 += 10
+							t1 := t0
+							t0 = 8195
+							mem16[t1] = t0
+							t0 = mem64[stack + frame.e1]
+							t0 += 12
+							t1 := t0
+							t0 = 1
+							mem32[t1] = t0
+							t0 = mem64[stack + frame.e1]
+							mem64[r_s3 + 72] = t0
+							t0 = mem64[stack + frame.e1]
+							.L836:
+							r_s0 := t0
+							goto .L837
+							.L834:
+							// @loc core.hydro:5110
+							t0 = mem32[r_s3 + 104]
+							mem64[stack + frame.l5] = t0
+							// @loc core.hydro:5111
+							t0 := r_s1
+							if t0 == 0 then
+								goto .L838
+							end
+							t0 := r_s1
+							movi @t1, 281474976710655
+							t0 &= t1
+							movi @t1, 18446181123756130304
+							t0 |= t1
+							mem64[stack + frame.e0] = t0
+							t0 = mem32[r_s3 + 104]
+							mem64[stack + frame.e1] = t0
+							t1 = mem32[r_s3 + 108]
+							if t0 <u t1 then
+								t0 = mem64[r_s3 + 96]
+								mem64[stack + frame.e2] = t0
+								t0 = mem64[stack + frame.e1]
+								t0 <<= 3
+								t1 = mem64[stack + frame.e2]
+								t0 += t1
+								t1 := t0
+								t0 = mem64[stack + frame.e0]
+								mem64[t1] = t0
+								t0 = mem64[stack + frame.e1]
+								t0:32 += 1
+								mem32[r_s3 + 104] = t0
+								goto .L838
+							end
+							a0 := r_s3
+							a1 = mem64[stack + frame.e0]
+							invoke _gc_root_push_slow
+							.L838:
+							// @loc core.hydro:5112
+							a0 := r_s3
+							a1 := r_s2
+							invoke raw_alloc
+							t0 := r0
+							mem64[stack + frame.e0] = t0
+							if t0 == 0 then
+								t0 = 0
+								goto .L839
+							end
+							t0 = mem64[stack + frame.e0]
+							mem64[stack + frame.e1] = t0
+							t1 := t0
+							t0 = mem64[r_s3 + 72]
+							mem64[t1] = t0
+							t0 = mem64[stack + frame.e1]
+							t0 += 8
+							t1 := t0
+							t0 = 4
+							mem8[t1] = t0
+							t0 = mem64[stack + frame.e1]
+							t0 += 9
+							t1 := t0
+							t0 = 0
+							mem8[t1] = t0
+							t0 = mem64[stack + frame.e1]
+							t0 += 10
+							t1 := t0
+							t0 = 8195
+							mem16[t1] = t0
+							t0 = mem64[stack + frame.e1]
+							t0 += 12
+							t1 := t0
+							t0 = 1
+							mem32[t1] = t0
+							t0 = mem64[stack + frame.e1]
+							mem64[r_s3 + 72] = t0
+							t0 = mem64[stack + frame.e1]
+							.L839:
+							r_s0 := t0
+							// @loc core.hydro:5113
+							t0 = mem64[stack + frame.l5]
+							mem32[r_s3 + 104] = t0
+							.L840:
+							.L837:
+							// @loc core.hydro:5115
+							t0 := r_s0
+							if t0 == 0 then
+								// @loc core.hydro:5116
+								r0 := r_s0
+								goto .L833
+							end
+							// @loc core.hydro:5118
+							t0 := r_s1
+							mem64[r_s0 + 16] = t0
+							// @loc core.hydro:5119
+							t0 = 0
+							mem64[r_s0 + 24] = t0
+							// @loc core.hydro:5120
+							t0 := r_s0
+							mem64[stack + frame.e0] = t0
+							t0 = 80
+							t1 := t0
+							t0 = mem64[stack + frame.e0]
+							t0 += t1
+							mem64[r_s0 + 32] = t0
+							// @loc core.hydro:5121
+							t0 = 0
+							mem64[r_s0 + 40] = t0
+							// @loc core.hydro:5122
+							movi @t0, 18444773748872577024
+							mem64[r_s0 + 48] = t0
+							// @loc core.hydro:5123
+							t0 = 0
+							mem32[r_s0 + 56] = t0
+							// @loc core.hydro:5124
+							t0 := r_s4
+							mem32[r_s0 + 60] = t0
+							// @loc core.hydro:5125
+							t0 = 8
+							mem32[r_s0 + 64] = t0
+							// @loc core.hydro:5126
+							t0 := r_s4
+							mem32[r_s0 + 68] = t0
+							// @loc core.hydro:5127
+							t0 = 0
+							mem32[r_s0 + 72] = t0
+							// @loc core.hydro:5128
+							t0 = 0
+							mem32[r_s0 + 76] = t0
+							// @loc core.hydro:5129
+							t0 = 0
+							r_s2 := t0
+							t0 = 8
+							mem64[stack + frame.e0] = t0
+							.L841:
+							t1 = mem64[stack + frame.e0]
+							if r_s2 >=u t1 then
+								goto .L843
+							end
+							// @loc core.hydro:5130
+							t0 = mem64[r_s0 + 32]
+							mem64[stack + frame.e1] = t0
+							t0 := r_s2
+							t0 <<= 3
+							t1 = mem64[stack + frame.e1]
+							t0 += t1
+							t1 := t0
+							movi @t0, 18444773748872577029
+							mem64[t1] = t0
+							.L842:
+							r_s2 += 1
+							goto .L841
+							.L843:
+							// @loc core.hydro:5132
+							t0 := r_s1
+							if t0 == 0 then
+								goto .L844
+							end
+							t0 := r_s1
+							t0 = mem16[t0 + 10]
+							t1 = 32
+							t0 &= t1
+							if t0 ~= 0 then
+								goto .L844
+							end
+							// @loc core.hydro:5133
+							t0 := r_s1
+							t0 = mem16[t0 + 10]
+							t1 = 256
+							t0 &= t1
+							if t0 ~= 0 then
+								// @loc core.hydro:5134
+								a0 := r_s3
+								a1 := r_s1
+								invoke obj_spill_inline_to_props
+							end
+							// @loc core.hydro:5136
+							t0 := r_s1
+							t0 += 10
+							mem64[stack + frame.e0] = t0
+							t0 := r_s1
+							t0 = mem16[t0 + 10]
+							t1 = 32
+							t0 |= t1
+							t1 = mem64[stack + frame.e0]
+							mem16[t1] = t0
+							// @loc core.hydro:5137
+							t0 = 0
+							mem32[r_s1 + 72] = t0
+							.L844:
+							// @loc core.hydro:5139
+							t0 = mem64[r_s3 + 280]
+							if r_s1 == t0 then
+								// @loc core.hydro:5140
+								t0 = mem64[r_s3 + 760]
+								r_s1 := t0
+								// @loc core.hydro:5141
+								t0 := r_s1
+								if t0 ~= 0 then
+									t0 = mem32[r_s1 + 340]
+									mem32[r_s0 + 72] = t0
+								else
+									t0 = 2
+									mem32[r_s0 + 72] = t0
+								end
+							end
+							// @loc core.hydro:5143
+							r0 := r_s0
+							.L833:
+						end
+						ret
+					end
+
+				// @hydro-local obj_elems_grow vm *VmState core.hydro 5146 1 2 0 8 7
+				// @hydro-local obj_elems_grow o *JsObject core.hydro 5146 1 0 0 8 7
+				// @hydro-local obj_elems_grow ncap u32 core.hydro 5146 1 4 0 4 7
+				// @hydro-local obj_elems_grow mark u32 core.hydro 5147 0 0 24 4 2
+				// @hydro-local obj_elems_grow np *u64 core.hydro 5150 1 3 0 8 6
+				// @hydro-local obj_elems_grow old_cap u32 core.hydro 5155 0 0 32 4 2
+				// @hydro-local obj_elems_grow i u64 core.hydro 5159 1 1 0 8 4
+				// @hydro-local obj_elems_grow np *u64 core.hydro 5168 1 1 0 8 6
+				// @loc core.hydro:5146
+				align 4
+				obj_elems_grow:
+					do
+						let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+						let r0 @ abi.ret0, r1 @ abi.ret1
+						let t0 @ abi.t0, t1 @ abi.t1
+						let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
+						frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, e2: u64, l3: u64, l5: u64), align 16
+							r_s2 := a0
+							r_s0 := a1
+							r_s4:32 := a2:32
+							// @loc core.hydro:5147
+							t0 = mem32[r_s2 + 104]
+							mem64[stack + frame.l3] = t0
+							// @loc core.hydro:5148
+							t0 := r_s0
+							if t0 == 0 then
+								goto .L846
+							end
+							t0 := r_s0
+							movi @t1, 281474976710655
+							t0 &= t1
+							movi @t1, 18446181123756130304
+							t0 |= t1
+							mem64[stack + frame.e0] = t0
+							t0 = mem32[r_s2 + 104]
+							mem64[stack + frame.e1] = t0
+							t1 = mem32[r_s2 + 108]
+							if t0 <u t1 then
+								t0 = mem64[r_s2 + 96]
+								mem64[stack + frame.e2] = t0
+								t0 = mem64[stack + frame.e1]
+								t0 <<= 3
+								t1 = mem64[stack + frame.e2]
+								t0 += t1
+								t1 := t0
+								t0 = mem64[stack + frame.e0]
+								mem64[t1] = t0
+								t0 = mem64[stack + frame.e1]
+								t0:32 += 1
+								mem32[r_s2 + 104] = t0
+								goto .L846
+							end
+							a0 := r_s2
+							a1 = mem64[stack + frame.e0]
+							invoke _gc_root_push_slow
+							.L846:
+							// @loc core.hydro:5149
+							t0 := r_s0
+							t0 = mem16[t0 + 10]
+							t1 = 8192
+							t0 &= t1
+							if t0 ~= 0 then
+								// @loc core.hydro:5150
+								a0 := r_s2
+								t0 := r_s4
+								t0 <<= 3
+								a1 := t0
+								invoke raw_alloc
+								t0 := r0
+								r_s3 := t0
+								// @loc core.hydro:5151
+								t0 := r_s3
+								if t0 == 0 then
+									// @loc core.hydro:5152
+									t0 = mem64[stack + frame.l3]
+									mem32[r_s2 + 104] = t0
+									.L847:
+									// @loc core.hydro:5153
+									r0 = 0
+									goto .L845
+								end
+								// @loc core.hydro:5155
+								t0 = mem32[r_s0 + 64]
+								mem64[stack + frame.l5] = t0
+								// @loc core.hydro:5156
+								t0 = mem32[r_s0 + 60]
+								if t0 >u 0 then
+									// @loc core.hydro:5157
+									t0 := r_s3
+									a0 := t0
+									t0 = mem64[r_s0 + 32]
+									a1 := t0
+									t0 = mem32[r_s0 + 60]
+									t0 <<= 3
+									a2 := t0
+									invoke smem.copy
+									t0 := r0
+								end
+								// @loc core.hydro:5159
+								t0 = mem32[r_s0 + 60]
+								r_s1 := t0
+								t0 = mem64[stack + frame.l5]
+								mem64[stack + frame.e0] = t0
+								.L848:
+								t1 = mem64[stack + frame.e0]
+								if r_s1 >=u t1 then
+									goto .L850
+								end
+								// @loc core.hydro:5160
+								movi @t0, 18444773748872577029
+								mem64[r_s3 + r_s1 * 8] = t0
+								.L849:
+								r_s1 += 1
+								goto .L848
+								.L850:
+								// @loc core.hydro:5162
+								t0 := r_s0
+								t0 += 10
+								mem64[stack + frame.e0] = t0
+								t0 := r_s0
+								t0 = mem16[t0 + 10]
+								t1 = 57343
+								t0 &= t1
+								t1 = mem64[stack + frame.e0]
+								mem16[t1] = t0
+								// @loc core.hydro:5163
+								t0 := r_s3
+								mem64[r_s0 + 32] = t0
+								// @loc core.hydro:5164
+								t0 := r_s4
+								mem32[r_s0 + 64] = t0
+								// @loc core.hydro:5165
+								t0 = mem64[stack + frame.l3]
+								mem32[r_s2 + 104] = t0
+								.L851:
+								// @loc core.hydro:5166
+								r0 = 1
+								goto .L845
+							end
+							// @loc core.hydro:5168
+							a0 := r_s2
+							t0 = mem64[r_s0 + 32]
+							a1 := t0
+							t0 = mem32[r_s0 + 64]
+							t0 <<= 3
+							a2 := t0
+							t0 := r_s4
+							t0 <<= 3
+							a3 := t0
+							invoke raw_realloc
+							t0 := r0
+							r_s1 := t0
+							// @loc core.hydro:5169
+							t0 := r_s1
+							if t0 == 0 then
+								// @loc core.hydro:5170
+								t0 = mem64[stack + frame.l3]
+								mem32[r_s2 + 104] = t0
+								.L852:
+								// @loc core.hydro:5171
+								r0 = 0
+								goto .L845
+							end
+							// @loc core.hydro:5173
+							t0 := r_s1
+							mem64[r_s0 + 32] = t0
+							// @loc core.hydro:5174
+							t0 := r_s4
+							mem32[r_s0 + 64] = t0
+							// @loc core.hydro:5175
+							t0 = mem64[stack + frame.l3]
+							mem32[r_s2 + 104] = t0
+							.L853:
+							// @loc core.hydro:5176
+							r0 = 1
+							.L845:
+						end
+						ret
+					end
+
+				// @hydro-local obj_alloc_inline_aux vm *VmState core.hydro 5179 1 4 0 8 7
+				// @hydro-local obj_alloc_inline_aux proto *JsObject core.hydro 5179 1 1 0 8 7
+				// @hydro-local obj_alloc_inline_aux class_id u32 core.hydro 5179 1 2 0 4 7
+				// @hydro-local obj_alloc_inline_aux extra_flags u16 core.hydro 5179 1 0 0 2 7
+				// @hydro-local obj_alloc_inline_aux extra_bytes u64 core.hydro 5179 1 3 0 8 7
+				// @hydro-local obj_alloc_inline_aux mark u32 core.hydro 5180 0 0 24 4 2
+				// @hydro-local obj_alloc_inline_aux flg u16 core.hydro 5182 1 0 0 2 6
+				// @hydro-local obj_alloc_inline_aux obj *JsObject core.hydro 5183 1 0 0 8 6
+				// @hydro-local obj_alloc_inline_aux rl *JsRealm core.hydro 5198 1 3 0 8 6
+				// @loc core.hydro:5179
 				align 4
 				obj_alloc_inline_aux:
 					do
@@ -22195,13 +22729,13 @@ struct JsFinRegData, layout=c
 							r_s2:32 := a2:32
 							r_s0 := a3
 							r_s0 = zext16(r_s0)
-							// @loc core.hydro:5098
+							// @loc core.hydro:5180
 							t0 = mem32[r_s4 + 104]
 							mem64[stack + frame.l5] = t0
-							// @loc core.hydro:5099
+							// @loc core.hydro:5181
 							t0 := r_s1
 							if t0 == 0 then
-								goto .L832
+								goto .L855
 							end
 							t0 := r_s1
 							movi @t1, 281474976710655
@@ -22225,17 +22759,17 @@ struct JsFinRegData, layout=c
 								t0 = mem64[stack + frame.e1]
 								t0:32 += 1
 								mem32[r_s4 + 104] = t0
-								goto .L832
+								goto .L855
 							end
 							a0 := r_s4
 							a1 = mem64[stack + frame.e0]
 							invoke _gc_root_push_slow
-							.L832:
-							// @loc core.hydro:5100
+							.L855:
+							// @loc core.hydro:5182
 							t0 = 129
 							t0 |= r_s0
 							r_s0 := t0
-							// @loc core.hydro:5101
+							// @loc core.hydro:5183
 							a0 := r_s4
 							t0 = 80
 							t0 += r_s3
@@ -22253,24 +22787,24 @@ struct JsFinRegData, layout=c
 							invoke gc_alloc
 							t0 := r0
 							r_s0 := t0
-							// @loc core.hydro:5102
+							// @loc core.hydro:5184
 							t0 = mem64[stack + frame.l5]
 							mem32[r_s4 + 104] = t0
-							.L833:
-							// @loc core.hydro:5103
+							.L856:
+							// @loc core.hydro:5185
 							t0 := r_s0
 							if t0 == 0 then
-								// @loc core.hydro:5104
+								// @loc core.hydro:5186
 								r0 := r_s0
-								goto .L831
+								goto .L854
 							end
-							// @loc core.hydro:5106
+							// @loc core.hydro:5188
 							t0 := r_s1
 							mem64[r_s0 + 16] = t0
-							// @loc core.hydro:5107
+							// @loc core.hydro:5189
 							movi @t0, 18444773748872577024
 							mem64[r_s0 + 48] = t0
-							// @loc core.hydro:5108
+							// @loc core.hydro:5190
 							t0 := r_s0
 							mem64[stack + frame.e0] = t0
 							t0 = 80
@@ -22278,21 +22812,21 @@ struct JsFinRegData, layout=c
 							t0 = mem64[stack + frame.e0]
 							t0 += t1
 							mem64[r_s0 + 40] = t0
-							// @loc core.hydro:5109
+							// @loc core.hydro:5191
 							t0 := r_s1
 							if t0 ~= 0 then
-								// @loc core.hydro:5110
+								// @loc core.hydro:5192
 								t0 := r_s1
 								t0 = mem16[t0 + 10]
 								t1 = 256
 								t0 &= t1
 								if t0 ~= 0 then
-									// @loc core.hydro:5111
+									// @loc core.hydro:5193
 									a0 := r_s4
 									a1 := r_s1
 									invoke obj_spill_inline_to_props
 								end
-								// @loc core.hydro:5113
+								// @loc core.hydro:5195
 								t0 := r_s1
 								t0 += 10
 								mem64[stack + frame.e0] = t0
@@ -22302,44 +22836,44 @@ struct JsFinRegData, layout=c
 								t0 |= t1
 								t1 = mem64[stack + frame.e0]
 								mem16[t1] = t0
-								// @loc core.hydro:5114
+								// @loc core.hydro:5196
 								t0 = 0
 								mem32[r_s1 + 72] = t0
 							end
-							// @loc core.hydro:5116
+							// @loc core.hydro:5198
 							t0 = mem64[r_s4 + 760]
 							r_s3 := t0
-							// @loc core.hydro:5117
+							// @loc core.hydro:5199
 							if r_s2 == 24 then
-								goto .L835
+								goto .L858
 							end
 							if r_s2 == 27 then
-								goto .L835
+								goto .L858
 							end
 							if r_s2 == 23 then
-								goto .L835
+								goto .L858
 							end
 							if r_s2 == 5 then
-								goto .L835
+								goto .L858
 							end
 							if r_s2 ~= 0 then
-								goto .L834
+								goto .L857
 							end
-							.L835:
-							// @loc core.hydro:5118
+							.L858:
+							// @loc core.hydro:5200
 							t0 = 0
 							mem32[r_s0 + 72] = t0
-							goto .L836
-							.L834:
-							// @loc core.hydro:5119
+							goto .L859
+							.L857:
+							// @loc core.hydro:5201
 							if r_s2 ~= 1 then
-								goto .L837
+								goto .L860
 							end
 							t0 = mem64[r_s4 + 280]
 							if r_s1 ~= t0 then
-								goto .L837
+								goto .L860
 							end
-							// @loc core.hydro:5120
+							// @loc core.hydro:5202
 							t0 := r_s3
 							if t0 ~= 0 then
 								t0 = mem32[r_s3 + 340]
@@ -22348,17 +22882,17 @@ struct JsFinRegData, layout=c
 								t0 = 2
 								mem32[r_s0 + 72] = t0
 							end
-							goto .L838
-							.L837:
-							// @loc core.hydro:5121
+							goto .L861
+							.L860:
+							// @loc core.hydro:5203
 							if r_s2 ~= 14 then
-								goto .L839
+								goto .L862
 							end
 							t0 = mem64[r_s4 + 416]
 							if r_s1 ~= t0 then
-								goto .L839
+								goto .L862
 							end
-							// @loc core.hydro:5122
+							// @loc core.hydro:5204
 							t0 := r_s3
 							if t0 ~= 0 then
 								t0 = mem32[r_s3 + 344]
@@ -22367,17 +22901,17 @@ struct JsFinRegData, layout=c
 								t0 = 3
 								mem32[r_s0 + 72] = t0
 							end
-							goto .L840
-							.L839:
-							// @loc core.hydro:5123
+							goto .L863
+							.L862:
+							// @loc core.hydro:5205
 							if r_s2 ~= 15 then
-								goto .L841
+								goto .L864
 							end
 							t0 = mem64[r_s4 + 424]
 							if r_s1 ~= t0 then
-								goto .L841
+								goto .L864
 							end
-							// @loc core.hydro:5124
+							// @loc core.hydro:5206
 							t0 := r_s3
 							if t0 ~= 0 then
 								t0 = mem32[r_s3 + 348]
@@ -22386,17 +22920,17 @@ struct JsFinRegData, layout=c
 								t0 = 4
 								mem32[r_s0 + 72] = t0
 							end
-							goto .L842
-							.L841:
-							// @loc core.hydro:5125
+							goto .L865
+							.L864:
+							// @loc core.hydro:5207
 							if r_s2 ~= 16 then
-								goto .L843
+								goto .L866
 							end
 							t0 = mem64[r_s4 + 432]
 							if r_s1 ~= t0 then
-								goto .L843
+								goto .L866
 							end
-							// @loc core.hydro:5126
+							// @loc core.hydro:5208
 							t0 := r_s3
 							if t0 ~= 0 then
 								t0 = mem32[r_s3 + 916]
@@ -22405,17 +22939,17 @@ struct JsFinRegData, layout=c
 								t0 = 8
 								mem32[r_s0 + 72] = t0
 							end
-							goto .L844
-							.L843:
-							// @loc core.hydro:5127
+							goto .L867
+							.L866:
+							// @loc core.hydro:5209
 							if r_s2 ~= 17 then
-								goto .L845
+								goto .L868
 							end
 							t0 = mem64[r_s4 + 440]
 							if r_s1 ~= t0 then
-								goto .L845
+								goto .L868
 							end
-							// @loc core.hydro:5128
+							// @loc core.hydro:5210
 							t0 := r_s3
 							if t0 ~= 0 then
 								t0 = mem32[r_s3 + 920]
@@ -22424,17 +22958,17 @@ struct JsFinRegData, layout=c
 								t0 = 9
 								mem32[r_s0 + 72] = t0
 							end
-							goto .L846
-							.L845:
-							// @loc core.hydro:5129
+							goto .L869
+							.L868:
+							// @loc core.hydro:5211
 							if r_s2 ~= 13 then
-								goto .L847
+								goto .L870
 							end
 							t0 = mem64[r_s4 + 408]
 							if r_s1 ~= t0 then
-								goto .L847
+								goto .L870
 							end
-							// @loc core.hydro:5130
+							// @loc core.hydro:5212
 							t0 := r_s3
 							if t0 ~= 0 then
 								t0 = mem32[r_s3 + 352]
@@ -22443,21 +22977,21 @@ struct JsFinRegData, layout=c
 								t0 = 5
 								mem32[r_s0 + 72] = t0
 							end
-							goto .L848
-							.L847:
-							// @loc core.hydro:5131
+							goto .L871
+							.L870:
+							// @loc core.hydro:5213
 							if r_s2 == 2 then
-								goto .L850
+								goto .L873
 							end
 							if r_s2 ~= 3 then
-								goto .L849
+								goto .L872
 							end
-							.L850:
+							.L873:
 							t0 = mem64[r_s4 + 272]
 							if r_s1 ~= t0 then
-								goto .L849
+								goto .L872
 							end
-							// @loc core.hydro:5132
+							// @loc core.hydro:5214
 							t0 := r_s3
 							if t0 ~= 0 then
 								t0 = mem32[r_s3 + 356]
@@ -22466,40 +23000,40 @@ struct JsFinRegData, layout=c
 								t0 = 6
 								mem32[r_s0 + 72] = t0
 							end
-							goto .L851
-							.L849:
-							// @loc core.hydro:5134
+							goto .L874
+							.L872:
+							// @loc core.hydro:5216
 							t0 = 0
 							mem32[r_s0 + 72] = t0
-							.L851:
-							.L848:
-							.L846:
-							.L844:
-							.L842:
-							.L840:
-							.L838:
-							.L836:
-							// @loc core.hydro:5136
+							.L874:
+							.L871:
+							.L869:
+							.L867:
+							.L865:
+							.L863:
+							.L861:
+							.L859:
+							// @loc core.hydro:5218
 							r0 := r_s0
-							.L831:
+							.L854:
 						end
 						ret
 					end
 
-				// @hydro-local env_grow_slots vm *VmState core.hydro 5141 1 2 0 8 7
-				// @hydro-local env_grow_slots env *JsEnv core.hydro 5141 1 0 0 8 7
-				// @hydro-local env_grow_slots ncap u32 core.hydro 5141 1 3 0 4 7
-				// @hydro-local env_grow_slots mark u32 core.hydro 5142 0 0 8 4 2
-				// @hydro-local env_grow_slots total u64 core.hydro 5144 1 1 0 8 6
-				// @hydro-local env_grow_slots blk *u8 core.hydro 5145 1 1 0 8 6
-				// @hydro-local env_grow_slots ns *u64 core.hydro 5150 0 0 16 8 2
-				// @hydro-local env_grow_slots nn **JsString core.hydro 5151 1 4 0 8 6
-				// @hydro-local env_grow_slots nf *u8 core.hydro 5152 0 0 24 8 2
-				// @hydro-local env_grow_slots old_cnt u64 core.hydro 5153 1 1 0 8 6
-				// @hydro-local env_grow_slots rem u64 core.hydro 5164 0 0 32 8 2
-				// @hydro-local env_grow_slots old_blk *u8 core.hydro 5168 1 1 0 8 6
-				// @hydro-local env_grow_slots was_inline bool core.hydro 5169 0 0 40 1 2
-				// @loc core.hydro:5141
+				// @hydro-local env_grow_slots vm *VmState core.hydro 5223 1 2 0 8 7
+				// @hydro-local env_grow_slots env *JsEnv core.hydro 5223 1 0 0 8 7
+				// @hydro-local env_grow_slots ncap u32 core.hydro 5223 1 3 0 4 7
+				// @hydro-local env_grow_slots mark u32 core.hydro 5224 0 0 8 4 2
+				// @hydro-local env_grow_slots total u64 core.hydro 5226 1 1 0 8 6
+				// @hydro-local env_grow_slots blk *u8 core.hydro 5227 1 1 0 8 6
+				// @hydro-local env_grow_slots ns *u64 core.hydro 5232 0 0 16 8 2
+				// @hydro-local env_grow_slots nn **JsString core.hydro 5233 1 4 0 8 6
+				// @hydro-local env_grow_slots nf *u8 core.hydro 5234 0 0 24 8 2
+				// @hydro-local env_grow_slots old_cnt u64 core.hydro 5235 1 1 0 8 6
+				// @hydro-local env_grow_slots rem u64 core.hydro 5246 0 0 32 8 2
+				// @hydro-local env_grow_slots old_blk *u8 core.hydro 5250 1 1 0 8 6
+				// @hydro-local env_grow_slots was_inline bool core.hydro 5251 0 0 40 1 2
+				// @loc core.hydro:5223
 				align 4
 				env_grow_slots:
 					do
@@ -22511,10 +23045,10 @@ struct JsFinRegData, layout=c
 							r_s2 := a0
 							r_s0 := a1
 							r_s3:32 := a2:32
-							// @loc core.hydro:5142
+							// @loc core.hydro:5224
 							t0 = mem32[r_s2 + 104]
 							mem64[stack + frame.l3] = t0
-							// @loc core.hydro:5143
+							// @loc core.hydro:5225
 							a0 := r_s2
 							t0 := r_s0
 							movi @t1, 281474976710655
@@ -22523,7 +23057,7 @@ struct JsFinRegData, layout=c
 							t0 |= t1
 							a1 := t0
 							invoke gc_root_push
-							// @loc core.hydro:5144
+							// @loc core.hydro:5226
 							t0 := r_s3
 							t1 = 17
 							t0 *= t1
@@ -22535,27 +23069,27 @@ struct JsFinRegData, layout=c
 							t0 = mem64[stack + frame.e0]
 							t0 &= t1
 							r_s1 := t0
-							// @loc core.hydro:5145
+							// @loc core.hydro:5227
 							a0 := r_s2
 							a1 := r_s1
 							invoke raw_alloc
 							t0 := r0
 							r_s1 := t0
-							// @loc core.hydro:5146
+							// @loc core.hydro:5228
 							t0 := r_s1
 							if t0 == 0 then
-								// @loc core.hydro:5147
+								// @loc core.hydro:5229
 								t0 = mem64[stack + frame.l3]
 								mem32[r_s2 + 104] = t0
-								.L853:
-								// @loc core.hydro:5148
+								.L876:
+								// @loc core.hydro:5230
 								r0 = 0
-								goto .L852
+								goto .L875
 							end
-							// @loc core.hydro:5150
+							// @loc core.hydro:5232
 							t0 := r_s1
 							mem64[stack + frame.l6] = t0
-							// @loc core.hydro:5151
+							// @loc core.hydro:5233
 							t0 := r_s1
 							mem64[stack + frame.e0] = t0
 							t0 := r_s3
@@ -22564,7 +23098,7 @@ struct JsFinRegData, layout=c
 							t0 = mem64[stack + frame.e0]
 							t0 += t1
 							r_s4 := t0
-							// @loc core.hydro:5152
+							// @loc core.hydro:5234
 							t0 := r_s1
 							mem64[stack + frame.e0] = t0
 							t0 := r_s3
@@ -22573,18 +23107,18 @@ struct JsFinRegData, layout=c
 							t0 = mem64[stack + frame.e0]
 							t0 += t1
 							mem64[stack + frame.l8] = t0
-							// @loc core.hydro:5153
+							// @loc core.hydro:5235
 							t0 = mem32[r_s0 + 48]
 							r_s1 := t0
-							// @loc core.hydro:5154
+							// @loc core.hydro:5236
 							if r_s1 <=u 0 then
-								goto .L854
+								goto .L877
 							end
 							t0 = mem64[r_s0 + 24]
 							if t0 == 0 then
-								goto .L854
+								goto .L877
 							end
-							// @loc core.hydro:5155
+							// @loc core.hydro:5237
 							t0 = mem64[stack + frame.l6]
 							a0 := t0
 							t0 = mem64[r_s0 + 24]
@@ -22594,10 +23128,10 @@ struct JsFinRegData, layout=c
 							a2 := t0
 							invoke smem.copy
 							t0 := r0
-							// @loc core.hydro:5156
+							// @loc core.hydro:5238
 							t0 = mem64[r_s0 + 32]
 							if t0 ~= 0 then
-								// @loc core.hydro:5157
+								// @loc core.hydro:5239
 								t0 := r_s4
 								a0 := t0
 								t0 = mem64[r_s0 + 32]
@@ -22608,10 +23142,10 @@ struct JsFinRegData, layout=c
 								invoke smem.copy
 								t0 := r0
 							end
-							// @loc core.hydro:5159
+							// @loc core.hydro:5241
 							t0 = mem64[r_s0 + 64]
 							if t0 ~= 0 then
-								// @loc core.hydro:5160
+								// @loc core.hydro:5242
 								a0 = mem64[stack + frame.l8]
 								t0 = mem64[r_s0 + 64]
 								a1 := t0
@@ -22620,15 +23154,15 @@ struct JsFinRegData, layout=c
 								invoke smem.copy
 								t0 := r0
 							end
-							.L854:
-							// @loc core.hydro:5163
+							.L877:
+							// @loc core.hydro:5245
 							t0 := r_s3
 							if r_s1 <u t0 then
-								// @loc core.hydro:5164
+								// @loc core.hydro:5246
 								t0 := r_s3
 								t0 -= r_s1
 								mem64[stack + frame.l10] = t0
-								// @loc core.hydro:5165
+								// @loc core.hydro:5247
 								t0 := r_s4
 								mem64[stack + frame.e0] = t0
 								t0 := r_s1
@@ -22642,7 +23176,7 @@ struct JsFinRegData, layout=c
 								a1 := t0
 								invoke smem.zero
 								t0 := r0
-								// @loc core.hydro:5166
+								// @loc core.hydro:5248
 								t0 = mem64[stack + frame.l8]
 								t0 += r_s1
 								a0 := t0
@@ -22651,10 +23185,10 @@ struct JsFinRegData, layout=c
 								invoke smem.zero
 								t0 := r0
 							end
-							// @loc core.hydro:5168
+							// @loc core.hydro:5250
 							t0 = mem64[r_s0 + 24]
 							r_s1 := t0
-							// @loc core.hydro:5169
+							// @loc core.hydro:5251
 							t0 := r_s0
 							t0 = mem16[t0 + 10]
 							t0 &= 1
@@ -22669,19 +23203,19 @@ struct JsFinRegData, layout=c
 								movzx @t0:32, r10b
 							end
 							mem64[stack + frame.l12] = t0
-							// @loc core.hydro:5170
+							// @loc core.hydro:5252
 							t0 = mem64[stack + frame.l6]
 							mem64[r_s0 + 24] = t0
-							// @loc core.hydro:5171
+							// @loc core.hydro:5253
 							t0 := r_s4
 							mem64[r_s0 + 32] = t0
-							// @loc core.hydro:5172
+							// @loc core.hydro:5254
 							t0 = mem64[stack + frame.l8]
 							mem64[r_s0 + 64] = t0
-							// @loc core.hydro:5173
+							// @loc core.hydro:5255
 							t0 := r_s3
 							mem32[r_s0 + 52] = t0
-							// @loc core.hydro:5174
+							// @loc core.hydro:5256
 							t0 := r_s0
 							t0 += 10
 							mem64[stack + frame.e0] = t0
@@ -22691,39 +23225,39 @@ struct JsFinRegData, layout=c
 							t0 &= t1
 							t1 = mem64[stack + frame.e0]
 							mem16[t1] = t0
-							// @loc core.hydro:5175
+							// @loc core.hydro:5257
 							t0 = mem64[stack + frame.l12]
 							if t0 ~= 0 then
-								goto .L855
+								goto .L878
 							end
 							t0 := r_s1
 							if t0 == 0 then
-								goto .L855
+								goto .L878
 							end
-							// @loc core.hydro:5176
+							// @loc core.hydro:5258
 							a0 := r_s2
 							a1 := r_s1
 							invoke raw_free
-							.L855:
-							// @loc core.hydro:5178
+							.L878:
+							// @loc core.hydro:5260
 							t0 = mem64[stack + frame.l3]
 							mem32[r_s2 + 104] = t0
-							.L856:
-							// @loc core.hydro:5179
+							.L879:
+							// @loc core.hydro:5261
 							r0 = 1
-							.L852:
+							.L875:
 						end
 						ret
 					end
 
-				// @hydro-local env_alloc vm *VmState core.hydro 5182 1 2 0 8 7
-				// @hydro-local env_alloc parent *JsEnv core.hydro 5182 1 1 0 8 7
-				// @hydro-local env_alloc slot_count u32 core.hydro 5182 1 3 0 4 7
-				// @hydro-local env_alloc mark u32 core.hydro 5183 1 4 0 4 6
-				// @hydro-local env_alloc env *JsEnv core.hydro 5187 1 0 0 8 6
-				// @hydro-local env_alloc i u64 core.hydro 5200 1 1 0 8 4
-				// @hydro-local env_alloc i u64 core.hydro 5210 1 1 0 8 4
-				// @loc core.hydro:5182
+				// @hydro-local env_alloc vm *VmState core.hydro 5264 1 2 0 8 7
+				// @hydro-local env_alloc parent *JsEnv core.hydro 5264 1 1 0 8 7
+				// @hydro-local env_alloc slot_count u32 core.hydro 5264 1 3 0 4 7
+				// @hydro-local env_alloc mark u32 core.hydro 5265 1 4 0 4 6
+				// @hydro-local env_alloc env *JsEnv core.hydro 5269 1 0 0 8 6
+				// @hydro-local env_alloc i u64 core.hydro 5282 1 1 0 8 4
+				// @hydro-local env_alloc i u64 core.hydro 5292 1 1 0 8 4
+				// @loc core.hydro:5264
 				align 4
 				env_alloc:
 					do
@@ -22735,13 +23269,13 @@ struct JsFinRegData, layout=c
 							r_s2 := a0
 							r_s1 := a1
 							r_s3:32 := a2:32
-							// @loc core.hydro:5183
+							// @loc core.hydro:5265
 							t0 = mem32[r_s2 + 104]
 							r_s4 := t0
-							// @loc core.hydro:5184
+							// @loc core.hydro:5266
 							t0 := r_s1
 							if t0 ~= 0 then
-								// @loc core.hydro:5185
+								// @loc core.hydro:5267
 								t0 := r_s1
 								movi @t1, 281474976710655
 								t0 &= t1
@@ -22751,7 +23285,7 @@ struct JsFinRegData, layout=c
 								t0 >>= 48
 								t1 = 65531
 								if t0 <u t1 then
-									goto .L858
+									goto .L881
 								end
 								t0 = mem32[r_s2 + 104]
 								mem64[stack + frame.e1] = t0
@@ -22769,14 +23303,14 @@ struct JsFinRegData, layout=c
 									t0 = mem64[stack + frame.e1]
 									t0:32 += 1
 									mem32[r_s2 + 104] = t0
-									goto .L858
+									goto .L881
 								end
 								a0 := r_s2
 								a1 = mem64[stack + frame.e0]
 								invoke _gc_root_push_slow
-								.L858:
+								.L881:
 							end
-							// @loc core.hydro:5187
+							// @loc core.hydro:5269
 							a0 := r_s2
 							t0 = 160
 							a1 := t0
@@ -22793,21 +23327,21 @@ struct JsFinRegData, layout=c
 							invoke gc_alloc
 							t0 := r0
 							r_s0 := t0
-							// @loc core.hydro:5188
+							// @loc core.hydro:5270
 							t0 := r_s0
 							if t0 == 0 then
-								// @loc core.hydro:5189
+								// @loc core.hydro:5271
 								t0 := r_s4
 								mem32[r_s2 + 104] = t0
-								.L859:
-								// @loc core.hydro:5190
+								.L882:
+								// @loc core.hydro:5272
 								r0 := r_s0
-								goto .L857
+								goto .L880
 							end
-							// @loc core.hydro:5192
+							// @loc core.hydro:5274
 							t0 := r_s1
 							mem64[r_s0 + 16] = t0
-							// @loc core.hydro:5193
+							// @loc core.hydro:5275
 							t0 := r_s0
 							t0 += 88
 							mem64[stack + frame.e0] = t0
@@ -22816,7 +23350,7 @@ struct JsFinRegData, layout=c
 							t1 = mem64[stack + frame.e0]
 							t0 += t1
 							mem64[r_s0 + 24] = t0
-							// @loc core.hydro:5194
+							// @loc core.hydro:5276
 							t0 := r_s0
 							t0 += 120
 							mem64[stack + frame.e0] = t0
@@ -22825,7 +23359,7 @@ struct JsFinRegData, layout=c
 							t1 = mem64[stack + frame.e0]
 							t0 += t1
 							mem64[r_s0 + 32] = t0
-							// @loc core.hydro:5195
+							// @loc core.hydro:5277
 							t0 := r_s0
 							t0 += 152
 							mem64[stack + frame.e0] = t0
@@ -22833,12 +23367,12 @@ struct JsFinRegData, layout=c
 							t1 = mem64[stack + frame.e0]
 							t0 += t1
 							mem64[r_s0 + 64] = t0
-							// @loc core.hydro:5196
+							// @loc core.hydro:5278
 							t0 = 4
 							mem32[r_s0 + 52] = t0
-							// @loc core.hydro:5197
+							// @loc core.hydro:5279
 							if r_s3 >u 0 then
-								// @loc core.hydro:5198
+								// @loc core.hydro:5280
 								t0 := r_s0
 								movi @t1, 281474976710655
 								t0 &= t1
@@ -22848,7 +23382,7 @@ struct JsFinRegData, layout=c
 								t0 >>= 48
 								t1 = 65531
 								if t0 <u t1 then
-									goto .L860
+									goto .L883
 								end
 								t0 = mem32[r_s2 + 104]
 								mem64[stack + frame.e1] = t0
@@ -22866,25 +23400,25 @@ struct JsFinRegData, layout=c
 									t0 = mem64[stack + frame.e1]
 									t0:32 += 1
 									mem32[r_s2 + 104] = t0
-									goto .L860
+									goto .L883
 								end
 								a0 := r_s2
 								a1 = mem64[stack + frame.e0]
 								invoke _gc_root_push_slow
-								.L860:
-								// @loc core.hydro:5199
+								.L883:
+								// @loc core.hydro:5281
 								if r_s3 <=u 4 then
-									// @loc core.hydro:5200
+									// @loc core.hydro:5282
 									t0 = 0
 									r_s1 := t0
 									t0 := r_s3
 									mem64[stack + frame.e0] = t0
-									.L861:
+									.L884:
 									t1 = mem64[stack + frame.e0]
 									if r_s1 >=u t1 then
-										goto .L863
+										goto .L886
 									end
-									// @loc core.hydro:5201
+									// @loc core.hydro:5283
 									t0 = mem64[r_s0 + 24]
 									mem64[stack + frame.e1] = t0
 									t0 := r_s1
@@ -22894,7 +23428,7 @@ struct JsFinRegData, layout=c
 									t1 := t0
 									movi @t0, 18444773748872577024
 									mem64[t1] = t0
-									// @loc core.hydro:5202
+									// @loc core.hydro:5284
 									t0 = mem64[r_s0 + 32]
 									mem64[stack + frame.e1] = t0
 									t0 := r_s1
@@ -22905,7 +23439,7 @@ struct JsFinRegData, layout=c
 									t0 = 0
 									t1 = mem64[stack + frame.e1]
 									mem64[t1] = t0
-									// @loc core.hydro:5203
+									// @loc core.hydro:5285
 									t0 = mem64[r_s0 + 64]
 									mem64[stack + frame.e1] = t0
 									t0 := r_s1
@@ -22914,40 +23448,40 @@ struct JsFinRegData, layout=c
 									t1 := t0
 									t0 = 0
 									mem8[t1] = t0
-									.L862:
+									.L885:
 									r_s1 += 1
-									goto .L861
-									.L863:
+									goto .L884
+									.L886:
 								else
-									// @loc core.hydro:5206
+									// @loc core.hydro:5288
 									a0 := r_s2
 									a1 := r_s0
 									a2 := r_s3
 									invoke env_grow_slots
 									t0 := r0
 									if t0 ~= 0 then
-										goto .L864
+										goto .L887
 									end
-									// @loc core.hydro:5207
+									// @loc core.hydro:5289
 									t0 := r_s4
 									mem32[r_s2 + 104] = t0
-									.L865:
-									// @loc core.hydro:5208
+									.L888:
+									// @loc core.hydro:5290
 									t0 = 0
 									r0 := t0
-									goto .L857
-									.L864:
-									// @loc core.hydro:5210
+									goto .L880
+									.L887:
+									// @loc core.hydro:5292
 									t0 = 0
 									r_s1 := t0
 									t0 := r_s3
 									mem64[stack + frame.e0] = t0
-									.L866:
+									.L889:
 									t1 = mem64[stack + frame.e0]
 									if r_s1 >=u t1 then
-										goto .L868
+										goto .L891
 									end
-									// @loc core.hydro:5211
+									// @loc core.hydro:5293
 									t0 = mem64[r_s0 + 24]
 									mem64[stack + frame.e1] = t0
 									t0 := r_s1
@@ -22957,34 +23491,34 @@ struct JsFinRegData, layout=c
 									t1 := t0
 									movi @t0, 18444773748872577024
 									mem64[t1] = t0
-									.L867:
+									.L890:
 									r_s1 += 1
-									goto .L866
-									.L868:
+									goto .L889
+									.L891:
 								end
-								// @loc core.hydro:5214
+								// @loc core.hydro:5296
 								t0 := r_s3
 								mem32[r_s0 + 48] = t0
 							end
-							// @loc core.hydro:5216
+							// @loc core.hydro:5298
 							t0 := r_s4
 							mem32[r_s2 + 104] = t0
-							.L869:
-							// @loc core.hydro:5217
+							.L892:
+							// @loc core.hydro:5299
 							r0 := r_s0
-							.L857:
+							.L880:
 						end
 						ret
 					end
 
-				// @hydro-local vm_write_out vm *VmState core.hydro 5220 1 0 0 8 7
-				// @hydro-local vm_write_out ptr const*u8 core.hydro 5220 1 2 0 8 7
-				// @hydro-local vm_write_out len u64 core.hydro 5220 1 1 0 8 7
-				// @hydro-local vm_write_out _ u64 core.hydro 5225 0 0 0 8 2
-				// @hydro-local vm_write_out rem u64 core.hydro 5228 1 3 0 8 6
-				// @hydro-local vm_write_out n u64 core.hydro 5229 1 1 0 8 6
-				// @hydro-local vm_write_out dst *u8 core.hydro 5233 1 3 0 8 6
-				// @loc core.hydro:5220
+				// @hydro-local vm_write_out vm *VmState core.hydro 5302 1 0 0 8 7
+				// @hydro-local vm_write_out ptr const*u8 core.hydro 5302 1 2 0 8 7
+				// @hydro-local vm_write_out len u64 core.hydro 5302 1 1 0 8 7
+				// @hydro-local vm_write_out _ u64 core.hydro 5307 0 0 0 8 2
+				// @hydro-local vm_write_out rem u64 core.hydro 5310 1 3 0 8 6
+				// @hydro-local vm_write_out n u64 core.hydro 5311 1 1 0 8 6
+				// @hydro-local vm_write_out dst *u8 core.hydro 5315 1 3 0 8 6
+				// @loc core.hydro:5302
 				align 4
 				vm_write_out:
 					do
@@ -22996,15 +23530,15 @@ struct JsFinRegData, layout=c
 							r_s0 := a0
 							r_s2 := a1
 							r_s1 := a2
-							// @loc core.hydro:5221
+							// @loc core.hydro:5303
 							if r_s1 == 0 then
-								// @loc core.hydro:5222
-								goto .L870
+								// @loc core.hydro:5304
+								goto .L893
 							end
-							// @loc core.hydro:5224
+							// @loc core.hydro:5306
 							t0 = mem64[r_s0 + 552]
 							if t0 ~= 0 then
-								// @loc core.hydro:5225
+								// @loc core.hydro:5307
 								t0 = mem64[r_s0 + 552]
 								a0 := t0
 								t0 = mem64[r_s0 + 64]
@@ -23016,61 +23550,61 @@ struct JsFinRegData, layout=c
 								t0 := r0
 								mem64[stack + frame.l3] = t0
 							end
-							// @loc core.hydro:5227
+							// @loc core.hydro:5309
 							t0 = mem64[r_s0 + 584]
 							if t0 == 0 then
-								goto .L871
+								goto .L894
 							end
 							t0 = mem64[r_s0 + 592]
 							t1 = mem64[r_s0 + 600]
 							if t0 >=u t1 then
-								goto .L871
+								goto .L894
 							end
-							// @loc core.hydro:5228
+							// @loc core.hydro:5310
 							t0 = mem64[r_s0 + 600]
 							t1 = mem64[r_s0 + 592]
 							t0 -= t1
 							r_s3 := t0
-							// @loc core.hydro:5229
-							// @loc core.hydro:5230
+							// @loc core.hydro:5311
+							// @loc core.hydro:5312
 							if r_s1 >u r_s3 then
-								// @loc core.hydro:5231
+								// @loc core.hydro:5313
 								r_s1 := r_s3
 							end
-							// @loc core.hydro:5233
+							// @loc core.hydro:5315
 							t0 = mem64[r_s0 + 584]
 							t1 = mem64[r_s0 + 592]
 							t0 += t1
 							r_s3 := t0
-							// @loc core.hydro:5234
+							// @loc core.hydro:5316
 							a0 := r_s3
 							a1 := r_s2
 							t0 := r_s1
 							a2 := t0
 							invoke smem.copy
 							t0 := r0
-							// @loc core.hydro:5235
+							// @loc core.hydro:5317
 							t0 = mem64[r_s0 + 592]
 							t1 := r_s1
 							t0 += t1
 							mem64[r_s0 + 592] = t0
-							.L871:
-							.L870:
+							.L894:
+							.L893:
 						end
 						ret
 					end
 
-				// @hydro-local vm_write_str vm *VmState core.hydro 5240 0 0 24 8 3
-				// @hydro-local vm_write_str s *JsString core.hydro 5240 1 3 0 8 7
-				// @hydro-local vm_write_str ascii bool core.hydro 5246 1 1 0 1 6
-				// @hydro-local vm_write_str i u64 core.hydro 5247 1 0 0 8 4
-				// @hydro-local vm_write_str chunk [128]u8 core.hydro 5259 0 0 32 128 2
-				// @hydro-local vm_write_str pos u64 core.hydro 5260 1 0 0 8 6
-				// @hydro-local vm_write_str i u32 core.hydro 5261 1 2 0 4 6
-				// @hydro-local vm_write_str cu u32 core.hydro 5267 1 1 0 4 6
-				// @hydro-local vm_write_str cu2 u32 core.hydro 5278 1 4 0 4 6
-				// @hydro-local vm_write_str cp u32 core.hydro 5280 1 4 0 4 6
-				// @loc core.hydro:5240
+				// @hydro-local vm_write_str vm *VmState core.hydro 5322 0 0 24 8 3
+				// @hydro-local vm_write_str s *JsString core.hydro 5322 1 3 0 8 7
+				// @hydro-local vm_write_str ascii bool core.hydro 5328 1 1 0 1 6
+				// @hydro-local vm_write_str i u64 core.hydro 5329 1 0 0 8 4
+				// @hydro-local vm_write_str chunk [128]u8 core.hydro 5341 0 0 32 128 2
+				// @hydro-local vm_write_str pos u64 core.hydro 5342 1 0 0 8 6
+				// @hydro-local vm_write_str i u32 core.hydro 5343 1 2 0 4 6
+				// @hydro-local vm_write_str cu u32 core.hydro 5349 1 1 0 4 6
+				// @hydro-local vm_write_str cu2 u32 core.hydro 5360 1 4 0 4 6
+				// @hydro-local vm_write_str cp u32 core.hydro 5362 1 4 0 4 6
+				// @loc core.hydro:5322
 				align 4
 				vm_write_str:
 					do
@@ -23081,77 +23615,77 @@ struct JsFinRegData, layout=c
 						frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, e2: u64, l0: u64, l4: u8[128]), align 16
 							mem64[stack + frame.l0] = a0
 							r_s3 := a1
-							// @loc core.hydro:5241
+							// @loc core.hydro:5323
 							t0 := r_s3
 							if t0 == 0 then
-								goto .L874
+								goto .L897
 							end
 							t0 = mem32[r_s3 + 16]
 							if t0 ~= 0 then
-								goto .L873
+								goto .L896
 							end
-							.L874:
-							// @loc core.hydro:5242
-							goto .L872
-							.L873:
-							// @loc core.hydro:5244
+							.L897:
+							// @loc core.hydro:5324
+							goto .L895
+							.L896:
+							// @loc core.hydro:5326
 							t0 := r_s3
 							t0 = mem16[t0 + 10]
 							t0 &= 1
 							t0 = zext16(t0)
 							if t0 == 0 then
-								// @loc core.hydro:5246
+								// @loc core.hydro:5328
 								r_s1 = 1
-								// @loc core.hydro:5247
+								// @loc core.hydro:5329
 								t0 = 0
 								r_s0 := t0
 								t0 = mem32[r_s3 + 16]
 								mem64[stack + frame.e0] = t0
-								.L875:
+								.L898:
 								t1 = mem64[stack + frame.e0]
 								if r_s0 >=u t1 then
-									goto .L877
+									goto .L900
 								end
-								// @loc core.hydro:5248
+								// @loc core.hydro:5330
 								t0 = mem64[r_s3 + 24]
 								t0 = mem8[t0 + r_s0]
 								if t0 >=u 128 then
-									// @loc core.hydro:5249
+									// @loc core.hydro:5331
 									r_s1 = 0
-									// @loc core.hydro:5250
-									goto .L877
+									// @loc core.hydro:5332
+									goto .L900
 								end
-								.L876:
+								.L899:
 								r_s0 += 1
-								goto .L875
-								.L877:
-								// @loc core.hydro:5253
+								goto .L898
+								.L900:
+								// @loc core.hydro:5335
 								if r_s1 ~= 0 then
-									// @loc core.hydro:5254
+									// @loc core.hydro:5336
 									a0 = mem64[stack + frame.l0]
 									t0 = mem64[r_s3 + 24]
 									a1 := t0
 									t0 = mem32[r_s3 + 16]
 									a2 := t0
 									invoke vm_write_out
-									// @loc core.hydro:5255
-									goto .L872
+									// @loc core.hydro:5337
+									goto .L895
 								end
 							end
-							// @loc core.hydro:5259
-							// @loc core.hydro:5260
+							// @loc core.hydro:5341
+							// @loc core.hydro:5342
 							r_s0 = 0
-							// @loc core.hydro:5261
+							// @loc core.hydro:5343
 							r_s2 = 0
-							// @loc core.hydro:5262
-							.L878:
+							// @loc core.hydro:5344
+							.L901:
 							t0 = mem32[r_s3 + 16]
 							if r_s2 >=u t0 then
-								goto .L879
+								goto .L902
 							end
-							// @loc core.hydro:5263
+							// @loc core.hydro:5345
 							if r_s0 >=u 120 then
-								// @loc core.hydro:5264
+								// @loc core.hydro:5346
 								a0 = mem64[stack + frame.l0]
 								addr_stack @t0, frame.l4
 								mem64[stack + frame.e0] = t0
@@ -23161,10 +23695,10 @@ struct JsFinRegData, layout=c
 								a1 := t0
 								a2 := r_s0
 								invoke vm_write_out
-								// @loc core.hydro:5265
+								// @loc core.hydro:5347
 								r_s0 = 0
 							end
-							// @loc core.hydro:5267
+							// @loc core.hydro:5349
 							t0 = mem64[r_s3 + 24]
 							mem64[stack + frame.e0] = t0
 							t0 := r_s3
@@ -23176,7 +23710,7 @@ struct JsFinRegData, layout=c
 								t1 = mem64[stack + frame.e0]
 								t0 += t1
 								t0 = mem8[t0]
-								goto .L880
+								goto .L903
 							end
 							t0 = mem64[stack + frame.e0]
 							mem64[stack + frame.e1] = t0
@@ -23185,23 +23719,23 @@ struct JsFinRegData, layout=c
 							t1 = mem64[stack + frame.e1]
 							t0 += t1
 							t0 = mem16[t0]
-							.L880:
+							.L903:
 							r_s1 := t0
-							// @loc core.hydro:5268
+							// @loc core.hydro:5350
 							if r_s1 <u 128 then
-								// @loc core.hydro:5269
+								// @loc core.hydro:5351
 								t0 := r_s1
 								t0 = zext8(t0)
 								addr_stack @t1, frame.l4
 								mem8[t1 + r_s0] = t0
-								// @loc core.hydro:5270
+								// @loc core.hydro:5352
 								r_s0 += 1
-								// @loc core.hydro:5271
+								// @loc core.hydro:5353
 								r_s2:32 += 1
 							else
-								// @loc core.hydro:5272
+								// @loc core.hydro:5354
 								if r_s1 <u 2048 then
-									// @loc core.hydro:5273
+									// @loc core.hydro:5355
 									t0 := r_s1
 									t0 >>= 6
 									t1 = 192
@@ -23209,7 +23743,7 @@ struct JsFinRegData, layout=c
 									t0 = zext8(t0)
 									addr_stack @t1, frame.l4
 									mem8[t1 + r_s0] = t0
-									// @loc core.hydro:5274
+									// @loc core.hydro:5356
 									addr_stack @t0, frame.l4
 									mem64[stack + frame.e0] = t0
 									t0 := r_s0
@@ -23224,27 +23758,27 @@ struct JsFinRegData, layout=c
 									t0 = zext8(t0)
 									t1 = mem64[stack + frame.e0]
 									mem8[t1] = t0
-									// @loc core.hydro:5275
+									// @loc core.hydro:5357
 									r_s0 += 2
-									// @loc core.hydro:5276
+									// @loc core.hydro:5358
 									r_s2:32 += 1
 								else
-									// @loc core.hydro:5277
+									// @loc core.hydro:5359
 									t0 = 55296
 									if r_s1 <u t0 then
-										goto .L881
+										goto .L904
 									end
 									t0 = 56319
 									if r_s1 >u t0 then
-										goto .L881
+										goto .L904
 									end
 									t0 := r_s2
 									t0:32 += 1
 									t1 = mem32[r_s3 + 16]
 									if t0 >=u t1 then
-										goto .L881
+										goto .L904
 									end
-									// @loc core.hydro:5278
+									// @loc core.hydro:5360
 									t0 := r_s2
 									t0:32 += 1
 									mem64[stack + frame.e0] = t0
@@ -23259,7 +23793,7 @@ struct JsFinRegData, layout=c
 										t1 = mem64[stack + frame.e1]
 										t0 += t1
 										t0 = mem8[t0]
-										goto .L882
+										goto .L905
 									end
 									t0 = mem64[stack + frame.e1]
 									mem64[stack + frame.e2] = t0
@@ -23268,18 +23802,18 @@ struct JsFinRegData, layout=c
 									t1 = mem64[stack + frame.e2]
 									t0 += t1
 									t0 = mem16[t0]
-									.L882:
+									.L905:
 									r_s4 := t0
-									// @loc core.hydro:5279
+									// @loc core.hydro:5361
 									t0 = 56320
 									if r_s4 <u t0 then
-										goto .L883
+										goto .L906
 									end
 									t0 = 57343
 									if r_s4 >u t0 then
-										goto .L883
+										goto .L906
 									end
-									// @loc core.hydro:5280
+									// @loc core.hydro:5362
 									t0 := r_s1
 									t1 = 55296
 									t0:32 -= t1:32
@@ -23294,7 +23828,7 @@ struct JsFinRegData, layout=c
 									movi @t1, 65536
 									t0:32 += t1:32
 									r_s4 := t0
-									// @loc core.hydro:5281
+									// @loc core.hydro:5363
 									t0 := r_s4
 									t0 >>= 18
 									t1 = 240
@@ -23302,7 +23836,7 @@ struct JsFinRegData, layout=c
 									t0 = zext8(t0)
 									addr_stack @t1, frame.l4
 									mem8[t1 + r_s0] = t0
-									// @loc core.hydro:5282
+									// @loc core.hydro:5364
 									addr_stack @t0, frame.l4
 									mem64[stack + frame.e0] = t0
 									t0 := r_s0
@@ -23318,7 +23852,7 @@ struct JsFinRegData, layout=c
 									t0 = zext8(t0)
 									t1 = mem64[stack + frame.e0]
 									mem8[t1] = t0
-									// @loc core.hydro:5283
+									// @loc core.hydro:5365
 									addr_stack @t0, frame.l4
 									mem64[stack + frame.e0] = t0
 									t0 := r_s0
@@ -23334,7 +23868,7 @@ struct JsFinRegData, layout=c
 									t0 = zext8(t0)
 									t1 = mem64[stack + frame.e0]
 									mem8[t1] = t0
-									// @loc core.hydro:5284
+									// @loc core.hydro:5366
 									addr_stack @t0, frame.l4
 									mem64[stack + frame.e0] = t0
 									t0 := r_s0
@@ -23349,13 +23883,13 @@ struct JsFinRegData, layout=c
 									t0 = zext8(t0)
 									t1 = mem64[stack + frame.e0]
 									mem8[t1] = t0
-									// @loc core.hydro:5285
+									// @loc core.hydro:5367
 									r_s0 += 4
-									// @loc core.hydro:5286
+									// @loc core.hydro:5368
 									r_s2:32 += 2
-									goto .L884
-									.L883:
-									// @loc core.hydro:5288
+									goto .L907
+									.L906:
+									// @loc core.hydro:5370
 									t0 := r_s1
 									t0 >>= 12
 									t1 = 224
@@ -23363,7 +23897,7 @@ struct JsFinRegData, layout=c
 									t0 = zext8(t0)
 									addr_stack @t1, frame.l4
 									mem8[t1 + r_s0] = t0
-									// @loc core.hydro:5289
+									// @loc core.hydro:5371
 									addr_stack @t0, frame.l4
 									mem64[stack + frame.e0] = t0
 									t0 := r_s0
@@ -23379,7 +23913,7 @@ struct JsFinRegData, layout=c
 									t0 = zext8(t0)
 									t1 = mem64[stack + frame.e0]
 									mem8[t1] = t0
-									// @loc core.hydro:5290
+									// @loc core.hydro:5372
 									addr_stack @t0, frame.l4
 									mem64[stack + frame.e0] = t0
 									t0 := r_s0
@@ -23394,14 +23928,14 @@ struct JsFinRegData, layout=c
 									t0 = zext8(t0)
 									t1 = mem64[stack + frame.e0]
 									mem8[t1] = t0
-									// @loc core.hydro:5291
+									// @loc core.hydro:5373
 									r_s0 += 3
-									// @loc core.hydro:5292
+									// @loc core.hydro:5374
 									r_s2:32 += 1
-									.L884:
-									goto .L885
-									.L881:
-									// @loc core.hydro:5295
+									.L907:
+									goto .L908
+									.L904:
+									// @loc core.hydro:5377
 									t0 := r_s1
 									t0 >>= 12
 									t1 = 224
@@ -23409,7 +23943,7 @@ struct JsFinRegData, layout=c
 									t0 = zext8(t0)
 									addr_stack @t1, frame.l4
 									mem8[t1 + r_s0] = t0
-									// @loc core.hydro:5296
+									// @loc core.hydro:5378
 									addr_stack @t0, frame.l4
 									mem64[stack + frame.e0] = t0
 									t0 := r_s0
@@ -23425,7 +23959,7 @@ struct JsFinRegData, layout=c
 									t0 = zext8(t0)
 									t1 = mem64[stack + frame.e0]
 									mem8[t1] = t0
-									// @loc core.hydro:5297
+									// @loc core.hydro:5379
 									addr_stack @t0, frame.l4
 									mem64[stack + frame.e0] = t0
 									t0 := r_s0
@@ -23440,18 +23974,18 @@ struct JsFinRegData, layout=c
 									t0 = zext8(t0)
 									t1 = mem64[stack + frame.e0]
 									mem8[t1] = t0
-									// @loc core.hydro:5298
+									// @loc core.hydro:5380
 									r_s0 += 3
-									// @loc core.hydro:5299
+									// @loc core.hydro:5381
 									r_s2:32 += 1
-									.L885:
+									.L908:
 								end
 							end
-							goto .L878
-							.L879:
-							// @loc core.hydro:5302
+							goto .L901
+							.L902:
+							// @loc core.hydro:5384
 							if r_s0 >u 0 then
-								// @loc core.hydro:5303
+								// @loc core.hydro:5385
 								a0 = mem64[stack + frame.l0]
 								addr_stack @t0, frame.l4
 								mem64[stack + frame.e0] = t0
@@ -23462,14 +23996,14 @@ struct JsFinRegData, layout=c
 								a2 := r_s0
 								invoke vm_write_out
 							end
-							.L872:
+							.L895:
 						end
 						ret
 					end
 
-				// @hydro-local _rotl64 x u64 core.hydro 5308 2 2 0 8 7
-				// @hydro-local _rotl64 k u64 core.hydro 5308 2 1 0 8 7
-				// @loc core.hydro:5308
+				// @hydro-local _rotl64 x u64 core.hydro 5390 2 2 0 8 7
+				// @hydro-local _rotl64 k u64 core.hydro 5390 2 1 0 8 7
+				// @loc core.hydro:5390
 				align 4
 				_rotl64:
 					do
@@ -23479,7 +24013,7 @@ struct JsFinRegData, layout=c
 						let r_s6 @ abi.arg1, r_s7 @ abi.arg2
 						frame locals(e0: u64), align 16
 							r_s7 := a0
-							// @loc core.hydro:5309
+							// @loc core.hydro:5391
 							t0 := r_s7
 							t1 := r_s6
 							if_arch x86
@@ -23503,15 +24037,15 @@ struct JsFinRegData, layout=c
 							t0 = mem64[stack + frame.e0]
 							t0 |= t1
 							r0 := t0
-							.L886:
+							.L909:
 						end
 						ret
 					end
 
-				// @hydro-local vm_random_u64 vm *VmState core.hydro 5312 1 0 0 8 7
-				// @hydro-local vm_random_u64 res u64 core.hydro 5316 1 1 0 8 6
-				// @hydro-local vm_random_u64 t u64 core.hydro 5317 1 2 0 8 6
-				// @loc core.hydro:5312
+				// @hydro-local vm_random_u64 vm *VmState core.hydro 5394 1 0 0 8 7
+				// @hydro-local vm_random_u64 res u64 core.hydro 5398 1 1 0 8 6
+				// @hydro-local vm_random_u64 t u64 core.hydro 5399 1 2 0 8 6
+				// @loc core.hydro:5394
 				align 4
 				vm_random_u64:
 					do
@@ -23521,18 +24055,18 @@ struct JsFinRegData, layout=c
 						let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
 						frame save abi.lr, abi.s0, abi.s1, abi.s2, locals(e0: u64, e1: u64), align 16
 							r_s0 := a0
-							// @loc core.hydro:5313
+							// @loc core.hydro:5395
 							t0 = mem64[r_s0 + 568]
 							if t0 ~= 0 then
-								// @loc core.hydro:5314
+								// @loc core.hydro:5396
 								t0 = mem64[r_s0 + 568]
 								a0 := t0
 								t0 = mem64[r_s0 + 64]
 								a1 := t0
 								invoke rt.call1
-								goto .L887
+								goto .L910
 							end
-							// @loc core.hydro:5316
+							// @loc core.hydro:5398
 							t0 = mem64[r_s0 + 616]
 							t1 = 5
 							t0 *= t1
@@ -23559,11 +24093,11 @@ struct JsFinRegData, layout=c
 							t1 = 9
 							t0 *= t1
 							r_s1 := t0
-							// @loc core.hydro:5317
+							// @loc core.hydro:5399
 							t0 = mem64[r_s0 + 616]
 							t0 <<= 17
 							r_s2 := t0
-							// @loc core.hydro:5318
+							// @loc core.hydro:5400
 							t0 := r_s0
 							t0 += 624
 							mem64[stack + frame.e0] = t0
@@ -23575,7 +24109,7 @@ struct JsFinRegData, layout=c
 							t0 ~= t1
 							t1 = mem64[stack + frame.e0]
 							mem64[t1] = t0
-							// @loc core.hydro:5319
+							// @loc core.hydro:5401
 							t0 := r_s0
 							t0 += 632
 							mem64[stack + frame.e0] = t0
@@ -23587,7 +24121,7 @@ struct JsFinRegData, layout=c
 							t0 ~= t1
 							t1 = mem64[stack + frame.e0]
 							mem64[t1] = t0
-							// @loc core.hydro:5320
+							// @loc core.hydro:5402
 							t0 := r_s0
 							t0 += 616
 							mem64[stack + frame.e0] = t0
@@ -23599,7 +24133,7 @@ struct JsFinRegData, layout=c
 							t0 ~= t1
 							t1 = mem64[stack + frame.e0]
 							mem64[t1] = t0
-							// @loc core.hydro:5321
+							// @loc core.hydro:5403
 							t0 := r_s0
 							t0 += 608
 							mem64[stack + frame.e0] = t0
@@ -23611,12 +24145,12 @@ struct JsFinRegData, layout=c
 							t0 ~= t1
 							t1 = mem64[stack + frame.e0]
 							mem64[t1] = t0
-							// @loc core.hydro:5322
+							// @loc core.hydro:5404
 							t0 = mem64[r_s0 + 624]
 							t1 := r_s2
 							t0 ~= t1
 							mem64[r_s0 + 624] = t0
-							// @loc core.hydro:5323
+							// @loc core.hydro:5405
 							t0 = mem64[r_s0 + 632]
 							mem64[stack + frame.e0] = t0
 							t1 = 45
@@ -23639,17 +24173,17 @@ struct JsFinRegData, layout=c
 							t0 = mem64[stack + frame.e1]
 							t0 |= t1
 							mem64[r_s0 + 632] = t0
-							// @loc core.hydro:5324
+							// @loc core.hydro:5406
 							r0 := r_s1
-							.L887:
+							.L910:
 						end
 						ret
 					end
 
-				// @hydro-local vm_random_f64_bits vm *VmState core.hydro 5327 1 0 0 8 7
-				// @hydro-local vm_random_f64_bits r u64 core.hydro 5329 1 0 0 8 6
-				// @hydro-local vm_random_f64_bits bits u64 core.hydro 5330 1 0 0 8 6
-				// @loc core.hydro:5327
+				// @hydro-local vm_random_f64_bits vm *VmState core.hydro 5409 1 0 0 8 7
+				// @hydro-local vm_random_f64_bits r u64 core.hydro 5411 1 0 0 8 6
+				// @hydro-local vm_random_f64_bits bits u64 core.hydro 5412 1 0 0 8 6
+				// @loc core.hydro:5409
 				align 4
 				vm_random_f64_bits:
 					do
@@ -23659,28 +24193,28 @@ struct JsFinRegData, layout=c
 						let r_s0 @ abi.s0
 						frame save abi.lr, abi.s0, align 16
 							r_s0 := a0
-							// @loc core.hydro:5329
+							// @loc core.hydro:5411
 							a0 := r_s0
 							invoke vm_random_u64
 							t0 := r0
 							t0 >>= 11
 							r_s0 := t0
-							// @loc core.hydro:5330
+							// @loc core.hydro:5412
 							a0 := r_s0
 							invoke rt.f64_from_u64
 							t0 := r0
 							r_s0 := t0
-							// @loc core.hydro:5332
+							// @loc core.hydro:5414
 							a0 := r_s0
 							movi @a1, 4368491638549381120
 							invoke rt.f64_mul
-							.L888:
+							.L911:
 						end
 						ret
 					end
 
-				// @hydro-local vm_now_ms vm *VmState core.hydro 5335 1 0 0 8 7
-				// @loc core.hydro:5335
+				// @hydro-local vm_now_ms vm *VmState core.hydro 5417 1 0 0 8 7
+				// @loc core.hydro:5417
 				align 4
 				vm_now_ms:
 					do
@@ -23690,10 +24224,10 @@ struct JsFinRegData, layout=c
 						let r_s0 @ abi.s0
 						frame save abi.lr, abi.s0, align 16
 							r_s0 := a0
-							// @loc core.hydro:5336
+							// @loc core.hydro:5418
 							t0 = mem64[r_s0 + 560]
 							if t0 ~= 0 then
-								// @loc core.hydro:5337
+								// @loc core.hydro:5419
 								t0 = mem64[r_s0 + 560]
 								a0 := t0
 								t0 = mem64[r_s0 + 64]
@@ -23701,17 +24235,17 @@ struct JsFinRegData, layout=c
 								invoke rt.call1
 								t0 := r0
 								r0 := t0
-								goto .L889
+								goto .L912
 							end
-							// @loc core.hydro:5339
+							// @loc core.hydro:5421
 							r0 = 0
-							.L889:
+							.L912:
 						end
 						ret
 					end
 
-				// @hydro-local vm_mono_ns vm *VmState core.hydro 5342 1 0 0 8 7
-				// @loc core.hydro:5342
+				// @hydro-local vm_mono_ns vm *VmState core.hydro 5424 1 0 0 8 7
+				// @loc core.hydro:5424
 				align 4
 				vm_mono_ns:
 					do
@@ -23721,26 +24255,26 @@ struct JsFinRegData, layout=c
 						let r_s0 @ abi.s0
 						frame save abi.lr, abi.s0, align 16
 							r_s0 := a0
-							// @loc core.hydro:5343
+							// @loc core.hydro:5425
 							t0 = mem64[r_s0 + 680]
 							if t0 == 0 then
-								goto .L891
+								goto .L914
 							end
 							t0 = mem64[r_s0 + 680]
 							t0 = mem64[t0 + 24]
 							if t0 == 0 then
-								goto .L891
+								goto .L914
 							end
-							// @loc core.hydro:5344
+							// @loc core.hydro:5426
 							t0 = mem64[r_s0 + 680]
 							t0 = mem64[t0 + 24]
 							a0 := t0
 							t0 = mem64[r_s0 + 64]
 							a1 := t0
 							invoke rt.call1
-							goto .L890
-							.L891:
-							// @loc core.hydro:5346
+							goto .L913
+							.L914:
+							// @loc core.hydro:5428
 							t0 = mem64[r_s0 + 560]
 							if t0 ~= 0 then
 								t0 = mem64[r_s0 + 560]
@@ -23749,25 +24283,25 @@ struct JsFinRegData, layout=c
 								a1 := t0
 								invoke rt.call1
 								t0 := r0
-								goto .L892
+								goto .L915
 							end
 							t0 = 0
-							.L892:
+							.L915:
 							movi @t1, 1000000
 							t0 *= t1
 							r0 := t0
-							.L890:
+							.L913:
 						end
 						ret
 					end
 
-				// @hydro-local vm_call vm *VmState core.hydro 5350 1 0 0 8 7
-				// @hydro-local vm_call callee u64 core.hydro 5350 1 1 0 8 7
-				// @hydro-local vm_call this_val u64 core.hydro 5350 1 2 0 8 7
-				// @hydro-local vm_call argv *u64 core.hydro 5350 1 3 0 8 7
-				// @hydro-local vm_call argc u32 core.hydro 5350 1 4 0 4 7
-				// @hydro-local vm_call desc CallDesc core.hydro 5354 0 0 0 40 2
-				// @loc core.hydro:5350
+				// @hydro-local vm_call vm *VmState core.hydro 5432 1 0 0 8 7
+				// @hydro-local vm_call callee u64 core.hydro 5432 1 1 0 8 7
+				// @hydro-local vm_call this_val u64 core.hydro 5432 1 2 0 8 7
+				// @hydro-local vm_call argv *u64 core.hydro 5432 1 3 0 8 7
+				// @hydro-local vm_call argc u32 core.hydro 5432 1 4 0 4 7
+				// @hydro-local vm_call desc CallDesc core.hydro 5436 0 0 0 40 2
+				// @loc core.hydro:5432
 				align 4
 				vm_call:
 					do
@@ -23789,51 +24323,51 @@ struct JsFinRegData, layout=c
 							r_s1 := a1
 							r_s2 := a2
 							r_s3 := a3
-							// @loc core.hydro:5351
+							// @loc core.hydro:5433
 							t0 = mem64[r_s0 + 528]
 							if t0 == 0 then
-								// @loc core.hydro:5352
+								// @loc core.hydro:5434
 								movi @t0, 18444773748872577030
 								r0 := t0
-								goto .L893
+								goto .L916
 							end
-							// @loc core.hydro:5354
-							// @loc core.hydro:5355
+							// @loc core.hydro:5436
+							// @loc core.hydro:5437
 							addr_stack @t0, frame.l5
 							t1 := t0
 							t0 := r_s1
 							mem64[t1] = t0
-							// @loc core.hydro:5356
+							// @loc core.hydro:5438
 							addr_stack @t0, frame.l5
 							t0 += 8
 							t1 := t0
 							t0 := r_s2
 							mem64[t1] = t0
-							// @loc core.hydro:5357
+							// @loc core.hydro:5439
 							addr_stack @t0, frame.l5
 							t0 += 16
 							t1 := t0
 							movi @t0, 18444773748872577024
 							mem64[t1] = t0
-							// @loc core.hydro:5358
+							// @loc core.hydro:5440
 							addr_stack @t0, frame.l5
 							t0 += 24
 							t1 := t0
 							t0 := r_s3
 							mem64[t1] = t0
-							// @loc core.hydro:5359
+							// @loc core.hydro:5441
 							addr_stack @t0, frame.l5
 							t0 += 32
 							t1 := t0
 							t0 := r_s4
 							mem32[t1] = t0
-							// @loc core.hydro:5360
+							// @loc core.hydro:5442
 							addr_stack @t0, frame.l5
 							t0 += 36
 							t1 := t0
 							t0 = 0
 							mem32[t1] = t0
-							// @loc core.hydro:5361
+							// @loc core.hydro:5443
 							t0 = mem64[r_s0 + 528]
 							a0 := t0
 							t0 := r_s0
@@ -23841,18 +24375,18 @@ struct JsFinRegData, layout=c
 							addr_stack @t0, frame.l5
 							a2 := t0
 							invoke rt.call2
-							.L893:
+							.L916:
 						end
 						ret
 					end
 
-				// @hydro-local vm_construct vm *VmState core.hydro 5364 1 0 0 8 7
-				// @hydro-local vm_construct callee u64 core.hydro 5364 1 1 0 8 7
-				// @hydro-local vm_construct new_target u64 core.hydro 5364 1 2 0 8 7
-				// @hydro-local vm_construct argv *u64 core.hydro 5364 1 3 0 8 7
-				// @hydro-local vm_construct argc u32 core.hydro 5364 1 4 0 4 7
-				// @hydro-local vm_construct desc CallDesc core.hydro 5368 0 0 0 40 2
-				// @loc core.hydro:5364
+				// @hydro-local vm_construct vm *VmState core.hydro 5446 1 0 0 8 7
+				// @hydro-local vm_construct callee u64 core.hydro 5446 1 1 0 8 7
+				// @hydro-local vm_construct new_target u64 core.hydro 5446 1 2 0 8 7
+				// @hydro-local vm_construct argv *u64 core.hydro 5446 1 3 0 8 7
+				// @hydro-local vm_construct argc u32 core.hydro 5446 1 4 0 4 7
+				// @hydro-local vm_construct desc CallDesc core.hydro 5450 0 0 0 40 2
+				// @loc core.hydro:5446
 				align 4
 				vm_construct:
 					do
@@ -23874,51 +24408,51 @@ struct JsFinRegData, layout=c
 							r_s1 := a1
 							r_s2 := a2
 							r_s3 := a3
-							// @loc core.hydro:5365
+							// @loc core.hydro:5447
 							t0 = mem64[r_s0 + 528]
 							if t0 == 0 then
-								// @loc core.hydro:5366
+								// @loc core.hydro:5448
 								movi @t0, 18444773748872577030
 								r0 := t0
-								goto .L894
+								goto .L917
 							end
-							// @loc core.hydro:5368
-							// @loc core.hydro:5369
+							// @loc core.hydro:5450
+							// @loc core.hydro:5451
 							addr_stack @t0, frame.l5
 							t1 := t0
 							t0 := r_s1
 							mem64[t1] = t0
-							// @loc core.hydro:5370
+							// @loc core.hydro:5452
 							addr_stack @t0, frame.l5
 							t0 += 8
 							t1 := t0
 							movi @t0, 18444773748872577024
 							mem64[t1] = t0
-							// @loc core.hydro:5371
+							// @loc core.hydro:5453
 							addr_stack @t0, frame.l5
 							t0 += 16
 							t1 := t0
 							t0 := r_s2
 							mem64[t1] = t0
-							// @loc core.hydro:5372
+							// @loc core.hydro:5454
 							addr_stack @t0, frame.l5
 							t0 += 24
 							t1 := t0
 							t0 := r_s3
 							mem64[t1] = t0
-							// @loc core.hydro:5373
+							// @loc core.hydro:5455
 							addr_stack @t0, frame.l5
 							t0 += 32
 							t1 := t0
 							t0 := r_s4
 							mem32[t1] = t0
-							// @loc core.hydro:5374
+							// @loc core.hydro:5456
 							addr_stack @t0, frame.l5
 							t0 += 36
 							t1 := t0
 							t0 = 1
 							mem32[t1] = t0
-							// @loc core.hydro:5375
+							// @loc core.hydro:5457
 							t0 = mem64[r_s0 + 528]
 							a0 := t0
 							t0 := r_s0
@@ -23926,19 +24460,19 @@ struct JsFinRegData, layout=c
 							addr_stack @t0, frame.l5
 							a2 := t0
 							invoke rt.call2
-							.L894:
+							.L917:
 						end
 						ret
 					end
 
-				// @hydro-local vm_eval_source vm *VmState core.hydro 5378 1 0 0 8 7
-				// @hydro-local vm_eval_source src_ptr const*u8 core.hydro 5378 1 1 0 8 7
-				// @hydro-local vm_eval_source src_len u64 core.hydro 5378 1 2 0 8 7
-				// @hydro-local vm_eval_source env *JsEnv core.hydro 5378 1 3 0 8 7
-				// @hydro-local vm_eval_source this_val u64 core.hydro 5378 1 4 0 8 7
-				// @hydro-local vm_eval_source strict u32 core.hydro 5378 0 0 8 4 3
-				// @hydro-local vm_eval_source desc EvalDesc core.hydro 5382 0 0 16 56 2
-				// @loc core.hydro:5378
+				// @hydro-local vm_eval_source vm *VmState core.hydro 5460 1 0 0 8 7
+				// @hydro-local vm_eval_source src_ptr const*u8 core.hydro 5460 1 1 0 8 7
+				// @hydro-local vm_eval_source src_len u64 core.hydro 5460 1 2 0 8 7
+				// @hydro-local vm_eval_source env *JsEnv core.hydro 5460 1 3 0 8 7
+				// @hydro-local vm_eval_source this_val u64 core.hydro 5460 1 4 0 8 7
+				// @hydro-local vm_eval_source strict u32 core.hydro 5460 0 0 8 4 3
+				// @hydro-local vm_eval_source desc EvalDesc core.hydro 5464 0 0 16 56 2
+				// @loc core.hydro:5460
 				align 4
 				vm_eval_source:
 					do
@@ -23965,64 +24499,64 @@ struct JsFinRegData, layout=c
 							r_s1 := a1
 							r_s2 := a2
 							r_s3 := a3
-							// @loc core.hydro:5379
+							// @loc core.hydro:5461
 							t0 = mem64[r_s0 + 536]
 							if t0 == 0 then
-								// @loc core.hydro:5380
+								// @loc core.hydro:5462
 								movi @t0, 18444773748872577030
 								r0 := t0
-								goto .L895
+								goto .L918
 							end
-							// @loc core.hydro:5382
-							// @loc core.hydro:5383
+							// @loc core.hydro:5464
+							// @loc core.hydro:5465
 							addr_stack @t0, frame.l6
 							t1 := t0
 							t0 := r_s1
 							mem64[t1] = t0
-							// @loc core.hydro:5384
+							// @loc core.hydro:5466
 							addr_stack @t0, frame.l6
 							t0 += 8
 							t1 := t0
 							t0 := r_s2
 							mem64[t1] = t0
-							// @loc core.hydro:5385
+							// @loc core.hydro:5467
 							addr_stack @t0, frame.l6
 							t0 += 16
 							t1 := t0
 							t0 := r_s3
 							mem64[t1] = t0
-							// @loc core.hydro:5386
+							// @loc core.hydro:5468
 							addr_stack @t0, frame.l6
 							t0 += 24
 							t1 := t0
 							t0 := r_s4
 							mem64[t1] = t0
-							// @loc core.hydro:5387
+							// @loc core.hydro:5469
 							addr_stack @t0, frame.l6
 							t0 += 32
 							mem64[stack + frame.e0] = t0
 							t0 = 0
 							t1 = mem64[stack + frame.e0]
 							mem64[t1] = t0
-							// @loc core.hydro:5388
+							// @loc core.hydro:5470
 							addr_stack @t0, frame.l6
 							t0 += 40
 							t1 := t0
 							movi @t0, 18444773748872577024
 							mem64[t1] = t0
-							// @loc core.hydro:5389
+							// @loc core.hydro:5471
 							addr_stack @t0, frame.l6
 							t0 += 48
 							t1 := t0
 							t0 = mem64[stack + frame.l5]
 							mem32[t1] = t0
-							// @loc core.hydro:5390
+							// @loc core.hydro:5472
 							addr_stack @t0, frame.l6
 							t0 += 52
 							t1 := t0
 							t0 = 0
 							mem32[t1] = t0
-							// @loc core.hydro:5391
+							// @loc core.hydro:5473
 							t0 = mem64[r_s0 + 536]
 							a0 := t0
 							t0 := r_s0
@@ -24030,14 +24564,14 @@ struct JsFinRegData, layout=c
 							addr_stack @t0, frame.l6
 							a2 := t0
 							invoke rt.call2
-							.L895:
+							.L918:
 						end
 						ret
 					end
 
-				// @hydro-local vm_eval_direct vm *VmState core.hydro 5394 1 0 0 8 7
-				// @hydro-local vm_eval_direct desc *EvalDesc core.hydro 5394 1 1 0 8 7
-				// @loc core.hydro:5394
+				// @hydro-local vm_eval_direct vm *VmState core.hydro 5476 1 0 0 8 7
+				// @hydro-local vm_eval_direct desc *EvalDesc core.hydro 5476 1 1 0 8 7
+				// @loc core.hydro:5476
 				align 4
 				vm_eval_direct:
 					do
@@ -24048,15 +24582,15 @@ struct JsFinRegData, layout=c
 						frame save abi.lr, abi.s0, abi.s1, align 16
 							r_s0 := a0
 							r_s1 := a1
-							// @loc core.hydro:5395
+							// @loc core.hydro:5477
 							t0 = mem64[r_s0 + 536]
 							if t0 == 0 then
-								// @loc core.hydro:5396
+								// @loc core.hydro:5478
 								movi @t0, 18444773748872577030
 								r0 := t0
-								goto .L896
+								goto .L919
 							end
-							// @loc core.hydro:5398
+							// @loc core.hydro:5480
 							t0 = mem64[r_s0 + 536]
 							a0 := t0
 							t0 := r_s0
@@ -24064,14 +24598,14 @@ struct JsFinRegData, layout=c
 							t0 := r_s1
 							a2 := t0
 							invoke rt.call2
-							.L896:
+							.L919:
 						end
 						ret
 					end
 
-				// @hydro-local vm_throw_val vm *VmState core.hydro 5405 2 0 0 8 7
-				// @hydro-local vm_throw_val val u64 core.hydro 5405 2 1 0 8 7
-				// @loc core.hydro:5405
+				// @hydro-local vm_throw_val vm *VmState core.hydro 5487 2 0 0 8 7
+				// @hydro-local vm_throw_val val u64 core.hydro 5487 2 1 0 8 7
+				// @loc core.hydro:5487
 				align 4
 				vm_throw_val:
 					do
@@ -24079,22 +24613,22 @@ struct JsFinRegData, layout=c
 						let r0 @ abi.ret0, r1 @ abi.ret1
 						let t0 @ abi.t0, t1 @ abi.t1
 						let r_s5 @ abi.arg0, r_s6 @ abi.arg1
-						// @loc core.hydro:5406
+						// @loc core.hydro:5488
 						t0 := r_s6
 						mem64[r_s5 + 216] = t0
-						// @loc core.hydro:5407
+						// @loc core.hydro:5489
 						t0 = 1
 						mem32[r_s5 + 224] = t0
-						// @loc core.hydro:5408
+						// @loc core.hydro:5490
 						movi @t0, 18444773748872577030
 						r0 := t0
-						.L897:
+						.L920:
 						ret
 					end
 
-				// @hydro-local vm_clear_exception vm *VmState core.hydro 5411 2 0 0 8 7
-				// @hydro-local vm_clear_exception v u64 core.hydro 5412 2 3 0 8 6
-				// @loc core.hydro:5411
+				// @hydro-local vm_clear_exception vm *VmState core.hydro 5493 2 0 0 8 7
+				// @hydro-local vm_clear_exception v u64 core.hydro 5494 2 3 0 8 6
+				// @loc core.hydro:5493
 				align 4
 				vm_clear_exception:
 					do
@@ -24102,30 +24636,30 @@ struct JsFinRegData, layout=c
 						let r0 @ abi.ret0, r1 @ abi.ret1
 						let t0 @ abi.t0, t1 @ abi.t1
 						let r_s5 @ abi.arg0, r_s8 @ abi.arg3
-						// @loc core.hydro:5412
+						// @loc core.hydro:5494
 						t0 = mem64[r_s5 + 216]
 						r_s8 := t0
-						// @loc core.hydro:5413
+						// @loc core.hydro:5495
 						movi @t0, 18444773748872577024
 						mem64[r_s5 + 216] = t0
-						// @loc core.hydro:5414
+						// @loc core.hydro:5496
 						t0 = 0
 						mem32[r_s5 + 224] = t0
-						// @loc core.hydro:5415
+						// @loc core.hydro:5497
 						r0 := r_s8
-						.L898:
+						.L921:
 						ret
 					end
 
-				// @hydro-local vm_enqueue_job vm *VmState core.hydro 5418 1 0 0 8 7
-				// @hydro-local vm_enqueue_job callback u64 core.hydro 5418 1 2 0 8 7
-				// @hydro-local vm_enqueue_job this_val u64 core.hydro 5418 1 3 0 8 7
-				// @hydro-local vm_enqueue_job arg0 u64 core.hydro 5418 1 4 0 8 7
-				// @hydro-local vm_enqueue_job arg1 u64 core.hydro 5418 0 0 16 8 3
-				// @hydro-local vm_enqueue_job argc u32 core.hydro 5418 0 0 24 4 3
-				// @hydro-local vm_enqueue_job job *JsJob core.hydro 5419 1 1 0 8 6
-				// @hydro-local vm_enqueue_job mark u32 core.hydro 5424 0 0 32 4 2
-				// @loc core.hydro:5418
+				// @hydro-local vm_enqueue_job vm *VmState core.hydro 5500 1 0 0 8 7
+				// @hydro-local vm_enqueue_job callback u64 core.hydro 5500 1 2 0 8 7
+				// @hydro-local vm_enqueue_job this_val u64 core.hydro 5500 1 3 0 8 7
+				// @hydro-local vm_enqueue_job arg0 u64 core.hydro 5500 1 4 0 8 7
+				// @hydro-local vm_enqueue_job arg1 u64 core.hydro 5500 0 0 16 8 3
+				// @hydro-local vm_enqueue_job argc u32 core.hydro 5500 0 0 24 4 3
+				// @hydro-local vm_enqueue_job job *JsJob core.hydro 5501 1 1 0 8 6
+				// @hydro-local vm_enqueue_job mark u32 core.hydro 5506 0 0 32 4 2
+				// @loc core.hydro:5500
 				align 4
 				vm_enqueue_job:
 					do
@@ -24152,40 +24686,40 @@ struct JsFinRegData, layout=c
 							r_s2 := a1
 							r_s3 := a2
 							r_s4 := a3
-							// @loc core.hydro:5419
+							// @loc core.hydro:5501
 							t0 = 0
 							r_s1 := t0
-							// @loc core.hydro:5420
+							// @loc core.hydro:5502
 							t0 = mem64[r_s0 + 680]
 							if t0 == 0 then
-								goto .L900
+								goto .L923
 							end
 							t0 = mem64[r_s0 + 680]
 							t0 = mem64[t0 + 104]
 							if t0 == 0 then
-								goto .L900
+								goto .L923
 							end
-							// @loc core.hydro:5421
+							// @loc core.hydro:5503
 							t0 = mem64[r_s0 + 680]
 							t0 = mem64[t0 + 104]
 							r_s1 := t0
-							// @loc core.hydro:5422
+							// @loc core.hydro:5504
 							t0 = mem64[r_s0 + 680]
 							t0 += 104
 							t1 := t0
 							t0 = mem64[r_s1]
 							mem64[t1] = t0
-							goto .L901
-							.L900:
-							// @loc core.hydro:5424
+							goto .L924
+							.L923:
+							// @loc core.hydro:5506
 							t0 = mem32[r_s0 + 104]
 							mem64[stack + frame.l7] = t0
-							// @loc core.hydro:5425
+							// @loc core.hydro:5507
 							t0 := r_s2
 							t0 >>= 48
 							t1 = 65531
 							if t0 <u t1 then
-								goto .L902
+								goto .L925
 							end
 							t0 = mem32[r_s0 + 104]
 							mem64[stack + frame.e0] = t0
@@ -24203,18 +24737,18 @@ struct JsFinRegData, layout=c
 								t0 = mem64[stack + frame.e0]
 								t0:32 += 1
 								mem32[r_s0 + 104] = t0
-								goto .L902
+								goto .L925
 							end
 							a0 := r_s0
 							a1 := r_s2
 							invoke _gc_root_push_slow
-							.L902:
-							// @loc core.hydro:5426
+							.L925:
+							// @loc core.hydro:5508
 							t0 := r_s3
 							t0 >>= 48
 							t1 = 65531
 							if t0 <u t1 then
-								goto .L903
+								goto .L926
 							end
 							t0 = mem32[r_s0 + 104]
 							mem64[stack + frame.e0] = t0
@@ -24232,18 +24766,18 @@ struct JsFinRegData, layout=c
 								t0 = mem64[stack + frame.e0]
 								t0:32 += 1
 								mem32[r_s0 + 104] = t0
-								goto .L903
+								goto .L926
 							end
 							a0 := r_s0
 							a1 := r_s3
 							invoke _gc_root_push_slow
-							.L903:
-							// @loc core.hydro:5427
+							.L926:
+							// @loc core.hydro:5509
 							t0 := r_s4
 							t0 >>= 48
 							t1 = 65531
 							if t0 <u t1 then
-								goto .L904
+								goto .L927
 							end
 							t0 = mem32[r_s0 + 104]
 							mem64[stack + frame.e0] = t0
@@ -24261,18 +24795,18 @@ struct JsFinRegData, layout=c
 								t0 = mem64[stack + frame.e0]
 								t0:32 += 1
 								mem32[r_s0 + 104] = t0
-								goto .L904
+								goto .L927
 							end
 							a0 := r_s0
 							a1 := r_s4
 							invoke _gc_root_push_slow
-							.L904:
-							// @loc core.hydro:5428
+							.L927:
+							// @loc core.hydro:5510
 							t0 = mem64[stack + frame.l4]
 							t0 >>= 48
 							t1 = 65531
 							if t0 <u t1 then
-								goto .L905
+								goto .L928
 							end
 							t0 = mem32[r_s0 + 104]
 							mem64[stack + frame.e0] = t0
@@ -24290,81 +24824,81 @@ struct JsFinRegData, layout=c
 								t0 = mem64[stack + frame.e0]
 								t0:32 += 1
 								mem32[r_s0 + 104] = t0
-								goto .L905
+								goto .L928
 							end
 							a0 := r_s0
 							a1 = mem64[stack + frame.l4]
 							invoke _gc_root_push_slow
-							.L905:
-							// @loc core.hydro:5429
+							.L928:
+							// @loc core.hydro:5511
 							a0 := r_s0
 							t0 = 48
 							a1 := t0
 							invoke raw_alloc
 							t0 := r0
 							r_s1 := t0
-							// @loc core.hydro:5430
+							// @loc core.hydro:5512
 							t0 = mem64[stack + frame.l7]
 							mem32[r_s0 + 104] = t0
-							.L906:
-							// @loc core.hydro:5431
+							.L929:
+							// @loc core.hydro:5513
 							t0 := r_s1
 							if t0 == 0 then
-								// @loc core.hydro:5432
+								// @loc core.hydro:5514
 								r0 = 0
-								goto .L899
+								goto .L922
 							end
-							.L901:
-							// @loc core.hydro:5435
+							.L924:
+							// @loc core.hydro:5517
 							t0 = 0
 							mem64[r_s1] = t0
-							// @loc core.hydro:5436
+							// @loc core.hydro:5518
 							t0 := r_s2
 							mem64[r_s1 + 8] = t0
-							// @loc core.hydro:5437
+							// @loc core.hydro:5519
 							t0 := r_s3
 							mem64[r_s1 + 32] = t0
-							// @loc core.hydro:5438
+							// @loc core.hydro:5520
 							t0 := r_s4
 							mem64[r_s1 + 16] = t0
-							// @loc core.hydro:5439
+							// @loc core.hydro:5521
 							t0 = mem64[stack + frame.l4]
 							mem64[r_s1 + 24] = t0
-							// @loc core.hydro:5440
+							// @loc core.hydro:5522
 							t0 = mem64[stack + frame.l5]
 							mem32[r_s1 + 40] = t0
-							// @loc core.hydro:5441
+							// @loc core.hydro:5523
 							t0 = 0
 							mem32[r_s1 + 44] = t0
-							// @loc core.hydro:5442
+							// @loc core.hydro:5524
 							t0 = mem64[r_s0 + 520]
 							if t0 ~= 0 then
-								// @loc core.hydro:5443
+								// @loc core.hydro:5525
 								t0 = mem64[r_s0 + 520]
 								t1 := t0
 								t0 := r_s1
 								mem64[t1] = t0
-								// @loc core.hydro:5444
+								// @loc core.hydro:5526
 								t0 := r_s1
 								mem64[r_s0 + 520] = t0
 							else
-								// @loc core.hydro:5446
+								// @loc core.hydro:5528
 								t0 := r_s1
 								mem64[r_s0 + 512] = t0
-								// @loc core.hydro:5447
+								// @loc core.hydro:5529
 								t0 := r_s1
 								mem64[r_s0 + 520] = t0
 							end
-							// @loc core.hydro:5449
+							// @loc core.hydro:5531
 							r0 = 1
-							.L899:
+							.L922:
 						end
 						ret
 					end
 
-				// @hydro-local _init_well_known_symbols vm *VmState core.hydro 5456 1 0 0 8 7
-				// @hydro-local _init_well_known_symbols wks **JsSymbol core.hydro 5457 1 1 0 8 6
-				// @loc core.hydro:5456
+				// @hydro-local _init_well_known_symbols vm *VmState core.hydro 5538 1 0 0 8 7
+				// @hydro-local _init_well_known_symbols wks **JsSymbol core.hydro 5539 1 1 0 8 6
+				// @loc core.hydro:5538
 				align 4
 				_init_well_known_symbols:
 					do
@@ -24374,7 +24908,7 @@ struct JsFinRegData, layout=c
 						let r_s0 @ abi.s0, r_s1 @ abi.s1
 						frame save abi.lr, abi.s0, abi.s1, locals(e0: u64, e1: u64, e2: u64), align 16
 							r_s0 := a0
-							// @loc core.hydro:5457
+							// @loc core.hydro:5539
 							a0 := r_s0
 							t0 = 15
 							t0 <<= 3
@@ -24382,14 +24916,14 @@ struct JsFinRegData, layout=c
 							invoke raw_alloc_no_gc
 							t0 := r0
 							r_s1 := t0
-							// @loc core.hydro:5458
+							// @loc core.hydro:5540
 							t0 := r_s1
 							if t0 == 0 then
-								// @loc core.hydro:5459
+								// @loc core.hydro:5541
 								r0 = 0
-								goto .L907
+								goto .L930
 							end
-							// @loc core.hydro:5461
+							// @loc core.hydro:5543
 							t0 := r_s1
 							a0 := t0
 							t0 = 15
@@ -24397,10 +24931,10 @@ struct JsFinRegData, layout=c
 							a1 := t0
 							invoke smem.zero
 							t0 := r0
-							// @loc core.hydro:5462
+							// @loc core.hydro:5544
 							t0 := r_s1
 							mem64[r_s0 + 160] = t0
-							// @loc core.hydro:5463
+							// @loc core.hydro:5545
 							t0 = 0
 							t0 <<= 3
 							t1 := r_s1
@@ -24409,7 +24943,7 @@ struct JsFinRegData, layout=c
 							t0 := r_s0
 							mem64[stack + frame.e1] = t0
 							a0 := r_s0
-							addr @t0, _hstr_23240
+							addr @t0, _hstr_23711
 							a1 := t0
 							invoke str_intern_cstr
 							t0 := r0
@@ -24421,7 +24955,7 @@ struct JsFinRegData, layout=c
 							t0 := r0
 							t1 = mem64[stack + frame.e0]
 							mem64[t1] = t0
-							// @loc core.hydro:5464
+							// @loc core.hydro:5546
 							t0 = 1
 							t0 <<= 3
 							t1 := r_s1
@@ -24430,7 +24964,7 @@ struct JsFinRegData, layout=c
 							t0 := r_s0
 							mem64[stack + frame.e1] = t0
 							a0 := r_s0
-							addr @t0, _hstr_23254
+							addr @t0, _hstr_23725
 							a1 := t0
 							invoke str_intern_cstr
 							t0 := r0
@@ -24442,7 +24976,7 @@ struct JsFinRegData, layout=c
 							t0 := r0
 							t1 = mem64[stack + frame.e0]
 							mem64[t1] = t0
-							// @loc core.hydro:5465
+							// @loc core.hydro:5547
 							t0 = 2
 							t0 <<= 3
 							t1 := r_s1
@@ -24451,7 +24985,7 @@ struct JsFinRegData, layout=c
 							t0 := r_s0
 							mem64[stack + frame.e1] = t0
 							a0 := r_s0
-							addr @t0, _hstr_23268
+							addr @t0, _hstr_23739
 							a1 := t0
 							invoke str_intern_cstr
 							t0 := r0
@@ -24463,7 +24997,7 @@ struct JsFinRegData, layout=c
 							t0 := r0
 							t1 = mem64[stack + frame.e0]
 							mem64[t1] = t0
-							// @loc core.hydro:5466
+							// @loc core.hydro:5548
 							t0 = 3
 							t0 <<= 3
 							t1 := r_s1
@@ -24472,7 +25006,7 @@ struct JsFinRegData, layout=c
 							t0 := r_s0
 							mem64[stack + frame.e1] = t0
 							a0 := r_s0
-							addr @t0, _hstr_23282
+							addr @t0, _hstr_23753
 							a1 := t0
 							invoke str_intern_cstr
 							t0 := r0
@@ -24484,7 +25018,7 @@ struct JsFinRegData, layout=c
 							t0 := r0
 							t1 = mem64[stack + frame.e0]
 							mem64[t1] = t0
-							// @loc core.hydro:5467
+							// @loc core.hydro:5549
 							t0 = 4
 							t0 <<= 3
 							t1 := r_s1
@@ -24493,7 +25027,7 @@ struct JsFinRegData, layout=c
 							t0 := r_s0
 							mem64[stack + frame.e1] = t0
 							a0 := r_s0
-							addr @t0, _hstr_23296
+							addr @t0, _hstr_23767
 							a1 := t0
 							invoke str_intern_cstr
 							t0 := r0
@@ -24505,7 +25039,7 @@ struct JsFinRegData, layout=c
 							t0 := r0
 							t1 = mem64[stack + frame.e0]
 							mem64[t1] = t0
-							// @loc core.hydro:5468
+							// @loc core.hydro:5550
 							t0 = 5
 							t0 <<= 3
 							t1 := r_s1
@@ -24514,7 +25048,7 @@ struct JsFinRegData, layout=c
 							t0 := r_s0
 							mem64[stack + frame.e1] = t0
 							a0 := r_s0
-							addr @t0, _hstr_23310
+							addr @t0, _hstr_23781
 							a1 := t0
 							invoke str_intern_cstr
 							t0 := r0
@@ -24526,7 +25060,7 @@ struct JsFinRegData, layout=c
 							t0 := r0
 							t1 = mem64[stack + frame.e0]
 							mem64[t1] = t0
-							// @loc core.hydro:5469
+							// @loc core.hydro:5551
 							t0 = 6
 							t0 <<= 3
 							t1 := r_s1
@@ -24535,7 +25069,7 @@ struct JsFinRegData, layout=c
 							t0 := r_s0
 							mem64[stack + frame.e1] = t0
 							a0 := r_s0
-							addr @t0, _hstr_23324
+							addr @t0, _hstr_23795
 							a1 := t0
 							invoke str_intern_cstr
 							t0 := r0
@@ -24547,7 +25081,7 @@ struct JsFinRegData, layout=c
 							t0 := r0
 							t1 = mem64[stack + frame.e0]
 							mem64[t1] = t0
-							// @loc core.hydro:5470
+							// @loc core.hydro:5552
 							t0 = 7
 							t0 <<= 3
 							t1 := r_s1
@@ -24556,7 +25090,7 @@ struct JsFinRegData, layout=c
 							t0 := r_s0
 							mem64[stack + frame.e1] = t0
 							a0 := r_s0
-							addr @t0, _hstr_23338
+							addr @t0, _hstr_23809
 							a1 := t0
 							invoke str_intern_cstr
 							t0 := r0
@@ -24568,7 +25102,7 @@ struct JsFinRegData, layout=c
 							t0 := r0
 							t1 = mem64[stack + frame.e0]
 							mem64[t1] = t0
-							// @loc core.hydro:5471
+							// @loc core.hydro:5553
 							t0 = 8
 							t0 <<= 3
 							t1 := r_s1
@@ -24577,7 +25111,7 @@ struct JsFinRegData, layout=c
 							t0 := r_s0
 							mem64[stack + frame.e1] = t0
 							a0 := r_s0
-							addr @t0, _hstr_23352
+							addr @t0, _hstr_23823
 							a1 := t0
 							invoke str_intern_cstr
 							t0 := r0
@@ -24589,7 +25123,7 @@ struct JsFinRegData, layout=c
 							t0 := r0
 							t1 = mem64[stack + frame.e0]
 							mem64[t1] = t0
-							// @loc core.hydro:5472
+							// @loc core.hydro:5554
 							t0 = 9
 							t0 <<= 3
 							t1 := r_s1
@@ -24598,7 +25132,7 @@ struct JsFinRegData, layout=c
 							t0 := r_s0
 							mem64[stack + frame.e1] = t0
 							a0 := r_s0
-							addr @t0, _hstr_23366
+							addr @t0, _hstr_23837
 							a1 := t0
 							invoke str_intern_cstr
 							t0 := r0
@@ -24610,7 +25144,7 @@ struct JsFinRegData, layout=c
 							t0 := r0
 							t1 = mem64[stack + frame.e0]
 							mem64[t1] = t0
-							// @loc core.hydro:5473
+							// @loc core.hydro:5555
 							t0 = 10
 							t0 <<= 3
 							t1 := r_s1
@@ -24619,7 +25153,7 @@ struct JsFinRegData, layout=c
 							t0 := r_s0
 							mem64[stack + frame.e1] = t0
 							a0 := r_s0
-							addr @t0, _hstr_23380
+							addr @t0, _hstr_23851
 							a1 := t0
 							invoke str_intern_cstr
 							t0 := r0
@@ -24631,7 +25165,7 @@ struct JsFinRegData, layout=c
 							t0 := r0
 							t1 = mem64[stack + frame.e0]
 							mem64[t1] = t0
-							// @loc core.hydro:5474
+							// @loc core.hydro:5556
 							t0 = 11
 							t0 <<= 3
 							t1 := r_s1
@@ -24640,7 +25174,7 @@ struct JsFinRegData, layout=c
 							t0 := r_s0
 							mem64[stack + frame.e1] = t0
 							a0 := r_s0
-							addr @t0, _hstr_23394
+							addr @t0, _hstr_23865
 							a1 := t0
 							invoke str_intern_cstr
 							t0 := r0
@@ -24652,7 +25186,7 @@ struct JsFinRegData, layout=c
 							t0 := r0
 							t1 = mem64[stack + frame.e0]
 							mem64[t1] = t0
-							// @loc core.hydro:5475
+							// @loc core.hydro:5557
 							t0 = 12
 							t0 <<= 3
 							t1 := r_s1
@@ -24661,7 +25195,7 @@ struct JsFinRegData, layout=c
 							t0 := r_s0
 							mem64[stack + frame.e1] = t0
 							a0 := r_s0
-							addr @t0, _hstr_23408
+							addr @t0, _hstr_23879
 							a1 := t0
 							invoke str_intern_cstr
 							t0 := r0
@@ -24673,7 +25207,7 @@ struct JsFinRegData, layout=c
 							t0 := r0
 							t1 = mem64[stack + frame.e0]
 							mem64[t1] = t0
-							// @loc core.hydro:5476
+							// @loc core.hydro:5558
 							t0 = 13
 							t0 <<= 3
 							t1 := r_s1
@@ -24682,7 +25216,7 @@ struct JsFinRegData, layout=c
 							t0 := r_s0
 							mem64[stack + frame.e1] = t0
 							a0 := r_s0
-							addr @t0, _hstr_23422
+							addr @t0, _hstr_23893
 							a1 := t0
 							invoke str_intern_cstr
 							t0 := r0
@@ -24694,7 +25228,7 @@ struct JsFinRegData, layout=c
 							t0 := r0
 							t1 = mem64[stack + frame.e0]
 							mem64[t1] = t0
-							// @loc core.hydro:5477
+							// @loc core.hydro:5559
 							t0 = 14
 							t0 <<= 3
 							t1 := r_s1
@@ -24703,7 +25237,7 @@ struct JsFinRegData, layout=c
 							t0 := r_s0
 							mem64[stack + frame.e1] = t0
 							a0 := r_s0
-							addr @t0, _hstr_23436
+							addr @t0, _hstr_23907
 							a1 := t0
 							invoke str_intern_cstr
 							t0 := r0
@@ -24715,7 +25249,7 @@ struct JsFinRegData, layout=c
 							t0 := r0
 							t1 = mem64[stack + frame.e0]
 							mem64[t1] = t0
-							// @loc core.hydro:5478
+							// @loc core.hydro:5560
 							t0 = mem32[r_s0 + 92]
 							t1 = 0
 							if_arch aarch64
@@ -24727,16 +25261,16 @@ struct JsFinRegData, layout=c
 								movzx @t0:32, r10b
 							end
 							r0 := t0
-							.L907:
+							.L930:
 						end
 						ret
 					end
 
-				// @hydro-local _alloc_root_shape vm *VmState core.hydro 5481 1 0 0 8 7
-				// @hydro-local _alloc_root_shape is_inline u8 core.hydro 5481 1 2 0 1 7
-				// @hydro-local _alloc_root_shape sid u32 core.hydro 5483 1 1 0 4 6
-				// @hydro-local _alloc_root_shape d *ShapeDesc core.hydro 5486 1 0 0 8 6
-				// @loc core.hydro:5481
+				// @hydro-local _alloc_root_shape vm *VmState core.hydro 5563 1 0 0 8 7
+				// @hydro-local _alloc_root_shape is_inline u8 core.hydro 5563 1 2 0 1 7
+				// @hydro-local _alloc_root_shape sid u32 core.hydro 5565 1 1 0 4 6
+				// @hydro-local _alloc_root_shape d *ShapeDesc core.hydro 5568 1 0 0 8 6
+				// @loc core.hydro:5563
 				align 4
 				_alloc_root_shape:
 					do
@@ -24748,20 +25282,20 @@ struct JsFinRegData, layout=c
 							r_s0 := a0
 							r_s2 := a1
 							r_s2 = zext8(r_s2)
-							// @loc core.hydro:5482
+							// @loc core.hydro:5564
 							t0 = mem32[r_s0 + 696]
 							movi @t1, 4294967295
 							if t0 == t1 then
-								goto .L909
+								goto .L932
 							end
 							t0 = mem64[r_s0 + 688]
 							if t0 == 0 then
-								goto .L909
+								goto .L932
 							end
-							// @loc core.hydro:5483
+							// @loc core.hydro:5565
 							t0 = mem32[r_s0 + 696]
 							r_s1 := t0
-							// @loc core.hydro:5484
+							// @loc core.hydro:5566
 							a0 := r_s0
 							t0 = mem64[r_s0 + 688]
 							a1 := t0
@@ -24769,11 +25303,11 @@ struct JsFinRegData, layout=c
 							invoke _shape_descs_ensure
 							t0 := r0
 							if t0 ~= 0 then
-								// @loc core.hydro:5485
+								// @loc core.hydro:5567
 								t0 = mem32[r_s0 + 696]
 								t0:32 += 1
 								mem32[r_s0 + 696] = t0
-								// @loc core.hydro:5486
+								// @loc core.hydro:5568
 								t0 = mem64[r_s0 + 688]
 								t0 = mem64[t0 + 8]
 								mem64[stack + frame.e0] = t0
@@ -24782,42 +25316,42 @@ struct JsFinRegData, layout=c
 								t1 = mem64[stack + frame.e0]
 								t0 += t1
 								r_s0 := t0
-								// @loc core.hydro:5487
+								// @loc core.hydro:5569
 								t0 = 0
 								mem64[r_s0] = t0
-								// @loc core.hydro:5488
+								// @loc core.hydro:5570
 								t0 = 0
 								mem32[r_s0 + 8] = t0
-								// @loc core.hydro:5489
+								// @loc core.hydro:5571
 								t0 = 0
 								mem8[r_s0 + 12] = t0
-								// @loc core.hydro:5490
+								// @loc core.hydro:5572
 								t0 = 0
 								mem8[r_s0 + 13] = t0
-								// @loc core.hydro:5491
+								// @loc core.hydro:5573
 								t0 := r_s2
 								mem8[r_s0 + 14] = t0
-								// @loc core.hydro:5492
+								// @loc core.hydro:5574
 								t0 = 0
 								mem8[r_s0 + 15] = t0
-								// @loc core.hydro:5493
+								// @loc core.hydro:5575
 								r0 := r_s1
-								goto .L908
+								goto .L931
 							end
-							.L909:
-							// @loc core.hydro:5496
+							.L932:
+							// @loc core.hydro:5578
 							r0 = 0
-							.L908:
+							.L931:
 						end
 						ret
 					end
 
-				// @hydro-local core_realm_alloc vm *VmState core.hydro 5499 1 1 0 8 7
-				// @hydro-local core_realm_alloc mark u32 core.hydro 5500 1 3 0 4 6
-				// @hydro-local core_realm_alloc rl *JsRealm core.hydro 5501 1 0 0 8 6
-				// @hydro-local core_realm_alloc ffd *JsFuncData core.hydro 5535 1 2 0 8 6
-				// @hydro-local core_realm_alloc async_iter_proto *JsObject core.hydro 5566 1 2 0 8 6
-				// @loc core.hydro:5499
+				// @hydro-local core_realm_alloc vm *VmState core.hydro 5581 1 1 0 8 7
+				// @hydro-local core_realm_alloc mark u32 core.hydro 5582 1 3 0 4 6
+				// @hydro-local core_realm_alloc rl *JsRealm core.hydro 5583 1 0 0 8 6
+				// @hydro-local core_realm_alloc ffd *JsFuncData core.hydro 5617 1 2 0 8 6
+				// @hydro-local core_realm_alloc async_iter_proto *JsObject core.hydro 5648 1 2 0 8 6
+				// @loc core.hydro:5581
 				align 4
 				core_realm_alloc:
 					do
@@ -24827,10 +25361,10 @@ struct JsFinRegData, layout=c
 						let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
 						frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(e0: u64, e1: u64, e2: u64), outargs 48, align 16
 							r_s1 := a0
-							// @loc core.hydro:5500
+							// @loc core.hydro:5582
 							t0 = mem32[r_s1 + 104]
 							r_s3 := t0
-							// @loc core.hydro:5501
+							// @loc core.hydro:5583
 							a0 := r_s1
 							t0 = 928
 							a1 := t0
@@ -24847,18 +25381,18 @@ struct JsFinRegData, layout=c
 							invoke gc_alloc
 							t0 := r0
 							r_s0 := t0
-							// @loc core.hydro:5502
+							// @loc core.hydro:5584
 							t0 := r_s0
 							if t0 == 0 then
-								// @loc core.hydro:5503
+								// @loc core.hydro:5585
 								t0 := r_s3
 								mem32[r_s1 + 104] = t0
-								.L911:
-								// @loc core.hydro:5504
+								.L934:
+								// @loc core.hydro:5586
 								r0 := r_s0
-								goto .L910
+								goto .L933
 							end
-							// @loc core.hydro:5506
+							// @loc core.hydro:5588
 							t0 := r_s0
 							movi @t1, 281474976710655
 							t0 &= t1
@@ -24868,7 +25402,7 @@ struct JsFinRegData, layout=c
 							t0 >>= 48
 							t1 = 65531
 							if t0 <u t1 then
-								goto .L912
+								goto .L935
 							end
 							t0 = mem32[r_s1 + 104]
 							mem64[stack + frame.e1] = t0
@@ -24886,105 +25420,105 @@ struct JsFinRegData, layout=c
 								t0 = mem64[stack + frame.e1]
 								t0:32 += 1
 								mem32[r_s1 + 104] = t0
-								goto .L912
+								goto .L935
 							end
 							a0 := r_s1
 							a1 = mem64[stack + frame.e0]
 							invoke _gc_root_push_slow
-							.L912:
-							// @loc core.hydro:5508
+							.L935:
+							// @loc core.hydro:5590
 							t0 = mem64[r_s1 + 760]
 							if t0 == 0 then
-								// @loc core.hydro:5509
+								// @loc core.hydro:5591
 								t0 = 1
 								mem32[r_s0 + 336] = t0
-								// @loc core.hydro:5510
+								// @loc core.hydro:5592
 								t0 = 2
 								mem32[r_s0 + 340] = t0
-								// @loc core.hydro:5511
+								// @loc core.hydro:5593
 								t0 = 3
 								mem32[r_s0 + 344] = t0
-								// @loc core.hydro:5512
+								// @loc core.hydro:5594
 								t0 = 4
 								mem32[r_s0 + 348] = t0
-								// @loc core.hydro:5513
+								// @loc core.hydro:5595
 								t0 = 5
 								mem32[r_s0 + 352] = t0
-								// @loc core.hydro:5514
+								// @loc core.hydro:5596
 								t0 = 6
 								mem32[r_s0 + 356] = t0
-								// @loc core.hydro:5515
+								// @loc core.hydro:5597
 								t0 = 7
 								mem32[r_s0 + 360] = t0
-								// @loc core.hydro:5516
+								// @loc core.hydro:5598
 								t0 = 8
 								mem32[r_s0 + 916] = t0
-								// @loc core.hydro:5517
+								// @loc core.hydro:5599
 								t0 = 9
 								mem32[r_s0 + 920] = t0
-								// @loc core.hydro:5518
+								// @loc core.hydro:5600
 								t0 = 1
 								mem32[r_s0 + 364] = t0
 							else
-								// @loc core.hydro:5520
+								// @loc core.hydro:5602
 								a0 := r_s1
 								a1 = 1
 								invoke _alloc_root_shape
 								t0:32 := r0:32
 								mem32[r_s0 + 336] = t0
-								// @loc core.hydro:5521
+								// @loc core.hydro:5603
 								a0 := r_s1
 								a1 = 0
 								invoke _alloc_root_shape
 								t0:32 := r0:32
 								mem32[r_s0 + 340] = t0
-								// @loc core.hydro:5522
+								// @loc core.hydro:5604
 								a0 := r_s1
 								a1 = 0
 								invoke _alloc_root_shape
 								t0:32 := r0:32
 								mem32[r_s0 + 344] = t0
-								// @loc core.hydro:5523
+								// @loc core.hydro:5605
 								a0 := r_s1
 								a1 = 0
 								invoke _alloc_root_shape
 								t0:32 := r0:32
 								mem32[r_s0 + 348] = t0
-								// @loc core.hydro:5524
+								// @loc core.hydro:5606
 								a0 := r_s1
 								a1 = 0
 								invoke _alloc_root_shape
 								t0:32 := r0:32
 								mem32[r_s0 + 352] = t0
-								// @loc core.hydro:5525
+								// @loc core.hydro:5607
 								a0 := r_s1
 								a1 = 0
 								invoke _alloc_root_shape
 								t0:32 := r0:32
 								mem32[r_s0 + 356] = t0
-								// @loc core.hydro:5526
+								// @loc core.hydro:5608
 								a0 := r_s1
 								a1 = 1
 								invoke _alloc_root_shape
 								t0:32 := r0:32
 								mem32[r_s0 + 360] = t0
-								// @loc core.hydro:5527
+								// @loc core.hydro:5609
 								a0 := r_s1
 								a1 = 0
 								invoke _alloc_root_shape
 								t0:32 := r0:32
 								mem32[r_s0 + 916] = t0
-								// @loc core.hydro:5528
+								// @loc core.hydro:5610
 								a0 := r_s1
 								a1 = 0
 								invoke _alloc_root_shape
 								t0:32 := r0:32
 								mem32[r_s0 + 920] = t0
-								// @loc core.hydro:5529
+								// @loc core.hydro:5611
 								t0 = mem32[r_s0 + 336]
 								mem32[r_s0 + 364] = t0
 							end
-							// @loc core.hydro:5532
+							// @loc core.hydro:5614
 							a0 := r_s1
 							t0 = 0
 							a1 := t0
@@ -24993,7 +25527,7 @@ struct JsFinRegData, layout=c
 							invoke obj_alloc
 							t0 := r0
 							mem64[r_s0 + 32] = t0
-							// @loc core.hydro:5533
+							// @loc core.hydro:5615
 							a0 := r_s1
 							t0 = mem64[r_s0 + 32]
 							a1 := t0
@@ -25010,25 +25544,25 @@ struct JsFinRegData, layout=c
 							invoke obj_alloc_inline_aux
 							t0 := r0
 							mem64[r_s0 + 40] = t0
-							// @loc core.hydro:5534
+							// @loc core.hydro:5616
 							t0 = mem64[r_s0 + 40]
 							if t0 == 0 then
-								goto .L913
+								goto .L936
 							end
 							t0 = mem64[r_s0 + 40]
 							t0 = mem64[t0 + 40]
 							if t0 == 0 then
-								goto .L913
+								goto .L936
 							end
-							// @loc core.hydro:5535
+							// @loc core.hydro:5617
 							t0 = mem64[r_s0 + 40]
 							t0 = mem64[t0 + 40]
 							r_s2 := t0
-							// @loc core.hydro:5536
+							// @loc core.hydro:5618
 							t0 := r_s0
 							mem64[r_s2 + 72] = t0
-							.L913:
-							// @loc core.hydro:5538
+							.L936:
+							// @loc core.hydro:5620
 							a0 := r_s1
 							t0 = mem64[r_s0 + 32]
 							a1 := t0
@@ -25037,7 +25571,7 @@ struct JsFinRegData, layout=c
 							invoke obj_alloc
 							t0 := r0
 							mem64[r_s0 + 48] = t0
-							// @loc core.hydro:5539
+							// @loc core.hydro:5621
 							a0 := r_s1
 							t0 = mem64[r_s0 + 32]
 							a1 := t0
@@ -25046,7 +25580,7 @@ struct JsFinRegData, layout=c
 							invoke obj_alloc
 							t0 := r0
 							mem64[r_s0 + 56] = t0
-							// @loc core.hydro:5540
+							// @loc core.hydro:5622
 							a0 := r_s1
 							t0 = mem64[r_s0 + 32]
 							a1 := t0
@@ -25055,7 +25589,7 @@ struct JsFinRegData, layout=c
 							invoke obj_alloc
 							t0 := r0
 							mem64[r_s0 + 64] = t0
-							// @loc core.hydro:5541
+							// @loc core.hydro:5623
 							a0 := r_s1
 							t0 = mem64[r_s0 + 32]
 							a1 := t0
@@ -25064,7 +25598,7 @@ struct JsFinRegData, layout=c
 							invoke obj_alloc
 							t0 := r0
 							mem64[r_s0 + 72] = t0
-							// @loc core.hydro:5542
+							// @loc core.hydro:5624
 							a0 := r_s1
 							t0 = mem64[r_s0 + 32]
 							a1 := t0
@@ -25073,7 +25607,7 @@ struct JsFinRegData, layout=c
 							invoke obj_alloc
 							t0 := r0
 							mem64[r_s0 + 80] = t0
-							// @loc core.hydro:5543
+							// @loc core.hydro:5625
 							a0 := r_s1
 							t0 = mem64[r_s0 + 32]
 							a1 := t0
@@ -25082,7 +25616,7 @@ struct JsFinRegData, layout=c
 							invoke obj_alloc
 							t0 := r0
 							mem64[r_s0 + 88] = t0
-							// @loc core.hydro:5544
+							// @loc core.hydro:5626
 							a0 := r_s1
 							t0 = mem64[r_s0 + 32]
 							a1 := t0
@@ -25091,7 +25625,7 @@ struct JsFinRegData, layout=c
 							invoke obj_alloc
 							t0 := r0
 							mem64[r_s0 + 96] = t0
-							// @loc core.hydro:5545
+							// @loc core.hydro:5627
 							a0 := r_s1
 							t0 = mem64[r_s0 + 96]
 							a1 := t0
@@ -25100,7 +25634,7 @@ struct JsFinRegData, layout=c
 							invoke obj_alloc
 							t0 := r0
 							mem64[r_s0 + 104] = t0
-							// @loc core.hydro:5546
+							// @loc core.hydro:5628
 							a0 := r_s1
 							t0 = mem64[r_s0 + 96]
 							a1 := t0
@@ -25109,7 +25643,7 @@ struct JsFinRegData, layout=c
 							invoke obj_alloc
 							t0 := r0
 							mem64[r_s0 + 112] = t0
-							// @loc core.hydro:5547
+							// @loc core.hydro:5629
 							a0 := r_s1
 							t0 = mem64[r_s0 + 96]
 							a1 := t0
@@ -25118,7 +25652,7 @@ struct JsFinRegData, layout=c
 							invoke obj_alloc
 							t0 := r0
 							mem64[r_s0 + 120] = t0
-							// @loc core.hydro:5548
+							// @loc core.hydro:5630
 							a0 := r_s1
 							t0 = mem64[r_s0 + 96]
 							a1 := t0
@@ -25127,7 +25661,7 @@ struct JsFinRegData, layout=c
 							invoke obj_alloc
 							t0 := r0
 							mem64[r_s0 + 128] = t0
-							// @loc core.hydro:5549
+							// @loc core.hydro:5631
 							a0 := r_s1
 							t0 = mem64[r_s0 + 96]
 							a1 := t0
@@ -25136,7 +25670,7 @@ struct JsFinRegData, layout=c
 							invoke obj_alloc
 							t0 := r0
 							mem64[r_s0 + 136] = t0
-							// @loc core.hydro:5550
+							// @loc core.hydro:5632
 							a0 := r_s1
 							t0 = mem64[r_s0 + 96]
 							a1 := t0
@@ -25145,7 +25679,7 @@ struct JsFinRegData, layout=c
 							invoke obj_alloc
 							t0 := r0
 							mem64[r_s0 + 144] = t0
-							// @loc core.hydro:5551
+							// @loc core.hydro:5633
 							a0 := r_s1
 							t0 = mem64[r_s0 + 96]
 							a1 := t0
@@ -25154,7 +25688,7 @@ struct JsFinRegData, layout=c
 							invoke obj_alloc
 							t0 := r0
 							mem64[r_s0 + 152] = t0
-							// @loc core.hydro:5552
+							// @loc core.hydro:5634
 							a0 := r_s1
 							t0 = mem64[r_s0 + 32]
 							a1 := t0
@@ -25163,7 +25697,7 @@ struct JsFinRegData, layout=c
 							invoke obj_alloc
 							t0 := r0
 							mem64[r_s0 + 160] = t0
-							// @loc core.hydro:5553
+							// @loc core.hydro:5635
 							a0 := r_s1
 							t0 = mem64[r_s0 + 32]
 							a1 := t0
@@ -25172,7 +25706,7 @@ struct JsFinRegData, layout=c
 							invoke obj_alloc
 							t0 := r0
 							mem64[r_s0 + 168] = t0
-							// @loc core.hydro:5554
+							// @loc core.hydro:5636
 							a0 := r_s1
 							t0 = mem64[r_s0 + 32]
 							a1 := t0
@@ -25181,7 +25715,7 @@ struct JsFinRegData, layout=c
 							invoke obj_alloc
 							t0 := r0
 							mem64[r_s0 + 176] = t0
-							// @loc core.hydro:5555
+							// @loc core.hydro:5637
 							a0 := r_s1
 							t0 = mem64[r_s0 + 32]
 							a1 := t0
@@ -25190,7 +25724,7 @@ struct JsFinRegData, layout=c
 							invoke obj_alloc
 							t0 := r0
 							mem64[r_s0 + 184] = t0
-							// @loc core.hydro:5556
+							// @loc core.hydro:5638
 							a0 := r_s1
 							t0 = mem64[r_s0 + 32]
 							a1 := t0
@@ -25199,7 +25733,7 @@ struct JsFinRegData, layout=c
 							invoke obj_alloc
 							t0 := r0
 							mem64[r_s0 + 192] = t0
-							// @loc core.hydro:5557
+							// @loc core.hydro:5639
 							a0 := r_s1
 							t0 = mem64[r_s0 + 32]
 							a1 := t0
@@ -25208,7 +25742,7 @@ struct JsFinRegData, layout=c
 							invoke obj_alloc
 							t0 := r0
 							mem64[r_s0 + 200] = t0
-							// @loc core.hydro:5558
+							// @loc core.hydro:5640
 							a0 := r_s1
 							t0 = mem64[r_s0 + 32]
 							a1 := t0
@@ -25217,7 +25751,7 @@ struct JsFinRegData, layout=c
 							invoke obj_alloc
 							t0 := r0
 							mem64[r_s0 + 208] = t0
-							// @loc core.hydro:5559
+							// @loc core.hydro:5641
 							a0 := r_s1
 							t0 = mem64[r_s0 + 32]
 							a1 := t0
@@ -25226,7 +25760,7 @@ struct JsFinRegData, layout=c
 							invoke obj_alloc
 							t0 := r0
 							mem64[r_s0 + 216] = t0
-							// @loc core.hydro:5560
+							// @loc core.hydro:5642
 							a0 := r_s1
 							t0 = mem64[r_s0 + 32]
 							a1 := t0
@@ -25235,7 +25769,7 @@ struct JsFinRegData, layout=c
 							invoke obj_alloc
 							t0 := r0
 							mem64[r_s0 + 224] = t0
-							// @loc core.hydro:5561
+							// @loc core.hydro:5643
 							a0 := r_s1
 							t0 = mem64[r_s0 + 32]
 							a1 := t0
@@ -25244,7 +25778,7 @@ struct JsFinRegData, layout=c
 							invoke obj_alloc
 							t0 := r0
 							mem64[r_s0 + 232] = t0
-							// @loc core.hydro:5562
+							// @loc core.hydro:5644
 							a0 := r_s1
 							t0 = mem64[r_s0 + 32]
 							a1 := t0
@@ -25253,7 +25787,7 @@ struct JsFinRegData, layout=c
 							invoke obj_alloc
 							t0 := r0
 							mem64[r_s0 + 240] = t0
-							// @loc core.hydro:5563
+							// @loc core.hydro:5645
 							a0 := r_s1
 							t0 = mem64[r_s0 + 32]
 							a1 := t0
@@ -25262,7 +25796,7 @@ struct JsFinRegData, layout=c
 							invoke obj_alloc
 							t0 := r0
 							mem64[r_s0 + 248] = t0
-							// @loc core.hydro:5564
+							// @loc core.hydro:5646
 							a0 := r_s1
 							t0 = mem64[r_s0 + 32]
 							a1 := t0
@@ -25271,7 +25805,7 @@ struct JsFinRegData, layout=c
 							invoke obj_alloc
 							t0 := r0
 							mem64[r_s0 + 272] = t0
-							// @loc core.hydro:5565
+							// @loc core.hydro:5647
 							a0 := r_s1
 							t0 = mem64[r_s0 + 272]
 							a1 := t0
@@ -25280,7 +25814,7 @@ struct JsFinRegData, layout=c
 							invoke obj_alloc
 							t0 := r0
 							mem64[r_s0 + 256] = t0
-							// @loc core.hydro:5566
+							// @loc core.hydro:5648
 							a0 := r_s1
 							t0 = mem64[r_s0 + 32]
 							a1 := t0
@@ -25289,13 +25823,13 @@ struct JsFinRegData, layout=c
 							invoke obj_alloc
 							t0 := r0
 							r_s2 := t0
-							// @loc core.hydro:5567
+							// @loc core.hydro:5649
 							t0 := r_s2
 							if t0 ~= 0 then
-								// @loc core.hydro:5568
+								// @loc core.hydro:5650
 								t0 := r_s2
 								if t0 == 0 then
-									goto .L914
+									goto .L937
 								end
 								t0 := r_s2
 								movi @t1, 281474976710655
@@ -25319,13 +25853,13 @@ struct JsFinRegData, layout=c
 									t0 = mem64[stack + frame.e1]
 									t0:32 += 1
 									mem32[r_s1 + 104] = t0
-									goto .L914
+									goto .L937
 								end
 								a0 := r_s1
 								a1 = mem64[stack + frame.e0]
 								invoke _gc_root_push_slow
-								.L914:
-								// @loc core.hydro:5569
+								.L937:
+								// @loc core.hydro:5651
 								t0 := r_s2
 								t0 += 10
 								mem64[stack + frame.e0] = t0
@@ -25334,11 +25868,11 @@ struct JsFinRegData, layout=c
 								t0 |= t1
 								t1 = mem64[stack + frame.e0]
 								mem16[t1] = t0
-								// @loc core.hydro:5570
+								// @loc core.hydro:5652
 								t0 = 0
 								mem32[r_s2 + 72] = t0
 							end
-							// @loc core.hydro:5572
+							// @loc core.hydro:5654
 							a0 := r_s1
 							a1 := r_s2
 							a2 = 0
@@ -25346,7 +25880,7 @@ struct JsFinRegData, layout=c
 							invoke obj_alloc
 							t0 := r0
 							mem64[r_s0 + 264] = t0
-							// @loc core.hydro:5573
+							// @loc core.hydro:5655
 							a0 := r_s1
 							a1 := r_s2
 							a2 = 0
@@ -25354,7 +25888,7 @@ struct JsFinRegData, layout=c
 							invoke obj_alloc
 							t0 := r0
 							mem64[r_s0 + 280] = t0
-							// @loc core.hydro:5574
+							// @loc core.hydro:5656
 							a0 := r_s1
 							t0 = mem64[r_s0 + 32]
 							a1 := t0
@@ -25363,7 +25897,7 @@ struct JsFinRegData, layout=c
 							invoke obj_alloc
 							t0 := r0
 							mem64[r_s0 + 304] = t0
-							// @loc core.hydro:5575
+							// @loc core.hydro:5657
 							a0 := r_s1
 							t0 = mem64[r_s0 + 96]
 							a1 := t0
@@ -25372,7 +25906,7 @@ struct JsFinRegData, layout=c
 							invoke obj_alloc
 							t0 := r0
 							mem64[r_s0 + 312] = t0
-							// @loc core.hydro:5576
+							// @loc core.hydro:5658
 							a0 := r_s1
 							t0 = mem64[r_s0 + 32]
 							a1 := t0
@@ -25381,7 +25915,7 @@ struct JsFinRegData, layout=c
 							invoke obj_alloc
 							t0 := r0
 							mem64[r_s0 + 320] = t0
-							// @loc core.hydro:5577
+							// @loc core.hydro:5659
 							a0 := r_s1
 							t0 = mem64[r_s0 + 32]
 							a1 := t0
@@ -25390,7 +25924,7 @@ struct JsFinRegData, layout=c
 							invoke obj_alloc
 							t0 := r0
 							mem64[r_s0 + 328] = t0
-							// @loc core.hydro:5580
+							// @loc core.hydro:5662
 							t0 = mem64[r_s0 + 32]
 							if t0 ~= 0 then
 								t0 = mem64[r_s0 + 32]
@@ -25407,7 +25941,7 @@ struct JsFinRegData, layout=c
 								t0 = 0
 								mem32[t1] = t0
 							end
-							// @loc core.hydro:5581
+							// @loc core.hydro:5663
 							t0 = mem64[r_s0 + 40]
 							if t0 ~= 0 then
 								t0 = mem64[r_s0 + 40]
@@ -25424,7 +25958,7 @@ struct JsFinRegData, layout=c
 								t0 = 0
 								mem32[t1] = t0
 							end
-							// @loc core.hydro:5582
+							// @loc core.hydro:5664
 							t0 = mem64[r_s0 + 48]
 							if t0 ~= 0 then
 								t0 = mem64[r_s0 + 48]
@@ -25441,7 +25975,7 @@ struct JsFinRegData, layout=c
 								t0 = 0
 								mem32[t1] = t0
 							end
-							// @loc core.hydro:5583
+							// @loc core.hydro:5665
 							t0 = mem64[r_s0 + 56]
 							if t0 ~= 0 then
 								t0 = mem64[r_s0 + 56]
@@ -25458,7 +25992,7 @@ struct JsFinRegData, layout=c
 								t0 = 0
 								mem32[t1] = t0
 							end
-							// @loc core.hydro:5584
+							// @loc core.hydro:5666
 							t0 = mem64[r_s0 + 64]
 							if t0 ~= 0 then
 								t0 = mem64[r_s0 + 64]
@@ -25475,7 +26009,7 @@ struct JsFinRegData, layout=c
 								t0 = 0
 								mem32[t1] = t0
 							end
-							// @loc core.hydro:5585
+							// @loc core.hydro:5667
 							t0 = mem64[r_s0 + 72]
 							if t0 ~= 0 then
 								t0 = mem64[r_s0 + 72]
@@ -25492,7 +26026,7 @@ struct JsFinRegData, layout=c
 								t0 = 0
 								mem32[t1] = t0
 							end
-							// @loc core.hydro:5586
+							// @loc core.hydro:5668
 							t0 = mem64[r_s0 + 80]
 							if t0 ~= 0 then
 								t0 = mem64[r_s0 + 80]
@@ -25509,7 +26043,7 @@ struct JsFinRegData, layout=c
 								t0 = 0
 								mem32[t1] = t0
 							end
-							// @loc core.hydro:5587
+							// @loc core.hydro:5669
 							t0 = mem64[r_s0 + 88]
 							if t0 ~= 0 then
 								t0 = mem64[r_s0 + 88]
@@ -25526,7 +26060,7 @@ struct JsFinRegData, layout=c
 								t0 = 0
 								mem32[t1] = t0
 							end
-							// @loc core.hydro:5588
+							// @loc core.hydro:5670
 							t0 = mem64[r_s0 + 96]
 							if t0 ~= 0 then
 								t0 = mem64[r_s0 + 96]
@@ -25543,7 +26077,7 @@ struct JsFinRegData, layout=c
 								t0 = 0
 								mem32[t1] = t0
 							end
-							// @loc core.hydro:5589
+							// @loc core.hydro:5671
 							t0 = mem64[r_s0 + 104]
 							if t0 ~= 0 then
 								t0 = mem64[r_s0 + 104]
@@ -25560,7 +26094,7 @@ struct JsFinRegData, layout=c
 								t0 = 0
 								mem32[t1] = t0
 							end
-							// @loc core.hydro:5590
+							// @loc core.hydro:5672
 							t0 = mem64[r_s0 + 112]
 							if t0 ~= 0 then
 								t0 = mem64[r_s0 + 112]
@@ -25577,7 +26111,7 @@ struct JsFinRegData, layout=c
 								t0 = 0
 								mem32[t1] = t0
 							end
-							// @loc core.hydro:5591
+							// @loc core.hydro:5673
 							t0 = mem64[r_s0 + 120]
 							if t0 ~= 0 then
 								t0 = mem64[r_s0 + 120]
@@ -25594,7 +26128,7 @@ struct JsFinRegData, layout=c
 								t0 = 0
 								mem32[t1] = t0
 							end
-							// @loc core.hydro:5592
+							// @loc core.hydro:5674
 							t0 = mem64[r_s0 + 128]
 							if t0 ~= 0 then
 								t0 = mem64[r_s0 + 128]
@@ -25611,7 +26145,7 @@ struct JsFinRegData, layout=c
 								t0 = 0
 								mem32[t1] = t0
 							end
-							// @loc core.hydro:5593
+							// @loc core.hydro:5675
 							t0 = mem64[r_s0 + 136]
 							if t0 ~= 0 then
 								t0 = mem64[r_s0 + 136]
@@ -25628,7 +26162,7 @@ struct JsFinRegData, layout=c
 								t0 = 0
 								mem32[t1] = t0
 							end
-							// @loc core.hydro:5594
+							// @loc core.hydro:5676
 							t0 = mem64[r_s0 + 144]
 							if t0 ~= 0 then
 								t0 = mem64[r_s0 + 144]
@@ -25645,7 +26179,7 @@ struct JsFinRegData, layout=c
 								t0 = 0
 								mem32[t1] = t0
 							end
-							// @loc core.hydro:5595
+							// @loc core.hydro:5677
 							t0 = mem64[r_s0 + 152]
 							if t0 ~= 0 then
 								t0 = mem64[r_s0 + 152]
@@ -25662,7 +26196,7 @@ struct JsFinRegData, layout=c
 								t0 = 0
 								mem32[t1] = t0
 							end
-							// @loc core.hydro:5596
+							// @loc core.hydro:5678
 							t0 = mem64[r_s0 + 160]
 							if t0 ~= 0 then
 								t0 = mem64[r_s0 + 160]
@@ -25679,7 +26213,7 @@ struct JsFinRegData, layout=c
 								t0 = 0
 								mem32[t1] = t0
 							end
-							// @loc core.hydro:5597
+							// @loc core.hydro:5679
 							t0 = mem64[r_s0 + 168]
 							if t0 ~= 0 then
 								t0 = mem64[r_s0 + 168]
@@ -25696,7 +26230,7 @@ struct JsFinRegData, layout=c
 								t0 = 0
 								mem32[t1] = t0
 							end
-							// @loc core.hydro:5598
+							// @loc core.hydro:5680
 							t0 = mem64[r_s0 + 176]
 							if t0 ~= 0 then
 								t0 = mem64[r_s0 + 176]
@@ -25713,7 +26247,7 @@ struct JsFinRegData, layout=c
 								t0 = 0
 								mem32[t1] = t0
 							end
-							// @loc core.hydro:5599
+							// @loc core.hydro:5681
 							t0 = mem64[r_s0 + 184]
 							if t0 ~= 0 then
 								t0 = mem64[r_s0 + 184]
@@ -25730,7 +26264,7 @@ struct JsFinRegData, layout=c
 								t0 = 0
 								mem32[t1] = t0
 							end
-							// @loc core.hydro:5600
+							// @loc core.hydro:5682
 							t0 = mem64[r_s0 + 192]
 							if t0 ~= 0 then
 								t0 = mem64[r_s0 + 192]
@@ -25747,7 +26281,7 @@ struct JsFinRegData, layout=c
 								t0 = 0
 								mem32[t1] = t0
 							end
-							// @loc core.hydro:5601
+							// @loc core.hydro:5683
 							t0 = mem64[r_s0 + 200]
 							if t0 ~= 0 then
 								t0 = mem64[r_s0 + 200]
@@ -25764,7 +26298,7 @@ struct JsFinRegData, layout=c
 								t0 = 0
 								mem32[t1] = t0
 							end
-							// @loc core.hydro:5602
+							// @loc core.hydro:5684
 							t0 = mem64[r_s0 + 208]
 							if t0 ~= 0 then
 								t0 = mem64[r_s0 + 208]
@@ -25781,7 +26315,7 @@ struct JsFinRegData, layout=c
 								t0 = 0
 								mem32[t1] = t0
 							end
-							// @loc core.hydro:5603
+							// @loc core.hydro:5685
 							t0 = mem64[r_s0 + 216]
 							if t0 ~= 0 then
 								t0 = mem64[r_s0 + 216]
@@ -25798,7 +26332,7 @@ struct JsFinRegData, layout=c
 								t0 = 0
 								mem32[t1] = t0
 							end
-							// @loc core.hydro:5604
+							// @loc core.hydro:5686
 							t0 = mem64[r_s0 + 224]
 							if t0 ~= 0 then
 								t0 = mem64[r_s0 + 224]
@@ -25815,7 +26349,7 @@ struct JsFinRegData, layout=c
 								t0 = 0
 								mem32[t1] = t0
 							end
-							// @loc core.hydro:5605
+							// @loc core.hydro:5687
 							t0 = mem64[r_s0 + 232]
 							if t0 ~= 0 then
 								t0 = mem64[r_s0 + 232]
@@ -25832,7 +26366,7 @@ struct JsFinRegData, layout=c
 								t0 = 0
 								mem32[t1] = t0
 							end
-							// @loc core.hydro:5606
+							// @loc core.hydro:5688
 							t0 = mem64[r_s0 + 240]
 							if t0 ~= 0 then
 								t0 = mem64[r_s0 + 240]
@@ -25849,7 +26383,7 @@ struct JsFinRegData, layout=c
 								t0 = 0
 								mem32[t1] = t0
 							end
-							// @loc core.hydro:5607
+							// @loc core.hydro:5689
 							t0 = mem64[r_s0 + 248]
 							if t0 ~= 0 then
 								t0 = mem64[r_s0 + 248]
@@ -25866,7 +26400,7 @@ struct JsFinRegData, layout=c
 								t0 = 0
 								mem32[t1] = t0
 							end
-							// @loc core.hydro:5608
+							// @loc core.hydro:5690
 							t0 = mem64[r_s0 + 272]
 							if t0 ~= 0 then
 								t0 = mem64[r_s0 + 272]
@@ -25883,7 +26417,7 @@ struct JsFinRegData, layout=c
 								t0 = 0
 								mem32[t1] = t0
 							end
-							// @loc core.hydro:5609
+							// @loc core.hydro:5691
 							t0 = mem64[r_s0 + 256]
 							if t0 ~= 0 then
 								t0 = mem64[r_s0 + 256]
@@ -25900,7 +26434,7 @@ struct JsFinRegData, layout=c
 								t0 = 0
 								mem32[t1] = t0
 							end
-							// @loc core.hydro:5610
+							// @loc core.hydro:5692
 							t0 = mem64[r_s0 + 264]
 							if t0 ~= 0 then
 								t0 = mem64[r_s0 + 264]
@@ -25917,7 +26451,7 @@ struct JsFinRegData, layout=c
 								t0 = 0
 								mem32[t1] = t0
 							end
-							// @loc core.hydro:5611
+							// @loc core.hydro:5693
 							t0 = mem64[r_s0 + 280]
 							if t0 ~= 0 then
 								t0 = mem64[r_s0 + 280]
@@ -25934,7 +26468,7 @@ struct JsFinRegData, layout=c
 								t0 = 0
 								mem32[t1] = t0
 							end
-							// @loc core.hydro:5612
+							// @loc core.hydro:5694
 							t0 = mem64[r_s0 + 304]
 							if t0 ~= 0 then
 								t0 = mem64[r_s0 + 304]
@@ -25951,7 +26485,7 @@ struct JsFinRegData, layout=c
 								t0 = 0
 								mem32[t1] = t0
 							end
-							// @loc core.hydro:5613
+							// @loc core.hydro:5695
 							t0 = mem64[r_s0 + 312]
 							if t0 ~= 0 then
 								t0 = mem64[r_s0 + 312]
@@ -25968,7 +26502,7 @@ struct JsFinRegData, layout=c
 								t0 = 0
 								mem32[t1] = t0
 							end
-							// @loc core.hydro:5614
+							// @loc core.hydro:5696
 							t0 = mem64[r_s0 + 320]
 							if t0 ~= 0 then
 								t0 = mem64[r_s0 + 320]
@@ -25985,7 +26519,7 @@ struct JsFinRegData, layout=c
 								t0 = 0
 								mem32[t1] = t0
 							end
-							// @loc core.hydro:5615
+							// @loc core.hydro:5697
 							t0 = mem64[r_s0 + 328]
 							if t0 ~= 0 then
 								t0 = mem64[r_s0 + 328]
@@ -26002,7 +26536,7 @@ struct JsFinRegData, layout=c
 								t0 = 0
 								mem32[t1] = t0
 							end
-							// @loc core.hydro:5617
+							// @loc core.hydro:5699
 							a0 := r_s1
 							t0 = mem64[r_s0 + 32]
 							a1 := t0
@@ -26011,7 +26545,7 @@ struct JsFinRegData, layout=c
 							invoke obj_alloc
 							t0 := r0
 							mem64[r_s0 + 16] = t0
-							// @loc core.hydro:5618
+							// @loc core.hydro:5700
 							a0 := r_s1
 							t0 = 0
 							a1 := t0
@@ -26019,7 +26553,7 @@ struct JsFinRegData, layout=c
 							invoke env_alloc
 							t0 := r0
 							mem64[r_s0 + 24] = t0
-							// @loc core.hydro:5619
+							// @loc core.hydro:5701
 							a0 := r_s1
 							t0 = 0
 							a1 := t0
@@ -26028,31 +26562,31 @@ struct JsFinRegData, layout=c
 							invoke obj_alloc
 							t0 := r0
 							mem64[r_s0 + 288] = t0
-							// @loc core.hydro:5620
+							// @loc core.hydro:5702
 							t0 = mem64[r_s0 + 24]
 							if t0 ~= 0 then
-								// @loc core.hydro:5621
+								// @loc core.hydro:5703
 								t0 = mem64[r_s0 + 24]
 								t0 += 40
 								t1 := t0
 								t0 = mem64[r_s0 + 16]
 								mem64[t1] = t0
 							end
-							// @loc core.hydro:5624
+							// @loc core.hydro:5706
 							t0 := r_s3
 							mem32[r_s1 + 104] = t0
-							.L915:
-							// @loc core.hydro:5625
+							.L938:
+							// @loc core.hydro:5707
 							r0 := r_s0
-							.L910:
+							.L933:
 						end
 						ret
 					end
 
-				// @hydro-local vm_switch_realm vm *VmState core.hydro 5628 1 0 0 8 7
-				// @hydro-local vm_switch_realm target *JsRealm core.hydro 5628 1 2 0 8 7
-				// @hydro-local vm_switch_realm prev *JsRealm core.hydro 5629 1 1 0 8 6
-				// @loc core.hydro:5628
+				// @hydro-local vm_switch_realm vm *VmState core.hydro 5710 1 0 0 8 7
+				// @hydro-local vm_switch_realm target *JsRealm core.hydro 5710 1 2 0 8 7
+				// @hydro-local vm_switch_realm prev *JsRealm core.hydro 5711 1 1 0 8 6
+				// @loc core.hydro:5710
 				align 4
 				vm_switch_realm:
 					do
@@ -26063,26 +26597,26 @@ struct JsFinRegData, layout=c
 						frame save abi.lr, abi.s0, abi.s1, abi.s2, align 16
 							r_s0 := a0
 							r_s2 := a1
-							// @loc core.hydro:5629
+							// @loc core.hydro:5711
 							t0 = mem64[r_s0 + 760]
 							r_s1 := t0
-							// @loc core.hydro:5630
+							// @loc core.hydro:5712
 							t0 := r_s2
 							if t0 == 0 then
-								goto .L918
+								goto .L941
 							end
 							if r_s2 ~= r_s1 then
-								goto .L917
+								goto .L940
 							end
-							.L918:
-							// @loc core.hydro:5631
+							.L941:
+							// @loc core.hydro:5713
 							r0 := r_s1
-							goto .L916
-							.L917:
-							// @loc core.hydro:5633
+							goto .L939
+							.L940:
+							// @loc core.hydro:5715
 							t0 := r_s1
 							if t0 ~= 0 then
-								// @loc core.hydro:5634
+								// @loc core.hydro:5716
 								t0 := r_s1
 								t0 += 16
 								a0 := t0
@@ -26095,14 +26629,14 @@ struct JsFinRegData, layout=c
 								a2 := t0
 								invoke smem.copy
 								t0 := r0
-								// @loc core.hydro:5635
+								// @loc core.hydro:5717
 								t0 = mem64[r_s0 + 752]
 								mem64[r_s1 + 280] = t0
-								// @loc core.hydro:5636
+								// @loc core.hydro:5718
 								t0 = mem64[r_s0 + 640]
 								mem64[r_s1 + 288] = t0
 							end
-							// @loc core.hydro:5638
+							// @loc core.hydro:5720
 							t0 := r_s0
 							t0 += 248
 							a0 := t0
@@ -26115,31 +26649,31 @@ struct JsFinRegData, layout=c
 							a2 := t0
 							invoke smem.copy
 							t0 := r0
-							// @loc core.hydro:5639
+							// @loc core.hydro:5721
 							t0 = mem64[r_s2 + 280]
 							mem64[r_s0 + 752] = t0
-							// @loc core.hydro:5640
+							// @loc core.hydro:5722
 							t0 = mem64[r_s2 + 288]
 							mem64[r_s0 + 640] = t0
-							// @loc core.hydro:5641
+							// @loc core.hydro:5723
 							t0 := r_s2
 							mem64[r_s0 + 760] = t0
-							// @loc core.hydro:5642
+							// @loc core.hydro:5724
 							r0 := r_s1
-							.L916:
+							.L939:
 						end
 						ret
 					end
 
-				// @hydro-local realm_get_intrinsic_proto vm *VmState core.hydro 5645 1 2 0 8 7
-				// @hydro-local realm_get_intrinsic_proto realm *JsRealm core.hydro 5645 1 1 0 8 7
-				// @hydro-local realm_get_intrinsic_proto intr_id u32 core.hydro 5645 1 0 0 4 7
-				// @hydro-local realm_get_intrinsic_proto rl *JsRealm core.hydro 5646 1 1 0 8 6
-				// @hydro-local realm_get_intrinsic_proto ip *JsObject core.hydro 5712 1 2 0 8 6
-				// @hydro-local realm_get_intrinsic_proto arr *JsObject core.hydro 5714 1 3 0 8 6
-				// @hydro-local realm_get_intrinsic_proto slot u64 core.hydro 5715 1 2 0 8 6
-				// @hydro-local realm_get_intrinsic_proto v u64 core.hydro 5722 1 0 0 8 6
-				// @loc core.hydro:5645
+				// @hydro-local realm_get_intrinsic_proto vm *VmState core.hydro 5727 1 2 0 8 7
+				// @hydro-local realm_get_intrinsic_proto realm *JsRealm core.hydro 5727 1 1 0 8 7
+				// @hydro-local realm_get_intrinsic_proto intr_id u32 core.hydro 5727 1 0 0 4 7
+				// @hydro-local realm_get_intrinsic_proto rl *JsRealm core.hydro 5728 1 1 0 8 6
+				// @hydro-local realm_get_intrinsic_proto ip *JsObject core.hydro 5794 1 2 0 8 6
+				// @hydro-local realm_get_intrinsic_proto arr *JsObject core.hydro 5796 1 3 0 8 6
+				// @hydro-local realm_get_intrinsic_proto slot u64 core.hydro 5797 1 2 0 8 6
+				// @hydro-local realm_get_intrinsic_proto v u64 core.hydro 5804 1 0 0 8 6
+				// @loc core.hydro:5727
 				align 4
 				realm_get_intrinsic_proto:
 					do
@@ -26151,30 +26685,30 @@ struct JsFinRegData, layout=c
 							r_s2 := a0
 							r_s1 := a1
 							r_s0:32 := a2:32
-							// @loc core.hydro:5646
-							// @loc core.hydro:5647
+							// @loc core.hydro:5728
+							// @loc core.hydro:5729
 							t0 := r_s1
 							if t0 == 0 then
-								// @loc core.hydro:5648
+								// @loc core.hydro:5730
 								t0 = mem64[r_s2 + 760]
 								r_s1 := t0
 							end
-							// @loc core.hydro:5650
+							// @loc core.hydro:5732
 							t0 := r_s1
 							if t0 == 0 then
-								// @loc core.hydro:5651
+								// @loc core.hydro:5733
 								t0 = mem64[r_s2 + 264]
 								r0 := t0
-								goto .L919
+								goto .L942
 							end
-							// @loc core.hydro:5653
+							// @loc core.hydro:5735
 							if r_s0 <u 40 then
-								goto .L920
+								goto .L943
 							end
 							if r_s0 >=u 52 then
-								goto .L920
+								goto .L943
 							end
-							// @loc core.hydro:5654
+							// @loc core.hydro:5736
 							t0 := r_s1
 							t0 += 368
 							mem64[stack + frame.e0] = t0
@@ -26185,356 +26719,356 @@ struct JsFinRegData, layout=c
 							t0 += t1
 							t0 = mem64[t0]
 							r0 := t0
-							goto .L919
-							.L920:
-							// @loc core.hydro:5656
+							goto .L942
+							.L943:
+							// @loc core.hydro:5738
 							if r_s0 == 0 then
 								t0 = mem64[r_s1 + 32]
 								r0 := t0
-								goto .L919
+								goto .L942
 							end
-							// @loc core.hydro:5657
+							// @loc core.hydro:5739
 							if r_s0 == 1 then
 								t0 = mem64[r_s1 + 40]
 								r0 := t0
-								goto .L919
+								goto .L942
 							end
-							// @loc core.hydro:5658
+							// @loc core.hydro:5740
 							if r_s0 == 2 then
 								t0 = mem64[r_s1 + 48]
 								r0 := t0
-								goto .L919
+								goto .L942
 							end
-							// @loc core.hydro:5659
+							// @loc core.hydro:5741
 							if r_s0 == 3 then
 								t0 = mem64[r_s1 + 56]
 								r0 := t0
-								goto .L919
+								goto .L942
 							end
-							// @loc core.hydro:5660
+							// @loc core.hydro:5742
 							if r_s0 == 4 then
 								t0 = mem64[r_s1 + 64]
 								r0 := t0
-								goto .L919
+								goto .L942
 							end
-							// @loc core.hydro:5661
+							// @loc core.hydro:5743
 							if r_s0 == 5 then
 								t0 = mem64[r_s1 + 72]
 								r0 := t0
-								goto .L919
+								goto .L942
 							end
-							// @loc core.hydro:5662
+							// @loc core.hydro:5744
 							if r_s0 == 6 then
 								t0 = mem64[r_s1 + 80]
 								r0 := t0
-								goto .L919
+								goto .L942
 							end
-							// @loc core.hydro:5663
+							// @loc core.hydro:5745
 							if r_s0 == 7 then
 								t0 = mem64[r_s1 + 88]
 								r0 := t0
-								goto .L919
+								goto .L942
 							end
-							// @loc core.hydro:5664
+							// @loc core.hydro:5746
 							if r_s0 == 8 then
 								t0 = mem64[r_s1 + 96]
 								r0 := t0
-								goto .L919
+								goto .L942
 							end
-							// @loc core.hydro:5665
+							// @loc core.hydro:5747
 							if r_s0 == 9 then
 								t0 = mem64[r_s1 + 104]
 								r0 := t0
-								goto .L919
+								goto .L942
 							end
-							// @loc core.hydro:5666
+							// @loc core.hydro:5748
 							if r_s0 == 10 then
 								t0 = mem64[r_s1 + 112]
 								r0 := t0
-								goto .L919
+								goto .L942
 							end
-							// @loc core.hydro:5667
+							// @loc core.hydro:5749
 							if r_s0 == 11 then
 								t0 = mem64[r_s1 + 120]
 								r0 := t0
-								goto .L919
+								goto .L942
 							end
-							// @loc core.hydro:5668
+							// @loc core.hydro:5750
 							if r_s0 == 12 then
 								t0 = mem64[r_s1 + 128]
 								r0 := t0
-								goto .L919
+								goto .L942
 							end
-							// @loc core.hydro:5669
+							// @loc core.hydro:5751
 							if r_s0 == 13 then
 								t0 = mem64[r_s1 + 136]
 								r0 := t0
-								goto .L919
+								goto .L942
 							end
-							// @loc core.hydro:5670
+							// @loc core.hydro:5752
 							if r_s0 == 14 then
 								t0 = mem64[r_s1 + 144]
 								r0 := t0
-								goto .L919
+								goto .L942
 							end
-							// @loc core.hydro:5671
+							// @loc core.hydro:5753
 							if r_s0 == 15 then
 								t0 = mem64[r_s1 + 152]
 								r0 := t0
-								goto .L919
+								goto .L942
 							end
-							// @loc core.hydro:5672
+							// @loc core.hydro:5754
 							if r_s0 == 16 then
 								t0 = mem64[r_s1 + 160]
 								r0 := t0
-								goto .L919
+								goto .L942
 							end
-							// @loc core.hydro:5673
+							// @loc core.hydro:5755
 							if r_s0 == 17 then
 								t0 = mem64[r_s1 + 168]
 								r0 := t0
-								goto .L919
+								goto .L942
 							end
-							// @loc core.hydro:5674
+							// @loc core.hydro:5756
 							if r_s0 == 18 then
 								t0 = mem64[r_s1 + 176]
 								r0 := t0
-								goto .L919
+								goto .L942
 							end
-							// @loc core.hydro:5675
+							// @loc core.hydro:5757
 							if r_s0 == 19 then
 								t0 = mem64[r_s1 + 184]
 								r0 := t0
-								goto .L919
+								goto .L942
 							end
-							// @loc core.hydro:5676
+							// @loc core.hydro:5758
 							if r_s0 == 20 then
 								t0 = mem64[r_s1 + 192]
 								r0 := t0
-								goto .L919
+								goto .L942
 							end
-							// @loc core.hydro:5677
+							// @loc core.hydro:5759
 							if r_s0 == 21 then
 								t0 = mem64[r_s1 + 200]
 								r0 := t0
-								goto .L919
+								goto .L942
 							end
-							// @loc core.hydro:5678
+							// @loc core.hydro:5760
 							if r_s0 == 22 then
 								t0 = mem64[r_s1 + 208]
 								r0 := t0
-								goto .L919
+								goto .L942
 							end
-							// @loc core.hydro:5679
+							// @loc core.hydro:5761
 							if r_s0 == 23 then
 								t0 = mem64[r_s1 + 216]
 								r0 := t0
-								goto .L919
+								goto .L942
 							end
-							// @loc core.hydro:5680
+							// @loc core.hydro:5762
 							if r_s0 == 24 then
 								t0 = mem64[r_s1 + 224]
 								r0 := t0
-								goto .L919
+								goto .L942
 							end
-							// @loc core.hydro:5681
+							// @loc core.hydro:5763
 							if r_s0 == 25 then
 								t0 = mem64[r_s1 + 232]
 								r0 := t0
-								goto .L919
+								goto .L942
 							end
-							// @loc core.hydro:5682
+							// @loc core.hydro:5764
 							if r_s0 == 26 then
 								t0 = mem64[r_s1 + 296]
 								r0 := t0
-								goto .L919
+								goto .L942
 							end
-							// @loc core.hydro:5683
+							// @loc core.hydro:5765
 							if r_s0 == 27 then
 								t0 = mem64[r_s1 + 240]
 								r0 := t0
-								goto .L919
+								goto .L942
 							end
-							// @loc core.hydro:5684
+							// @loc core.hydro:5766
 							if r_s0 == 28 then
 								t0 = mem64[r_s1 + 248]
 								r0 := t0
-								goto .L919
+								goto .L942
 							end
-							// @loc core.hydro:5685
+							// @loc core.hydro:5767
 							if r_s0 == 29 then
 								t0 = mem64[r_s1 + 256]
 								r0 := t0
-								goto .L919
+								goto .L942
 							end
-							// @loc core.hydro:5686
+							// @loc core.hydro:5768
 							if r_s0 == 30 then
 								t0 = mem64[r_s1 + 264]
 								r0 := t0
-								goto .L919
+								goto .L942
 							end
-							// @loc core.hydro:5687
+							// @loc core.hydro:5769
 							if r_s0 == 31 then
 								t0 = mem64[r_s1 + 272]
 								r0 := t0
-								goto .L919
+								goto .L942
 							end
-							// @loc core.hydro:5688
+							// @loc core.hydro:5770
 							if r_s0 == 32 then
 								t0 = mem64[r_s1 + 280]
 								r0 := t0
-								goto .L919
+								goto .L942
 							end
-							// @loc core.hydro:5689
+							// @loc core.hydro:5771
 							if r_s0 == 33 then
 								t0 = mem64[r_s1 + 304]
 								r0 := t0
-								goto .L919
+								goto .L942
 							end
-							// @loc core.hydro:5690
+							// @loc core.hydro:5772
 							if r_s0 == 37 then
 								t0 = mem64[r_s1 + 312]
 								r0 := t0
-								goto .L919
+								goto .L942
 							end
-							// @loc core.hydro:5691
+							// @loc core.hydro:5773
 							if r_s0 == 38 then
 								t0 = mem64[r_s1 + 320]
 								r0 := t0
-								goto .L919
+								goto .L942
 							end
-							// @loc core.hydro:5692
+							// @loc core.hydro:5774
 							if r_s0 == 39 then
 								t0 = mem64[r_s1 + 328]
 								r0 := t0
-								goto .L919
+								goto .L942
 							end
-							// @loc core.hydro:5693
+							// @loc core.hydro:5775
 							if r_s0 == 52 then
 								t0 = mem64[r_s1 + 592]
 								r0 := t0
-								goto .L919
+								goto .L942
 							end
-							// @loc core.hydro:5694
+							// @loc core.hydro:5776
 							if r_s0 == 53 then
 								t0 = mem64[r_s1 + 600]
 								r0 := t0
-								goto .L919
+								goto .L942
 							end
-							// @loc core.hydro:5695
+							// @loc core.hydro:5777
 							if r_s0 == 54 then
 								t0 = mem64[r_s1 + 608]
 								r0 := t0
-								goto .L919
+								goto .L942
 							end
-							// @loc core.hydro:5696
+							// @loc core.hydro:5778
 							if r_s0 == 55 then
 								t0 = mem64[r_s1 + 616]
 								r0 := t0
-								goto .L919
+								goto .L942
 							end
-							// @loc core.hydro:5697
+							// @loc core.hydro:5779
 							if r_s0 == 56 then
 								t0 = mem64[r_s1 + 640]
 								r0 := t0
-								goto .L919
+								goto .L942
 							end
-							// @loc core.hydro:5698
+							// @loc core.hydro:5780
 							if r_s0 == 57 then
 								t0 = mem64[r_s1 + 648]
 								r0 := t0
-								goto .L919
+								goto .L942
 							end
-							// @loc core.hydro:5699
+							// @loc core.hydro:5781
 							if r_s0 == 58 then
 								t0 = mem64[r_s1 + 656]
 								r0 := t0
-								goto .L919
+								goto .L942
 							end
-							// @loc core.hydro:5700
+							// @loc core.hydro:5782
 							if r_s0 == 59 then
 								t0 = mem64[r_s1 + 664]
 								r0 := t0
-								goto .L919
+								goto .L942
 							end
-							// @loc core.hydro:5701
+							// @loc core.hydro:5783
 							if r_s0 == 60 then
 								t0 = mem64[r_s1 + 672]
 								r0 := t0
-								goto .L919
+								goto .L942
 							end
-							// @loc core.hydro:5702
+							// @loc core.hydro:5784
 							if r_s0 == 61 then
 								t0 = mem64[r_s1 + 680]
 								r0 := t0
-								goto .L919
+								goto .L942
 							end
-							// @loc core.hydro:5703
+							// @loc core.hydro:5785
 							if r_s0 == 62 then
 								t0 = mem64[r_s1 + 752]
 								r0 := t0
-								goto .L919
+								goto .L942
 							end
-							// @loc core.hydro:5704
+							// @loc core.hydro:5786
 							if r_s0 == 63 then
 								t0 = mem64[r_s1 + 760]
 								r0 := t0
-								goto .L919
+								goto .L942
 							end
-							// @loc core.hydro:5705
+							// @loc core.hydro:5787
 							if r_s0 == 64 then
 								t0 = mem64[r_s1 + 768]
 								r0 := t0
-								goto .L919
+								goto .L942
 							end
-							// @loc core.hydro:5706
+							// @loc core.hydro:5788
 							if r_s0 == 65 then
 								t0 = mem64[r_s1 + 776]
 								r0 := t0
-								goto .L919
+								goto .L942
 							end
-							// @loc core.hydro:5707
+							// @loc core.hydro:5789
 							if r_s0 == 66 then
 								t0 = mem64[r_s1 + 784]
 								r0 := t0
-								goto .L919
+								goto .L942
 							end
-							// @loc core.hydro:5708
+							// @loc core.hydro:5790
 							if r_s0 == 67 then
 								t0 = mem64[r_s1 + 792]
 								r0 := t0
-								goto .L919
+								goto .L942
 							end
-							// @loc core.hydro:5709
+							// @loc core.hydro:5791
 							if r_s0 == 68 then
 								t0 = mem64[r_s1 + 800]
 								r0 := t0
-								goto .L919
+								goto .L942
 							end
-							// @loc core.hydro:5710
+							// @loc core.hydro:5792
 							if r_s0 == 69 then
 								t0 = mem64[r_s1 + 808]
 								r0 := t0
-								goto .L919
+								goto .L942
 							end
-							// @loc core.hydro:5711
+							// @loc core.hydro:5793
 							if r_s0 == 34 then
-								goto .L922
+								goto .L945
 							end
 							if r_s0 == 35 then
-								goto .L922
+								goto .L945
 							end
 							if r_s0 ~= 36 then
-								goto .L921
+								goto .L944
 							end
-							.L922:
-							// @loc core.hydro:5712
+							.L945:
+							// @loc core.hydro:5794
 							t0 = mem64[r_s1 + 272]
 							r_s2 := t0
-							// @loc core.hydro:5713
+							// @loc core.hydro:5795
 							t0 := r_s2
 							if t0 == 0 then
-								goto .L923
+								goto .L946
 							end
 							t0 = mem64[r_s2 + 48]
 							mem64[stack + frame.e0] = t0
@@ -26542,88 +27076,88 @@ struct JsFinRegData, layout=c
 							t0 &= t1
 							movi @t1, 18446181123756130304
 							if t0 ~= t1 then
-								goto .L923
+								goto .L946
 							end
-							// @loc core.hydro:5714
+							// @loc core.hydro:5796
 							t0 = mem64[r_s2 + 48]
 							mem64[stack + frame.e0] = t0
 							movi @t1, 281474976710655
 							t0 &= t1
 							r_s3 := t0
-							// @loc core.hydro:5715
+							// @loc core.hydro:5797
 							r_s2 = 9
-							// @loc core.hydro:5716
+							// @loc core.hydro:5798
 							if r_s0 == 35 then
-								// @loc core.hydro:5717
+								// @loc core.hydro:5799
 								r_s2 = 8
 							else
-								// @loc core.hydro:5718
+								// @loc core.hydro:5800
 								if r_s0 == 36 then
-									// @loc core.hydro:5719
+									// @loc core.hydro:5801
 									r_s2 = 10
 								end
 							end
-							// @loc core.hydro:5721
+							// @loc core.hydro:5803
 							t0 = mem64[r_s3 + 32]
 							if t0 == 0 then
-								goto .L924
+								goto .L947
 							end
 							t0 = mem32[r_s3 + 60]
 							if r_s2 >=u t0 then
-								goto .L924
+								goto .L947
 							end
-							// @loc core.hydro:5722
+							// @loc core.hydro:5804
 							t0 = mem64[r_s3 + 32]
 							t0 = mem64[t0 + r_s2 * 8]
 							r_s0 := t0
-							// @loc core.hydro:5723
+							// @loc core.hydro:5805
 							t0 := r_s0
 							movi @t1, 18446462598732840960
 							t0 &= t1
 							movi @t1, 18446181123756130304
 							if t0 ~= t1 then
-								goto .L925
+								goto .L948
 							end
-							// @loc core.hydro:5724
+							// @loc core.hydro:5806
 							t0 := r_s0
 							movi @t1, 281474976710655
 							t0 &= t1
 							r0 := t0
-							goto .L919
-							.L925:
-							.L924:
-							.L923:
-							// @loc core.hydro:5728
+							goto .L942
+							.L948:
+							.L947:
+							.L946:
+							// @loc core.hydro:5810
 							t0 = mem64[r_s1 + 40]
 							r0 := t0
-							goto .L919
-							.L921:
-							// @loc core.hydro:5730
+							goto .L942
+							.L944:
+							// @loc core.hydro:5812
 							t0 = mem64[r_s1 + 32]
 							r0 := t0
-							.L919:
+							.L942:
 						end
 						ret
 					end
 
-				// @hydro-local core_init vm *VmState core.hydro 5733 1 0 0 8 7
-				// @hydro-local core_init heap_ptr *u8 core.hydro 5733 1 2 0 8 7
-				// @hydro-local core_init heap_bytes u64 core.hydro 5733 1 3 0 8 7
-				// @hydro-local core_init bins_bytes u64 core.hydro 5752 1 1 0 8 6
-				// @hydro-local core_init bins_ptr *u64 core.hydro 5756 1 4 0 8 6
-				// @hydro-local core_init mega_bytes u64 core.hydro 5784 1 1 0 8 6
-				// @hydro-local core_init st_bytes u64 core.hydro 5793 1 1 0 8 6
-				// @hydro-local core_init sd_bytes u64 core.hydro 5795 1 2 0 8 6
-				// @hydro-local core_init r0 *JsRealm core.hydro 5809 1 1 0 8 6
-				// @hydro-local core_init _ *JsRealm core.hydro 5814 0 0 24 8 2
-				// @hydro-local core_init ts_init *TimerState core.hydro 5827 1 1 0 8 6
-				// @hydro-local core_init s1 u32 core.hydro 5859 1 2 0 4 6
-				// @hydro-local core_init ac **JsString core.hydro 5866 1 3 0 8 6
-				// @hydro-local core_init ok_ac bool core.hydro 5868 1 4 0 1 6
-				// @hydro-local core_init i u64 core.hydro 5869 1 1 0 8 4
-				// @hydro-local core_init ch u8 core.hydro 5870 0 0 32 1 2
-				// @hydro-local core_init cs *JsString core.hydro 5871 1 2 0 8 6
-				// @loc core.hydro:5733
+				// @hydro-local core_init vm *VmState core.hydro 5815 1 0 0 8 7
+				// @hydro-local core_init heap_ptr *u8 core.hydro 5815 1 2 0 8 7
+				// @hydro-local core_init heap_bytes u64 core.hydro 5815 1 3 0 8 7
+				// @hydro-local core_init bins_bytes u64 core.hydro 5834 1 1 0 8 6
+				// @hydro-local core_init bins_ptr *u64 core.hydro 5838 1 4 0 8 6
+				// @hydro-local core_init mega_bytes u64 core.hydro 5866 1 1 0 8 6
+				// @hydro-local core_init st_bytes u64 core.hydro 5875 1 1 0 8 6
+				// @hydro-local core_init sd_bytes u64 core.hydro 5877 1 2 0 8 6
+				// @hydro-local core_init r0 *JsRealm core.hydro 5891 1 1 0 8 6
+				// @hydro-local core_init _ *JsRealm core.hydro 5896 0 0 24 8 2
+				// @hydro-local core_init ts_init *TimerState core.hydro 5909 1 1 0 8 6
+				// @hydro-local core_init s1 u32 core.hydro 5941 1 2 0 4 6
+				// @hydro-local core_init ac **JsString core.hydro 5948 1 3 0 8 6
+				// @hydro-local core_init ok_ac bool core.hydro 5950 1 4 0 1 6
+				// @hydro-local core_init i u64 core.hydro 5951 1 1 0 8 4
+				// @hydro-local core_init ch u8 core.hydro 5952 0 0 32 1 2
+				// @hydro-local core_init cs *JsString core.hydro 5953 1 2 0 8 6
+				// @loc core.hydro:5815
 				align 4
 				core_init:
 					do
@@ -26635,68 +27169,68 @@ struct JsFinRegData, layout=c
 							r_s0 := a0
 							r_s2 := a1
 							r_s3 := a2
-							// @loc core.hydro:5734
+							// @loc core.hydro:5816
 							t0 := r_s0
 							a0 := t0
 							a1 = 768
 							invoke smem.zero
 							t0 := r0
-							// @loc core.hydro:5735
+							// @loc core.hydro:5817
 							movi @t0, 18444773748872577024
 							mem64[r_s0 + 216] = t0
-							// @loc core.hydro:5736
+							// @loc core.hydro:5818
 							movi @t0, 18444773748872577024
 							mem64[r_s0 + 648] = t0
-							// @loc core.hydro:5737
+							// @loc core.hydro:5819
 							t0 = 0
 							mem64[r_s0 + 544] = t0
-							// @loc core.hydro:5738
+							// @loc core.hydro:5820
 							t0 = 0
 							mem64[r_s0 + 720] = t0
-							// @loc core.hydro:5739
+							// @loc core.hydro:5821
 							t0 = 16384
 							mem32[r_s0 + 656] = t0
-							// @loc core.hydro:5740
+							// @loc core.hydro:5822
 							t0 = 0
 							mem32[r_s0 + 660] = t0
-							// @loc core.hydro:5741
+							// @loc core.hydro:5823
 							t0 = 256
 							mem32[r_s0 + 664] = t0
-							// @loc core.hydro:5742
+							// @loc core.hydro:5824
 							movi @t0, 2097152
 							mem64[r_s0 + 32] = t0
-							// @loc core.hydro:5743
+							// @loc core.hydro:5825
 							t0 = 16
 							mem32[r_s0 + 696] = t0
-							// @loc core.hydro:5744
+							// @loc core.hydro:5826
 							t0 = 1
 							mem32[r_s0 + 700] = t0
-							// @loc core.hydro:5746
+							// @loc core.hydro:5828
 							movi @t0, 2611923443488327891
 							mem64[r_s0 + 608] = t0
-							// @loc core.hydro:5747
+							// @loc core.hydro:5829
 							movi @t0, 1376283091369227076
 							mem64[r_s0 + 616] = t0
-							// @loc core.hydro:5748
+							// @loc core.hydro:5830
 							movi @t0, 11820040416388919760
 							mem64[r_s0 + 624] = t0
-							// @loc core.hydro:5749
+							// @loc core.hydro:5831
 							movi @t0, 589684135938649225
 							mem64[r_s0 + 632] = t0
-							// @loc core.hydro:5752
+							// @loc core.hydro:5834
 							t0 = 32
 							t0 <<= 3
 							r_s1 := t0
-							// @loc core.hydro:5753
+							// @loc core.hydro:5835
 							t0 = 32
 							t0 += r_s1
 							t0 += 64
 							if r_s3 <u t0 then
-								// @loc core.hydro:5754
+								// @loc core.hydro:5836
 								r0 = 4
-								goto .L926
+								goto .L949
 							end
-							// @loc core.hydro:5756
+							// @loc core.hydro:5838
 							t0 := r_s2
 							mem64[stack + frame.e0] = t0
 							t0 = 32
@@ -26704,17 +27238,17 @@ struct JsFinRegData, layout=c
 							t0 = mem64[stack + frame.e0]
 							t0 += t1
 							r_s4 := t0
-							// @loc core.hydro:5757
+							// @loc core.hydro:5839
 							t0 := r_s4
 							a0 := t0
 							t0 := r_s1
 							a1 := t0
 							invoke smem.zero
 							t0 := r0
-							// @loc core.hydro:5758
+							// @loc core.hydro:5840
 							t0 := r_s4
 							mem64[r_s0 + 8] = t0
-							// @loc core.hydro:5760
+							// @loc core.hydro:5842
 							a0 := r_s0
 							a1 := r_s2
 							a2 := r_s3
@@ -26730,19 +27264,19 @@ struct JsFinRegData, layout=c
 							invoke _add_segment
 							t0 := r0
 							if t0 ~= 0 then
-								goto .L927
+								goto .L950
 							end
-							// @loc core.hydro:5761
+							// @loc core.hydro:5843
 							r0 = 4
-							goto .L926
-							.L927:
-							// @loc core.hydro:5765
+							goto .L949
+							.L950:
+							// @loc core.hydro:5847
 							t0 = 1
 							mem32[r_s0 + 88] = t0
-							// @loc core.hydro:5766
+							// @loc core.hydro:5848
 							t0 = 256
 							mem32[r_s0 + 180] = t0
-							// @loc core.hydro:5767
+							// @loc core.hydro:5849
 							a0 := r_s0
 							t0 = mem32[r_s0 + 180]
 							t0 <<= 3
@@ -26750,10 +27284,10 @@ struct JsFinRegData, layout=c
 							invoke raw_alloc_no_gc
 							t0 := r0
 							mem64[r_s0 + 168] = t0
-							// @loc core.hydro:5768
+							// @loc core.hydro:5850
 							t0 = 64
 							mem32[r_s0 + 196] = t0
-							// @loc core.hydro:5769
+							// @loc core.hydro:5851
 							a0 := r_s0
 							t0 = mem32[r_s0 + 196]
 							mem64[stack + frame.e0] = t0
@@ -26765,10 +27299,10 @@ struct JsFinRegData, layout=c
 							invoke raw_alloc_no_gc
 							t0 := r0
 							mem64[r_s0 + 184] = t0
-							// @loc core.hydro:5770
+							// @loc core.hydro:5852
 							t0 = 32
 							mem32[r_s0 + 212] = t0
-							// @loc core.hydro:5771
+							// @loc core.hydro:5853
 							a0 := r_s0
 							t0 = mem32[r_s0 + 212]
 							mem64[stack + frame.e0] = t0
@@ -26780,10 +27314,10 @@ struct JsFinRegData, layout=c
 							invoke raw_alloc_no_gc
 							t0 := r0
 							mem64[r_s0 + 200] = t0
-							// @loc core.hydro:5772
+							// @loc core.hydro:5854
 							t0 = 256
 							mem32[r_s0 + 108] = t0
-							// @loc core.hydro:5773
+							// @loc core.hydro:5855
 							a0 := r_s0
 							t0 = mem32[r_s0 + 108]
 							t0 <<= 3
@@ -26791,84 +27325,84 @@ struct JsFinRegData, layout=c
 							invoke raw_alloc_no_gc
 							t0 := r0
 							mem64[r_s0 + 96] = t0
-							// @loc core.hydro:5774
+							// @loc core.hydro:5856
 							a0 := r_s0
 							t0 = 32
 							a1 := t0
 							invoke raw_alloc_no_gc
 							t0 := r0
 							mem64[r_s0 + 688] = t0
-							// @loc core.hydro:5775
+							// @loc core.hydro:5857
 							a0 := r_s0
 							t0 = 920
 							a1 := t0
 							invoke raw_alloc_no_gc
 							t0 := r0
 							mem64[r_s0 + 680] = t0
-							// @loc core.hydro:5776
+							// @loc core.hydro:5858
 							t0 = mem64[r_s0 + 168]
 							if t0 == 0 then
-								goto .L929
+								goto .L952
 							end
 							t0 = mem64[r_s0 + 184]
 							if t0 == 0 then
-								goto .L929
+								goto .L952
 							end
 							t0 = mem64[r_s0 + 200]
 							if t0 == 0 then
-								goto .L929
+								goto .L952
 							end
 							t0 = mem64[r_s0 + 96]
 							if t0 == 0 then
-								goto .L929
+								goto .L952
 							end
 							t0 = mem64[r_s0 + 688]
 							if t0 == 0 then
-								goto .L929
+								goto .L952
 							end
 							t0 = mem64[r_s0 + 680]
 							if t0 ~= 0 then
-								goto .L928
+								goto .L951
 							end
-							.L929:
-							// @loc core.hydro:5777
+							.L952:
+							// @loc core.hydro:5859
 							t0 = 0
 							mem32[r_s0 + 88] = t0
-							// @loc core.hydro:5778
+							// @loc core.hydro:5860
 							r0 = 4
-							goto .L926
-							.L928:
-							// @loc core.hydro:5780
+							goto .L949
+							.L951:
+							// @loc core.hydro:5862
 							t0 = mem64[r_s0 + 680]
 							a0 := t0
 							a1 = 920
 							invoke smem.zero
 							t0 := r0
-							// @loc core.hydro:5781
+							// @loc core.hydro:5863
 							t0 = mem64[r_s0 + 680]
 							t0 += 16
 							t1 := t0
 							t0 = 1
 							mem32[t1] = t0
-							// @loc core.hydro:5782
+							// @loc core.hydro:5864
 							t0 = mem64[r_s0 + 680]
 							t0 += 136
 							t1 := t0
 							t0 = 1
 							mem32[t1] = t0
-							// @loc core.hydro:5783
+							// @loc core.hydro:5865
 							t0 = mem64[r_s0 + 680]
 							t0 += 612
 							t1 := t0
 							t0 = 1
 							mem32[t1] = t0
-							// @loc core.hydro:5784
+							// @loc core.hydro:5866
 							t0 = 32
 							t1 := t0
 							t0 = 2048
 							t0 *= t1
 							r_s1 := t0
-							// @loc core.hydro:5785
+							// @loc core.hydro:5867
 							t0 = mem64[r_s0 + 680]
 							t0 += 624
 							mem64[stack + frame.e0] = t0
@@ -26878,11 +27412,11 @@ struct JsFinRegData, layout=c
 							t0 := r0
 							t1 = mem64[stack + frame.e0]
 							mem64[t1] = t0
-							// @loc core.hydro:5786
+							// @loc core.hydro:5868
 							t0 = mem64[r_s0 + 680]
 							t0 = mem64[t0 + 624]
 							if t0 ~= 0 then
-								// @loc core.hydro:5787
+								// @loc core.hydro:5869
 								t0 = mem64[r_s0 + 680]
 								t0 = mem64[t0 + 624]
 								a0 := t0
@@ -26891,35 +27425,35 @@ struct JsFinRegData, layout=c
 								invoke smem.zero
 								t0 := r0
 							end
-							// @loc core.hydro:5789
+							// @loc core.hydro:5871
 							t0 = mem64[r_s0 + 688]
 							t0 += 16
 							t1 := t0
 							t0 = 128
 							mem32[t1] = t0
-							// @loc core.hydro:5790
+							// @loc core.hydro:5872
 							t0 = mem64[r_s0 + 688]
 							t0 += 20
 							t1 := t0
 							t0 = 0
 							mem32[t1] = t0
-							// @loc core.hydro:5791
+							// @loc core.hydro:5873
 							t0 = mem64[r_s0 + 688]
 							t0 += 24
 							t1 := t0
 							t0 = 64
 							mem32[t1] = t0
-							// @loc core.hydro:5792
+							// @loc core.hydro:5874
 							t0 = mem64[r_s0 + 688]
 							t0 += 28
 							t1 := t0
 							t0 = 0
 							mem32[t1] = t0
-							// @loc core.hydro:5793
+							// @loc core.hydro:5875
 							t0 = 24
 							t0 <<= 7
 							r_s1 := t0
-							// @loc core.hydro:5794
+							// @loc core.hydro:5876
 							t0 = mem64[r_s0 + 688]
 							mem64[stack + frame.e0] = t0
 							a0 := r_s0
@@ -26928,11 +27462,11 @@ struct JsFinRegData, layout=c
 							t0 := r0
 							t1 = mem64[stack + frame.e0]
 							mem64[t1] = t0
-							// @loc core.hydro:5795
+							// @loc core.hydro:5877
 							t0 = 16
 							t0 <<= 6
 							r_s2 := t0
-							// @loc core.hydro:5796
+							// @loc core.hydro:5878
 							t0 = mem64[r_s0 + 688]
 							t0 += 8
 							mem64[stack + frame.e0] = t0
@@ -26942,26 +27476,26 @@ struct JsFinRegData, layout=c
 							t0 := r0
 							t1 = mem64[stack + frame.e0]
 							mem64[t1] = t0
-							// @loc core.hydro:5797
+							// @loc core.hydro:5879
 							t0 = mem64[r_s0 + 688]
 							t0 = mem64[t0]
 							if t0 == 0 then
-								goto .L931
+								goto .L954
 							end
 							t0 = mem64[r_s0 + 688]
 							t0 = mem64[t0 + 8]
 							if t0 ~= 0 then
-								goto .L930
+								goto .L953
 							end
-							.L931:
-							// @loc core.hydro:5798
+							.L954:
+							// @loc core.hydro:5880
 							t0 = 0
 							mem32[r_s0 + 88] = t0
-							// @loc core.hydro:5799
+							// @loc core.hydro:5881
 							r0 = 4
-							goto .L926
-							.L930:
-							// @loc core.hydro:5801
+							goto .L949
+							.L953:
+							// @loc core.hydro:5883
 							t0 = mem64[r_s0 + 688]
 							t0 = mem64[t0]
 							a0 := t0
@@ -26969,7 +27503,7 @@ struct JsFinRegData, layout=c
 							a1 := t0
 							invoke smem.zero
 							t0 := r0
-							// @loc core.hydro:5802
+							// @loc core.hydro:5884
 							t0 = mem64[r_s0 + 688]
 							t0 = mem64[t0 + 8]
 							a0 := t0
@@ -26977,7 +27511,7 @@ struct JsFinRegData, layout=c
 							a1 := t0
 							invoke smem.zero
 							t0 := r0
-							// @loc core.hydro:5803
+							// @loc core.hydro:5885
 							t0 = mem64[r_s0 + 688]
 							t0 = mem64[t0 + 8]
 							mem64[stack + frame.e0] = t0
@@ -26989,7 +27523,7 @@ struct JsFinRegData, layout=c
 							t1 := t0
 							t0 = 1
 							mem8[t1] = t0
-							// @loc core.hydro:5804
+							// @loc core.hydro:5886
 							t0 = mem64[r_s0 + 688]
 							t0 = mem64[t0 + 8]
 							mem64[stack + frame.e0] = t0
@@ -27001,7 +27535,7 @@ struct JsFinRegData, layout=c
 							t1 := t0
 							t0 = 0
 							mem8[t1] = t0
-							// @loc core.hydro:5805
+							// @loc core.hydro:5887
 							t0 = mem64[r_s0 + 688]
 							t0 = mem64[t0 + 8]
 							mem64[stack + frame.e0] = t0
@@ -27013,7 +27547,7 @@ struct JsFinRegData, layout=c
 							t1 := t0
 							t0 = 1
 							mem8[t1] = t0
-							// @loc core.hydro:5806
+							// @loc core.hydro:5888
 							t0 = mem64[r_s0 + 688]
 							t0 = mem64[t0 + 8]
 							mem64[stack + frame.e0] = t0
@@ -27025,28 +27559,28 @@ struct JsFinRegData, layout=c
 							t1 := t0
 							t0 = 0
 							mem8[t1] = t0
-							// @loc core.hydro:5809
+							// @loc core.hydro:5891
 							a0 := r_s0
 							invoke core_realm_alloc
 							t0 := r0
 							r_s1 := t0
-							// @loc core.hydro:5810
+							// @loc core.hydro:5892
 							t0 := r_s1
 							if t0 == 0 then
-								// @loc core.hydro:5811
+								// @loc core.hydro:5893
 								t0 = 0
 								mem32[r_s0 + 88] = t0
-								// @loc core.hydro:5812
+								// @loc core.hydro:5894
 								r0 = 4
-								goto .L926
+								goto .L949
 							end
-							// @loc core.hydro:5814
+							// @loc core.hydro:5896
 							a0 := r_s0
 							a1 := r_s1
 							invoke vm_switch_realm
 							t0 := r0
 							mem64[stack + frame.l9] = t0
-							// @loc core.hydro:5815
+							// @loc core.hydro:5897
 							a0 := r_s0
 							t0 = 0
 							a1 := t0
@@ -27055,194 +27589,194 @@ struct JsFinRegData, layout=c
 							invoke obj_alloc
 							t0 := r0
 							mem64[r_s0 + 152] = t0
-							// @loc core.hydro:5817
+							// @loc core.hydro:5899
 							a0 := r_s0
 							invoke _init_well_known_symbols
 							t0 := r0
 							if t0 ~= 0 then
-								goto .L932
+								goto .L955
 							end
-							// @loc core.hydro:5818
+							// @loc core.hydro:5900
 							t0 = 0
 							mem32[r_s0 + 88] = t0
-							// @loc core.hydro:5819
+							// @loc core.hydro:5901
 							r0 = 4
-							goto .L926
-							.L932:
-							// @loc core.hydro:5822
+							goto .L949
+							.L955:
+							// @loc core.hydro:5904
 							a0 := r_s0
 							a1 = 80
 							invoke raw_alloc_no_gc
 							t0 := r0
 							mem64[r_s0 + 672] = t0
-							// @loc core.hydro:5823
+							// @loc core.hydro:5905
 							t0 = mem64[r_s0 + 672]
 							if t0 ~= 0 then
-								// @loc core.hydro:5824
+								// @loc core.hydro:5906
 								t0 = mem64[r_s0 + 672]
 								a0 := t0
 								a1 = 80
 								invoke smem.zero
 								t0 := r0
 							end
-							// @loc core.hydro:5827
+							// @loc core.hydro:5909
 							t0 = mem64[r_s0 + 680]
 							r_s1 := t0
-							// @loc core.hydro:5828
+							// @loc core.hydro:5910
 							a0 := r_s0
-							addr @t0, _hstr_26117
+							addr @t0, _hstr_26588
 							a1 := t0
 							invoke str_intern_cstr
 							t0 := r0
 							mem64[r_s1 + 168] = t0
-							// @loc core.hydro:5829
+							// @loc core.hydro:5911
 							a0 := r_s0
-							addr @t0, _hstr_26124
+							addr @t0, _hstr_26595
 							a1 := t0
 							invoke str_intern_cstr
 							t0 := r0
 							mem64[r_s1 + 376] = t0
-							// @loc core.hydro:5830
+							// @loc core.hydro:5912
 							a0 := r_s0
-							addr @t0, _hstr_26131
+							addr @t0, _hstr_26602
 							a1 := t0
 							invoke str_intern_cstr
 							t0 := r0
 							mem64[r_s1 + 384] = t0
-							// @loc core.hydro:5831
+							// @loc core.hydro:5913
 							a0 := r_s0
-							addr @t0, _hstr_26138
+							addr @t0, _hstr_26609
 							a1 := t0
 							invoke str_intern_cstr
 							t0 := r0
 							mem64[r_s1 + 392] = t0
-							// @loc core.hydro:5832
+							// @loc core.hydro:5914
 							a0 := r_s0
-							addr @t0, _hstr_26145
+							addr @t0, _hstr_26616
 							a1 := t0
 							invoke str_intern_cstr
 							t0 := r0
 							mem64[r_s1 + 400] = t0
-							// @loc core.hydro:5833
+							// @loc core.hydro:5915
 							a0 := r_s0
-							addr @t0, _hstr_26152
+							addr @t0, _hstr_26623
 							a1 := t0
 							invoke str_intern_cstr
 							t0 := r0
 							mem64[r_s1 + 408] = t0
-							// @loc core.hydro:5834
+							// @loc core.hydro:5916
 							a0 := r_s0
-							addr @t0, _hstr_26159
+							addr @t0, _hstr_26630
 							a1 := t0
 							invoke str_intern_cstr
 							t0 := r0
 							mem64[r_s1 + 416] = t0
-							// @loc core.hydro:5835
+							// @loc core.hydro:5917
 							a0 := r_s0
-							addr @t0, _hstr_26166
+							addr @t0, _hstr_26637
 							a1 := t0
 							invoke str_intern_cstr
 							t0 := r0
 							mem64[r_s1 + 424] = t0
-							// @loc core.hydro:5836
+							// @loc core.hydro:5918
 							a0 := r_s0
-							addr @t0, _hstr_26173
+							addr @t0, _hstr_26644
 							a1 := t0
 							invoke str_intern_cstr
 							t0 := r0
 							mem64[r_s1 + 432] = t0
-							// @loc core.hydro:5837
+							// @loc core.hydro:5919
 							a0 := r_s0
-							addr @t0, _hstr_26180
+							addr @t0, _hstr_26651
 							a1 := t0
 							invoke str_intern_cstr
 							t0 := r0
 							mem64[r_s1 + 440] = t0
-							// @loc core.hydro:5838
+							// @loc core.hydro:5920
 							a0 := r_s0
-							addr @t0, _hstr_26187
+							addr @t0, _hstr_26658
 							a1 := t0
 							invoke str_intern_cstr
 							t0 := r0
 							mem64[r_s1 + 448] = t0
-							// @loc core.hydro:5839
+							// @loc core.hydro:5921
 							a0 := r_s0
-							addr @t0, _hstr_26194
+							addr @t0, _hstr_26665
 							a1 := t0
 							invoke str_intern_cstr
 							t0 := r0
 							mem64[r_s1 + 456] = t0
-							// @loc core.hydro:5840
+							// @loc core.hydro:5922
 							a0 := r_s0
-							addr @t0, _hstr_26201
+							addr @t0, _hstr_26672
 							a1 := t0
 							invoke str_intern_cstr
 							t0 := r0
 							mem64[r_s1 + 464] = t0
-							// @loc core.hydro:5841
+							// @loc core.hydro:5923
 							a0 := r_s0
-							addr @t0, _hstr_26208
+							addr @t0, _hstr_26679
 							a1 := t0
 							invoke str_intern_cstr
 							t0 := r0
 							mem64[r_s1 + 472] = t0
-							// @loc core.hydro:5842
+							// @loc core.hydro:5924
 							a0 := r_s0
-							addr @t0, _hstr_26215
+							addr @t0, _hstr_26686
 							a1 := t0
 							invoke str_intern_cstr
 							t0 := r0
 							mem64[r_s1 + 480] = t0
-							// @loc core.hydro:5843
+							// @loc core.hydro:5925
 							a0 := r_s0
-							addr @t0, _hstr_26222
+							addr @t0, _hstr_26693
 							a1 := t0
 							invoke str_intern_cstr
 							t0 := r0
 							mem64[r_s1 + 488] = t0
-							// @loc core.hydro:5844
+							// @loc core.hydro:5926
 							a0 := r_s0
-							addr @t0, _hstr_26229
+							addr @t0, _hstr_26700
 							a1 := t0
 							invoke str_intern_cstr
 							t0 := r0
 							mem64[r_s1 + 496] = t0
-							// @loc core.hydro:5845
+							// @loc core.hydro:5927
 							a0 := r_s0
-							addr @t0, _hstr_26236
+							addr @t0, _hstr_26707
 							a1 := t0
 							invoke str_intern_cstr
 							t0 := r0
 							mem64[r_s1 + 504] = t0
-							// @loc core.hydro:5846
+							// @loc core.hydro:5928
 							a0 := r_s0
-							addr @t0, _hstr_26243
+							addr @t0, _hstr_26714
 							a1 := t0
 							invoke str_intern_cstr
 							t0 := r0
 							mem64[r_s1 + 512] = t0
-							// @loc core.hydro:5847
+							// @loc core.hydro:5929
 							a0 := r_s0
-							addr @t0, _hstr_26250
+							addr @t0, _hstr_26721
 							a1 := t0
 							invoke str_intern_cstr
 							t0 := r0
 							mem64[r_s1 + 520] = t0
-							// @loc core.hydro:5848
+							// @loc core.hydro:5930
 							a0 := r_s0
-							addr @t0, _hstr_26257
+							addr @t0, _hstr_26728
 							a1 := t0
 							invoke str_intern_cstr
 							t0 := r0
 							mem64[r_s1 + 528] = t0
-							// @loc core.hydro:5849
+							// @loc core.hydro:5931
 							a0 := r_s0
-							addr @t0, _hstr_26264
+							addr @t0, _hstr_26735
 							a1 := t0
 							invoke str_intern_cstr
 							t0 := r0
 							mem64[r_s1 + 536] = t0
-							// @loc core.hydro:5850
+							// @loc core.hydro:5932
 							t0 := r_s1
 							t0 += 544
 							mem64[stack + frame.e0] = t0
@@ -27252,13 +27786,13 @@ struct JsFinRegData, layout=c
 							t0 += t1
 							mem64[stack + frame.e0] = t0
 							a0 := r_s0
-							addr @t0, _hstr_26273
+							addr @t0, _hstr_26744
 							a1 := t0
 							invoke str_intern_cstr
 							t0 := r0
 							t1 = mem64[stack + frame.e0]
 							mem64[t1] = t0
-							// @loc core.hydro:5851
+							// @loc core.hydro:5933
 							t0 := r_s1
 							t0 += 544
 							mem64[stack + frame.e0] = t0
@@ -27268,13 +27802,13 @@ struct JsFinRegData, layout=c
 							t0 += t1
 							mem64[stack + frame.e0] = t0
 							a0 := r_s0
-							addr @t0, _hstr_26282
+							addr @t0, _hstr_26753
 							a1 := t0
 							invoke str_intern_cstr
 							t0 := r0
 							t1 = mem64[stack + frame.e0]
 							mem64[t1] = t0
-							// @loc core.hydro:5852
+							// @loc core.hydro:5934
 							t0 := r_s1
 							t0 += 544
 							mem64[stack + frame.e0] = t0
@@ -27284,13 +27818,13 @@ struct JsFinRegData, layout=c
 							t0 += t1
 							mem64[stack + frame.e0] = t0
 							a0 := r_s0
-							addr @t0, _hstr_26291
+							addr @t0, _hstr_26762
 							a1 := t0
 							invoke str_intern_cstr
 							t0 := r0
 							t1 = mem64[stack + frame.e0]
 							mem64[t1] = t0
-							// @loc core.hydro:5853
+							// @loc core.hydro:5935
 							t0 := r_s1
 							t0 += 544
 							mem64[stack + frame.e0] = t0
@@ -27300,13 +27834,13 @@ struct JsFinRegData, layout=c
 							t0 += t1
 							mem64[stack + frame.e0] = t0
 							a0 := r_s0
-							addr @t0, _hstr_26300
+							addr @t0, _hstr_26771
 							a1 := t0
 							invoke str_intern_cstr
 							t0 := r0
 							t1 = mem64[stack + frame.e0]
 							mem64[t1] = t0
-							// @loc core.hydro:5854
+							// @loc core.hydro:5936
 							t0 := r_s1
 							t0 += 544
 							mem64[stack + frame.e0] = t0
@@ -27316,13 +27850,13 @@ struct JsFinRegData, layout=c
 							t0 += t1
 							mem64[stack + frame.e0] = t0
 							a0 := r_s0
-							addr @t0, _hstr_26309
+							addr @t0, _hstr_26780
 							a1 := t0
 							invoke str_intern_cstr
 							t0 := r0
 							t1 = mem64[stack + frame.e0]
 							mem64[t1] = t0
-							// @loc core.hydro:5855
+							// @loc core.hydro:5937
 							t0 := r_s1
 							t0 += 544
 							mem64[stack + frame.e0] = t0
@@ -27332,13 +27866,13 @@ struct JsFinRegData, layout=c
 							t0 += t1
 							mem64[stack + frame.e0] = t0
 							a0 := r_s0
-							addr @t0, _hstr_26318
+							addr @t0, _hstr_26789
 							a1 := t0
 							invoke str_intern_cstr
 							t0 := r0
 							t1 = mem64[stack + frame.e0]
 							mem64[t1] = t0
-							// @loc core.hydro:5856
+							// @loc core.hydro:5938
 							t0 := r_s1
 							t0 += 544
 							mem64[stack + frame.e0] = t0
@@ -27348,13 +27882,13 @@ struct JsFinRegData, layout=c
 							t0 += t1
 							mem64[stack + frame.e0] = t0
 							a0 := r_s0
-							addr @t0, _hstr_26327
+							addr @t0, _hstr_26798
 							a1 := t0
 							invoke str_intern_cstr
 							t0 := r0
 							t1 = mem64[stack + frame.e0]
 							mem64[t1] = t0
-							// @loc core.hydro:5857
+							// @loc core.hydro:5939
 							t0 := r_s1
 							t0 += 544
 							mem64[stack + frame.e0] = t0
@@ -27364,22 +27898,22 @@ struct JsFinRegData, layout=c
 							t0 += t1
 							mem64[stack + frame.e0] = t0
 							a0 := r_s0
-							addr @t0, _hstr_26336
+							addr @t0, _hstr_26807
 							a1 := t0
 							invoke str_intern_cstr
 							t0 := r0
 							t1 = mem64[stack + frame.e0]
 							mem64[t1] = t0
-							// @loc core.hydro:5858
+							// @loc core.hydro:5940
 							t0 = mem64[r_s1 + 416]
 							if t0 == 0 then
-								goto .L933
+								goto .L956
 							end
 							t0 = mem64[r_s1 + 424]
 							if t0 == 0 then
-								goto .L933
+								goto .L956
 							end
-							// @loc core.hydro:5859
+							// @loc core.hydro:5941
 							t0 := r_s0
 							mem64[stack + frame.e0] = t0
 							t0 = 1
@@ -27388,14 +27922,14 @@ struct JsFinRegData, layout=c
 							mem64[stack + frame.e2] = t0
 							if t0 == 0 then
 								movi @t0, 18444773748872577024
-								goto .L934
+								goto .L957
 							end
 							t0 = mem64[stack + frame.e2]
 							movi @t1, 281474976710655
 							t0 &= t1
 							movi @t1, 18445336698825998336
 							t0 |= t1
-							.L934:
+							.L957:
 							mem64[stack + frame.e2] = t0
 							a3 = 7
 							a0 = mem64[stack + frame.e0]
@@ -27404,9 +27938,9 @@ struct JsFinRegData, layout=c
 							invoke shape_transition
 							t0:32 := r0:32
 							r_s2 := t0
-							// @loc core.hydro:5860
+							// @loc core.hydro:5942
 							if r_s2 ~= 0 then
-								// @loc core.hydro:5861
+								// @loc core.hydro:5943
 								t0 := r_s0
 								mem64[stack + frame.e0] = t0
 								t0 := r_s2
@@ -27415,14 +27949,14 @@ struct JsFinRegData, layout=c
 								mem64[stack + frame.e2] = t0
 								if t0 == 0 then
 									movi @t0, 18444773748872577024
-									goto .L935
+									goto .L958
 								end
 								t0 = mem64[stack + frame.e2]
 								movi @t1, 281474976710655
 								t0 &= t1
 								movi @t1, 18445336698825998336
 								t0 |= t1
-								.L935:
+								.L958:
 								mem64[stack + frame.e2] = t0
 								a3 = 7
 								a0 = mem64[stack + frame.e0]
@@ -27432,30 +27966,30 @@ struct JsFinRegData, layout=c
 								t0:32 := r0:32
 								mem32[r_s1 + 608] = t0
 							end
-							.L933:
-							// @loc core.hydro:5866
+							.L956:
+							// @loc core.hydro:5948
 							a0 := r_s0
 							a1 = 1024
 							invoke raw_alloc_no_gc
 							t0 := r0
 							r_s3 := t0
-							// @loc core.hydro:5867
+							// @loc core.hydro:5949
 							t0 := r_s3
 							if t0 ~= 0 then
-								// @loc core.hydro:5868
+								// @loc core.hydro:5950
 								r_s4 = 1
-								// @loc core.hydro:5869
+								// @loc core.hydro:5951
 								t0 = 0
 								r_s1 := t0
-								.L936:
+								.L959:
 								if r_s1 >=u 128 then
-									goto .L938
+									goto .L961
 								end
-								// @loc core.hydro:5870
+								// @loc core.hydro:5952
 								t0 := r_s1
 								t0 = zext8(t0)
 								mem8[stack + frame.l15] = t0
-								// @loc core.hydro:5871
+								// @loc core.hydro:5953
 								a0 := r_s0
 								addr_stack @t0, frame.l15
 								a1 := t0
@@ -27463,27 +27997,27 @@ struct JsFinRegData, layout=c
 								invoke str_new_latin1
 								t0 := r0
 								r_s2 := t0
-								// @loc core.hydro:5872
+								// @loc core.hydro:5954
 								t0 := r_s2
 								if t0 == 0 then
-									// @loc core.hydro:5873
+									// @loc core.hydro:5955
 									r_s4 = 0
-									// @loc core.hydro:5874
-									goto .L938
+									// @loc core.hydro:5956
+									goto .L961
 								end
-								// @loc core.hydro:5876
+								// @loc core.hydro:5958
 								a0 := r_s0
 								a1 := r_s2
 								invoke str_intern
 								t0 := r0
 								mem64[r_s3 + r_s1 * 8] = t0
-								.L937:
+								.L960:
 								r_s1 += 1
-								goto .L936
-								.L938:
-								// @loc core.hydro:5878
+								goto .L959
+								.L961:
+								// @loc core.hydro:5960
 								if r_s4 ~= 0 then
-									// @loc core.hydro:5879
+									// @loc core.hydro:5961
 									t0 = mem64[r_s0 + 680]
 									t0 += 160
 									t1 := t0
@@ -27491,33 +28025,33 @@ struct JsFinRegData, layout=c
 									mem64[t1] = t0
 								end
 							end
-							// @loc core.hydro:5882
+							// @loc core.hydro:5964
 							t0 = mem64[r_s0 + 680]
 							t0 += 824
 							t1 := t0
 							movi @t0, 3145728
 							mem64[t1] = t0
-							// @loc core.hydro:5884
+							// @loc core.hydro:5966
 							t0 = 0
 							mem32[r_s0 + 88] = t0
-							// @loc core.hydro:5885
+							// @loc core.hydro:5967
 							t0 = mem32[r_s0 + 92]
 							if t0 ~= 0 then
-								// @loc core.hydro:5886
+								// @loc core.hydro:5968
 								r0 = 4
-								goto .L926
+								goto .L949
 							end
-							// @loc core.hydro:5888
+							// @loc core.hydro:5970
 							r0 = 0
-							.L926:
+							.L949:
 						end
 						ret
 					end
 
-				// @hydro-local raw_free_sized vm *VmState core.hydro 5891 1 0 0 8 7
-				// @hydro-local raw_free_sized ptr *u8 core.hydro 5891 1 1 0 8 7
-				// @hydro-local raw_free_sized _sz u64 core.hydro 5891 0 0 0 8 3
-				// @loc core.hydro:5891
+				// @hydro-local raw_free_sized vm *VmState core.hydro 5973 1 0 0 8 7
+				// @hydro-local raw_free_sized ptr *u8 core.hydro 5973 1 1 0 8 7
+				// @hydro-local raw_free_sized _sz u64 core.hydro 5973 0 0 0 8 3
+				// @loc core.hydro:5973
 				align 4
 				raw_free_sized:
 					do
@@ -27529,17 +28063,17 @@ struct JsFinRegData, layout=c
 							r_s0 := a0
 							r_s1 := a1
 							mem64[stack + frame.l2] = a2
-							// @loc core.hydro:5892
+							// @loc core.hydro:5974
 							a0 := r_s0
 							a1 := r_s1
 							invoke raw_free
-							.L939:
+							.L962:
 						end
 						ret
 					end
 
-				// @hydro-local core_get_re_cfg vm *VmState core.hydro 5895 2 0 0 8 7
-				// @loc core.hydro:5895
+				// @hydro-local core_get_re_cfg vm *VmState core.hydro 5977 2 0 0 8 7
+				// @loc core.hydro:5977
 				align 4
 				core_get_re_cfg:
 					do
@@ -27547,21 +28081,21 @@ struct JsFinRegData, layout=c
 						let r0 @ abi.ret0, r1 @ abi.ret1
 						let t0 @ abi.t0, t1 @ abi.t1
 						let r_s5 @ abi.arg0
-						// @loc core.hydro:5896
+						// @loc core.hydro:5978
 						t0 = mem64[r_s5 + 672]
 						r0 := t0
-						.L940:
+						.L963:
 						ret
 					end
 
-				// @hydro-local core_register_jit_regex vm *VmState core.hydro 5899 1 2 0 8 7
-				// @hydro-local core_register_jit_regex rx_ptr u64 core.hydro 5899 1 3 0 8 7
-				// @hydro-local core_register_jit_regex map_sz u64 core.hydro 5899 1 4 0 8 7
-				// @hydro-local core_register_jit_regex ts *TimerState core.hydro 5901 1 0 0 8 6
-				// @hydro-local core_register_jit_regex ncap u32 core.hydro 5904 1 1 0 4 6
-				// @hydro-local core_register_jit_regex np *u64 core.hydro 5906 1 2 0 8 6
-				// @hydro-local core_register_jit_regex idx u64 core.hydro 5911 1 1 0 8 6
-				// @loc core.hydro:5899
+				// @hydro-local core_register_jit_regex vm *VmState core.hydro 5981 1 2 0 8 7
+				// @hydro-local core_register_jit_regex rx_ptr u64 core.hydro 5981 1 3 0 8 7
+				// @hydro-local core_register_jit_regex map_sz u64 core.hydro 5981 1 4 0 8 7
+				// @hydro-local core_register_jit_regex ts *TimerState core.hydro 5983 1 0 0 8 6
+				// @hydro-local core_register_jit_regex ncap u32 core.hydro 5986 1 1 0 4 6
+				// @hydro-local core_register_jit_regex np *u64 core.hydro 5988 1 2 0 8 6
+				// @hydro-local core_register_jit_regex idx u64 core.hydro 5993 1 1 0 8 6
+				// @loc core.hydro:5981
 				align 4
 				core_register_jit_regex:
 					do
@@ -27573,38 +28107,38 @@ struct JsFinRegData, layout=c
 							r_s2 := a0
 							r_s3 := a1
 							r_s4 := a2
-							// @loc core.hydro:5900
+							// @loc core.hydro:5982
 							if r_s3 == 0 then
-								goto .L943
+								goto .L966
 							end
 							if r_s4 ~= 0 then
-								goto .L942
+								goto .L965
 							end
-							.L943:
-							goto .L941
-							.L942:
-							// @loc core.hydro:5901
+							.L966:
+							goto .L964
+							.L965:
+							// @loc core.hydro:5983
 							t0 = mem64[r_s2 + 680]
 							r_s0 := t0
-							// @loc core.hydro:5902
+							// @loc core.hydro:5984
 							t0 := r_s0
 							if t0 == 0 then
-								goto .L941
+								goto .L964
 							end
-							// @loc core.hydro:5903
+							// @loc core.hydro:5985
 							t0 = mem32[r_s0 + 912]
 							t1 = mem32[r_s0 + 916]
 							if t0 >=u t1 then
-								// @loc core.hydro:5904
+								// @loc core.hydro:5986
 								r_s1 = 16
-								// @loc core.hydro:5905
+								// @loc core.hydro:5987
 								t0 = mem32[r_s0 + 916]
 								if t0 >u 0 then
 									t0 = mem32[r_s0 + 916]
 									t0:32 <<= 1
 									r_s1 := t0
 								end
-								// @loc core.hydro:5906
+								// @loc core.hydro:5988
 								a0 := r_s2
 								t0 = mem64[r_s0 + 904]
 								a1 := t0
@@ -27617,23 +28151,23 @@ struct JsFinRegData, layout=c
 								invoke raw_realloc_no_gc
 								t0 := r0
 								r_s2 := t0
-								// @loc core.hydro:5907
+								// @loc core.hydro:5989
 								t0 := r_s2
 								if t0 == 0 then
-									goto .L941
+									goto .L964
 								end
-								// @loc core.hydro:5908
+								// @loc core.hydro:5990
 								t0 := r_s2
 								mem64[r_s0 + 904] = t0
-								// @loc core.hydro:5909
+								// @loc core.hydro:5991
 								t0 := r_s1
 								mem32[r_s0 + 916] = t0
 							end
-							// @loc core.hydro:5911
+							// @loc core.hydro:5993
 							t0 = mem32[r_s0 + 912]
 							t0 <<= 1
 							r_s1 := t0
-							// @loc core.hydro:5912
+							// @loc core.hydro:5994
 							t0 = mem64[r_s0 + 904]
 							mem64[stack + frame.e0] = t0
 							t0 := r_s1
@@ -27643,7 +28177,7 @@ struct JsFinRegData, layout=c
 							t1 := t0
 							t0 := r_s3
 							mem64[t1] = t0
-							// @loc core.hydro:5913
+							// @loc core.hydro:5995
 							t0 = mem64[r_s0 + 904]
 							mem64[stack + frame.e0] = t0
 							t0 := r_s1
@@ -27654,21 +28188,21 @@ struct JsFinRegData, layout=c
 							t1 := t0
 							t0 := r_s4
 							mem64[t1] = t0
-							// @loc core.hydro:5914
+							// @loc core.hydro:5996
 							t0 = mem32[r_s0 + 912]
 							t0:32 += 1
 							mem32[r_s0 + 912] = t0
-							.L941:
+							.L964:
 						end
 						ret
 					end
 
-				// @hydro-local core_register_jit_proto vm *VmState core.hydro 5917 1 2 0 8 7
-				// @hydro-local core_register_jit_proto pr *JsProto core.hydro 5917 1 3 0 8 7
-				// @hydro-local core_register_jit_proto ts *TimerState core.hydro 5918 1 0 0 8 6
-				// @hydro-local core_register_jit_proto ncap u32 core.hydro 5923 1 1 0 4 6
-				// @hydro-local core_register_jit_proto np **JsProto core.hydro 5927 1 2 0 8 6
-				// @loc core.hydro:5917
+				// @hydro-local core_register_jit_proto vm *VmState core.hydro 5999 1 2 0 8 7
+				// @hydro-local core_register_jit_proto pr *JsProto core.hydro 5999 1 3 0 8 7
+				// @hydro-local core_register_jit_proto ts *TimerState core.hydro 6000 1 0 0 8 6
+				// @hydro-local core_register_jit_proto ncap u32 core.hydro 6005 1 1 0 4 6
+				// @hydro-local core_register_jit_proto np **JsProto core.hydro 6009 1 2 0 8 6
+				// @loc core.hydro:5999
 				align 4
 				core_register_jit_proto:
 					do
@@ -27679,37 +28213,37 @@ struct JsFinRegData, layout=c
 						frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(e0: u64), align 16
 							r_s2 := a0
 							r_s3 := a1
-							// @loc core.hydro:5918
+							// @loc core.hydro:6000
 							t0 = mem64[r_s2 + 680]
 							r_s0 := t0
-							// @loc core.hydro:5919
+							// @loc core.hydro:6001
 							t0 := r_s0
 							if t0 == 0 then
-								goto .L946
+								goto .L969
 							end
 							t0 := r_s3
 							if t0 ~= 0 then
-								goto .L945
+								goto .L968
 							end
-							.L946:
-							// @loc core.hydro:5920
-							goto .L944
-							.L945:
-							// @loc core.hydro:5922
+							.L969:
+							// @loc core.hydro:6002
+							goto .L967
+							.L968:
+							// @loc core.hydro:6004
 							t0 = mem32[r_s0 + 640]
 							t1 = mem32[r_s0 + 644]
 							if t0 >=u t1 then
-								// @loc core.hydro:5923
+								// @loc core.hydro:6005
 								r_s1 = 32
-								// @loc core.hydro:5924
+								// @loc core.hydro:6006
 								t0 = mem32[r_s0 + 644]
 								if t0 >u 0 then
-									// @loc core.hydro:5925
+									// @loc core.hydro:6007
 									t0 = mem32[r_s0 + 644]
 									t0:32 <<= 1
 									r_s1 := t0
 								end
-								// @loc core.hydro:5927
+								// @loc core.hydro:6009
 								a0 := r_s2
 								t0 = mem64[r_s0 + 632]
 								a1 := t0
@@ -27722,20 +28256,20 @@ struct JsFinRegData, layout=c
 								invoke raw_realloc_no_gc
 								t0 := r0
 								r_s2 := t0
-								// @loc core.hydro:5928
+								// @loc core.hydro:6010
 								t0 := r_s2
 								if t0 == 0 then
-									// @loc core.hydro:5929
-									goto .L944
+									// @loc core.hydro:6011
+									goto .L967
 								end
-								// @loc core.hydro:5931
+								// @loc core.hydro:6013
 								t0 := r_s2
 								mem64[r_s0 + 632] = t0
-								// @loc core.hydro:5932
+								// @loc core.hydro:6014
 								t0 := r_s1
 								mem32[r_s0 + 644] = t0
 							end
-							// @loc core.hydro:5934
+							// @loc core.hydro:6016
 							t0 = mem64[r_s0 + 632]
 							mem64[stack + frame.e0] = t0
 							t0 = mem32[r_s0 + 640]
@@ -27745,17 +28279,17 @@ struct JsFinRegData, layout=c
 							t1 := t0
 							t0 := r_s3
 							mem64[t1] = t0
-							// @loc core.hydro:5935
+							// @loc core.hydro:6017
 							t0 = mem32[r_s0 + 640]
 							t0:32 += 1
 							mem32[r_s0 + 640] = t0
-							.L944:
+							.L967:
 						end
 						ret
 					end
 
-				// @hydro-local core_inc_shared_ab vm *VmState core.hydro 5938 2 0 0 8 7
-				// @loc core.hydro:5938
+				// @hydro-local core_inc_shared_ab vm *VmState core.hydro 6020 2 0 0 8 7
+				// @loc core.hydro:6020
 				align 4
 				core_inc_shared_ab:
 					do
@@ -27764,10 +28298,10 @@ struct JsFinRegData, layout=c
 						let t0 @ abi.t0, t1 @ abi.t1
 						let r_s5 @ abi.arg0
 						frame locals(e0: u64), align 16
-							// @loc core.hydro:5939
+							// @loc core.hydro:6021
 							t0 = mem64[r_s5 + 680]
 							if t0 ~= 0 then
-								// @loc core.hydro:5940
+								// @loc core.hydro:6022
 								t0 = mem64[r_s5 + 680]
 								t0 += 648
 								mem64[stack + frame.e0] = t0
@@ -27776,19 +28310,19 @@ struct JsFinRegData, layout=c
 								t1 = mem64[stack + frame.e0]
 								mem32[t1] = t0
 							end
-							.L947:
+							.L970:
 						end
 						ret
 					end
 
-				// @hydro-local core_retire_jit_code vm *VmState core.hydro 5944 1 2 0 8 7
-				// @hydro-local core_retire_jit_code rx_ptr *u8 core.hydro 5944 1 3 0 8 7
-				// @hydro-local core_retire_jit_code map_sz u64 core.hydro 5944 1 4 0 8 7
-				// @hydro-local core_retire_jit_code ts *TimerState core.hydro 5946 1 0 0 8 6
-				// @hydro-local core_retire_jit_code ncap u32 core.hydro 5949 1 1 0 4 6
-				// @hydro-local core_retire_jit_code np *u64 core.hydro 5951 1 2 0 8 6
-				// @hydro-local core_retire_jit_code idx u64 core.hydro 5956 1 1 0 8 6
-				// @loc core.hydro:5944
+				// @hydro-local core_retire_jit_code vm *VmState core.hydro 6026 1 2 0 8 7
+				// @hydro-local core_retire_jit_code rx_ptr *u8 core.hydro 6026 1 3 0 8 7
+				// @hydro-local core_retire_jit_code map_sz u64 core.hydro 6026 1 4 0 8 7
+				// @hydro-local core_retire_jit_code ts *TimerState core.hydro 6028 1 0 0 8 6
+				// @hydro-local core_retire_jit_code ncap u32 core.hydro 6031 1 1 0 4 6
+				// @hydro-local core_retire_jit_code np *u64 core.hydro 6033 1 2 0 8 6
+				// @hydro-local core_retire_jit_code idx u64 core.hydro 6038 1 1 0 8 6
+				// @loc core.hydro:6026
 				align 4
 				core_retire_jit_code:
 					do
@@ -27800,39 +28334,39 @@ struct JsFinRegData, layout=c
 							r_s2 := a0
 							r_s3 := a1
 							r_s4 := a2
-							// @loc core.hydro:5945
+							// @loc core.hydro:6027
 							t0 := r_s3
 							if t0 == 0 then
-								goto .L950
+								goto .L973
 							end
 							if r_s4 ~= 0 then
-								goto .L949
+								goto .L972
 							end
-							.L950:
-							goto .L948
-							.L949:
-							// @loc core.hydro:5946
+							.L973:
+							goto .L971
+							.L972:
+							// @loc core.hydro:6028
 							t0 = mem64[r_s2 + 680]
 							r_s0 := t0
-							// @loc core.hydro:5947
+							// @loc core.hydro:6029
 							t0 := r_s0
 							if t0 == 0 then
-								goto .L948
+								goto .L971
 							end
-							// @loc core.hydro:5948
+							// @loc core.hydro:6030
 							t0 = mem32[r_s0 + 896]
 							t1 = mem32[r_s0 + 900]
 							if t0 >=u t1 then
-								// @loc core.hydro:5949
+								// @loc core.hydro:6031
 								r_s1 = 16
-								// @loc core.hydro:5950
+								// @loc core.hydro:6032
 								t0 = mem32[r_s0 + 900]
 								if t0 >u 0 then
 									t0 = mem32[r_s0 + 900]
 									t0:32 <<= 1
 									r_s1 := t0
 								end
-								// @loc core.hydro:5951
+								// @loc core.hydro:6033
 								a0 := r_s2
 								t0 = mem64[r_s0 + 888]
 								a1 := t0
@@ -27845,23 +28379,23 @@ struct JsFinRegData, layout=c
 								invoke raw_realloc_no_gc
 								t0 := r0
 								r_s2 := t0
-								// @loc core.hydro:5952
+								// @loc core.hydro:6034
 								t0 := r_s2
 								if t0 == 0 then
-									goto .L948
+									goto .L971
 								end
-								// @loc core.hydro:5953
+								// @loc core.hydro:6035
 								t0 := r_s2
 								mem64[r_s0 + 888] = t0
-								// @loc core.hydro:5954
+								// @loc core.hydro:6036
 								t0 := r_s1
 								mem32[r_s0 + 900] = t0
 							end
-							// @loc core.hydro:5956
+							// @loc core.hydro:6038
 							t0 = mem32[r_s0 + 896]
 							t0 <<= 1
 							r_s1 := t0
-							// @loc core.hydro:5957
+							// @loc core.hydro:6039
 							t0 = mem64[r_s0 + 888]
 							mem64[stack + frame.e0] = t0
 							t0 := r_s1
@@ -27872,7 +28406,7 @@ struct JsFinRegData, layout=c
 							t0 := r_s3
 							t1 = mem64[stack + frame.e0]
 							mem64[t1] = t0
-							// @loc core.hydro:5958
+							// @loc core.hydro:6040
 							t0 = mem64[r_s0 + 888]
 							mem64[stack + frame.e0] = t0
 							t0 := r_s1
@@ -27883,25 +28417,25 @@ struct JsFinRegData, layout=c
 							t1 := t0
 							t0 := r_s4
 							mem64[t1] = t0
-							// @loc core.hydro:5959
+							// @loc core.hydro:6041
 							t0 = mem32[r_s0 + 896]
 							t0:32 += 1
 							mem32[r_s0 + 896] = t0
-							.L948:
+							.L971:
 						end
 						ret
 					end
 
-				// @hydro-local core_sweep_retired_jit vm *VmState core.hydro 5962 1 0 0 8 7
-				// @hydro-local core_sweep_retired_jit ts *TimerState core.hydro 5963 1 1 0 8 6
-				// @hydro-local core_sweep_retired_jit jt *u64 core.hydro 5969 1 0 0 8 6
-				// @hydro-local core_sweep_retired_jit free_fn u64 core.hydro 5970 1 4 0 8 6
-				// @hydro-local core_sweep_retired_jit jctx u64 core.hydro 5971 0 0 16 8 2
-				// @hydro-local core_sweep_retired_jit i u64 core.hydro 5973 1 0 0 8 4
-				// @hydro-local core_sweep_retired_jit rx u64 core.hydro 5974 1 2 0 8 6
-				// @hydro-local core_sweep_retired_jit sz u64 core.hydro 5975 1 3 0 8 6
-				// @hydro-local core_sweep_retired_jit _ u64 core.hydro 5977 1 2 0 8 6
-				// @loc core.hydro:5962
+				// @hydro-local core_sweep_retired_jit vm *VmState core.hydro 6044 1 0 0 8 7
+				// @hydro-local core_sweep_retired_jit ts *TimerState core.hydro 6045 1 1 0 8 6
+				// @hydro-local core_sweep_retired_jit jt *u64 core.hydro 6051 1 0 0 8 6
+				// @hydro-local core_sweep_retired_jit free_fn u64 core.hydro 6052 1 4 0 8 6
+				// @hydro-local core_sweep_retired_jit jctx u64 core.hydro 6053 0 0 16 8 2
+				// @hydro-local core_sweep_retired_jit i u64 core.hydro 6055 1 0 0 8 4
+				// @hydro-local core_sweep_retired_jit rx u64 core.hydro 6056 1 2 0 8 6
+				// @hydro-local core_sweep_retired_jit sz u64 core.hydro 6057 1 3 0 8 6
+				// @hydro-local core_sweep_retired_jit _ u64 core.hydro 6059 1 2 0 8 6
+				// @loc core.hydro:6044
 				align 4
 				core_sweep_retired_jit:
 					do
@@ -27911,56 +28445,56 @@ struct JsFinRegData, layout=c
 						let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
 						frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, l4: u64), align 16
 							r_s0 := a0
-							// @loc core.hydro:5963
+							// @loc core.hydro:6045
 							t0 = mem64[r_s0 + 680]
 							r_s1 := t0
-							// @loc core.hydro:5964
+							// @loc core.hydro:6046
 							t0 := r_s1
 							if t0 == 0 then
-								goto .L953
+								goto .L976
 							end
 							t0 = mem32[r_s1 + 896]
 							if t0 == 0 then
-								goto .L953
+								goto .L976
 							end
 							t0 = mem64[r_s1 + 888]
 							if t0 ~= 0 then
-								goto .L952
+								goto .L975
 							end
-							.L953:
-							goto .L951
-							.L952:
-							// @loc core.hydro:5965
+							.L976:
+							goto .L974
+							.L975:
+							// @loc core.hydro:6047
 							t0 = mem64[r_s0 + 720]
 							if t0 == 0 then
-								// @loc core.hydro:5966
+								// @loc core.hydro:6048
 								t0 = 0
 								mem32[r_s1 + 896] = t0
-								// @loc core.hydro:5967
-								goto .L951
+								// @loc core.hydro:6049
+								goto .L974
 							end
-							// @loc core.hydro:5969
+							// @loc core.hydro:6051
 							t0 = mem64[r_s0 + 720]
 							r_s0 := t0
-							// @loc core.hydro:5970
+							// @loc core.hydro:6052
 							t0 = mem64[r_s0 + 8]
 							r_s4 := t0
-							// @loc core.hydro:5971
+							// @loc core.hydro:6053
 							t0 = mem64[r_s0 + 16]
 							mem64[stack + frame.l4] = t0
-							// @loc core.hydro:5972
+							// @loc core.hydro:6054
 							if r_s4 ~= 0 then
-								// @loc core.hydro:5973
+								// @loc core.hydro:6055
 								t0 = 0
 								r_s0 := t0
 								t0 = mem32[r_s1 + 896]
 								mem64[stack + frame.e0] = t0
-								.L954:
+								.L977:
 								t1 = mem64[stack + frame.e0]
 								if r_s0 >=u t1 then
-									goto .L956
+									goto .L979
 								end
-								// @loc core.hydro:5974
+								// @loc core.hydro:6056
 								t0 = mem64[r_s1 + 888]
 								mem64[stack + frame.e1] = t0
 								t0 := r_s0
@@ -27970,7 +28504,7 @@ struct JsFinRegData, layout=c
 								t0 += t1
 								t0 = mem64[t0]
 								r_s2 := t0
-								// @loc core.hydro:5975
+								// @loc core.hydro:6057
 								t0 = mem64[r_s1 + 888]
 								mem64[stack + frame.e1] = t0
 								t0 := r_s0
@@ -27981,14 +28515,14 @@ struct JsFinRegData, layout=c
 								t0 += t1
 								t0 = mem64[t0]
 								r_s3 := t0
-								// @loc core.hydro:5976
+								// @loc core.hydro:6058
 								if r_s2 == 0 then
-									goto .L957
+									goto .L980
 								end
 								if r_s3 == 0 then
-									goto .L957
+									goto .L980
 								end
-								// @loc core.hydro:5977
+								// @loc core.hydro:6059
 								a0 := r_s4
 								a1 = mem64[stack + frame.l4]
 								a2 := r_s2
@@ -27996,53 +28530,53 @@ struct JsFinRegData, layout=c
 								invoke rt.call3
 								t0 := r0
 								r_s2 := t0
-								.L957:
-								.L955:
+								.L980:
+								.L978:
 								r_s0 += 1
-								goto .L954
-								.L956:
+								goto .L977
+								.L979:
 							end
-							// @loc core.hydro:5981
+							// @loc core.hydro:6063
 							t0 = 0
 							mem32[r_s1 + 896] = t0
-							.L951:
+							.L974:
 						end
 						ret
 					end
 
-				// @hydro-local core_destroy vm *VmState core.hydro 5984 1 0 0 8 7
-				// @hydro-local core_destroy cur *GcHeader core.hydro 5988 1 1 0 8 6
-				// @hydro-local core_destroy last *GcHeader core.hydro 5989 1 2 0 8 6
-				// @hydro-local core_destroy jt *u64 core.hydro 6002 1 1 0 8 6
-				// @hydro-local core_destroy free_fn u64 core.hydro 6003 1 4 0 8 6
-				// @hydro-local core_destroy jctx u64 core.hydro 6004 0 0 16 8 2
-				// @hydro-local core_destroy ts *TimerState core.hydro 6006 1 3 0 8 6
-				// @hydro-local core_destroy ts_ok bool core.hydro 6007 0 0 24 1 2
-				// @hydro-local core_destroy protos_scan bool core.hydro 6008 0 0 32 1 2
-				// @hydro-local core_destroy jpi u64 core.hydro 6010 1 2 0 8 4
-				// @hydro-local core_destroy pr *JsProto core.hydro 6011 1 1 0 8 6
-				// @hydro-local core_destroy _ u64 core.hydro 6013 0 0 40 8 2
-				// @hydro-local core_destroy regex_scan bool core.hydro 6023 0 0 48 1 2
-				// @hydro-local core_destroy ri u64 core.hydro 6025 1 1 0 8 4
-				// @hydro-local core_destroy rx u64 core.hydro 6026 1 2 0 8 6
-				// @hydro-local core_destroy sz u64 core.hydro 6027 0 0 56 8 2
-				// @hydro-local core_destroy _ u64 core.hydro 6029 1 2 0 8 6
-				// @hydro-local core_destroy hdr *GcHeader core.hydro 6038 1 1 0 8 6
-				// @hydro-local core_destroy pr *JsProto core.hydro 6041 1 2 0 8 6
-				// @hydro-local core_destroy _ u64 core.hydro 6043 0 0 64 8 2
-				// @hydro-local core_destroy rre *_ReData core.hydro 6049 1 2 0 8 6
-				// @hydro-local core_destroy _ u64 core.hydro 6051 0 0 72 8 2
-				// @hydro-local core_destroy ab_hdr *GcHeader core.hydro 6068 1 1 0 8 6
-				// @hydro-local core_destroy ab *JsArrayBufData core.hydro 6071 1 2 0 8 6
-				// @hydro-local core_destroy ts *TimerState core.hydro 6082 1 4 0 8 6
-				// @hydro-local core_destroy ah *AgentHooks core.hydro 6083 1 3 0 8 6
-				// @hydro-local core_destroy i u64 core.hydro 6085 1 2 0 8 4
-				// @hydro-local core_destroy aw *AsyncWaiter core.hydro 6086 1 1 0 8 6
-				// @hydro-local core_destroy _ u64 core.hydro 6088 0 0 80 8 2
-				// @hydro-local core_destroy seg *HeapSegment core.hydro 6099 1 1 0 8 6
-				// @hydro-local core_destroy nx *HeapSegment core.hydro 6101 1 2 0 8 6
-				// @hydro-local core_destroy _ u64 core.hydro 6103 1 3 0 8 6
-				// @loc core.hydro:5984
+				// @hydro-local core_destroy vm *VmState core.hydro 6066 1 0 0 8 7
+				// @hydro-local core_destroy cur *GcHeader core.hydro 6070 1 1 0 8 6
+				// @hydro-local core_destroy last *GcHeader core.hydro 6071 1 2 0 8 6
+				// @hydro-local core_destroy jt *u64 core.hydro 6084 1 1 0 8 6
+				// @hydro-local core_destroy free_fn u64 core.hydro 6085 1 4 0 8 6
+				// @hydro-local core_destroy jctx u64 core.hydro 6086 0 0 16 8 2
+				// @hydro-local core_destroy ts *TimerState core.hydro 6088 1 3 0 8 6
+				// @hydro-local core_destroy ts_ok bool core.hydro 6089 0 0 24 1 2
+				// @hydro-local core_destroy protos_scan bool core.hydro 6090 0 0 32 1 2
+				// @hydro-local core_destroy jpi u64 core.hydro 6092 1 2 0 8 4
+				// @hydro-local core_destroy pr *JsProto core.hydro 6093 1 1 0 8 6
+				// @hydro-local core_destroy _ u64 core.hydro 6095 0 0 40 8 2
+				// @hydro-local core_destroy regex_scan bool core.hydro 6105 0 0 48 1 2
+				// @hydro-local core_destroy ri u64 core.hydro 6107 1 1 0 8 4
+				// @hydro-local core_destroy rx u64 core.hydro 6108 1 2 0 8 6
+				// @hydro-local core_destroy sz u64 core.hydro 6109 0 0 56 8 2
+				// @hydro-local core_destroy _ u64 core.hydro 6111 1 2 0 8 6
+				// @hydro-local core_destroy hdr *GcHeader core.hydro 6120 1 1 0 8 6
+				// @hydro-local core_destroy pr *JsProto core.hydro 6123 1 2 0 8 6
+				// @hydro-local core_destroy _ u64 core.hydro 6125 0 0 64 8 2
+				// @hydro-local core_destroy rre *_ReData core.hydro 6131 1 2 0 8 6
+				// @hydro-local core_destroy _ u64 core.hydro 6133 0 0 72 8 2
+				// @hydro-local core_destroy ab_hdr *GcHeader core.hydro 6150 1 1 0 8 6
+				// @hydro-local core_destroy ab *JsArrayBufData core.hydro 6153 1 2 0 8 6
+				// @hydro-local core_destroy ts *TimerState core.hydro 6164 1 4 0 8 6
+				// @hydro-local core_destroy ah *AgentHooks core.hydro 6165 1 3 0 8 6
+				// @hydro-local core_destroy i u64 core.hydro 6167 1 2 0 8 4
+				// @hydro-local core_destroy aw *AsyncWaiter core.hydro 6168 1 1 0 8 6
+				// @hydro-local core_destroy _ u64 core.hydro 6170 0 0 80 8 2
+				// @hydro-local core_destroy seg *HeapSegment core.hydro 6181 1 1 0 8 6
+				// @hydro-local core_destroy nx *HeapSegment core.hydro 6183 1 2 0 8 6
+				// @hydro-local core_destroy _ u64 core.hydro 6185 1 3 0 8 6
+				// @loc core.hydro:6066
 				align 4
 				core_destroy:
 					do
@@ -28052,41 +28586,41 @@ struct JsFinRegData, layout=c
 						let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
 						frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, l5: u64, l7: u64, l8: u64, l11: u64, l12: u64, l15: u64, l19: u64, l21: u64, l28: u64), align 16
 							r_s0 := a0
-							// @loc core.hydro:5986
+							// @loc core.hydro:6068
 							t0 = mem64[r_s0 + 680]
 							if t0 == 0 then
-								goto .L959
+								goto .L982
 							end
 							t0 = mem64[r_s0 + 680]
 							t0 = mem64[t0 + 800]
 							if t0 == 0 then
-								goto .L959
+								goto .L982
 							end
-							// @loc core.hydro:5987
+							// @loc core.hydro:6069
 							t0 = mem64[r_s0 + 680]
 							t0 = mem32[t0 + 648]
 							if t0 ~= 0 then
-								goto .L961
+								goto .L984
 							end
 							t0 = mem64[r_s0 + 680]
 							t0 = mem64[t0 + 632]
 							if t0 ~= 0 then
-								goto .L962
+								goto .L985
 							end
 							t0 = mem64[r_s0 + 720]
 							if t0 ~= 0 then
-								goto .L961
+								goto .L984
 							end
-							.L962:
+							.L985:
 							t0 = mem64[r_s0 + 680]
 							t0 = mem32[t0 + 792]
 							if t0 == 0 then
-								goto .L960
+								goto .L983
 							end
 							t0 = mem64[r_s0 + 680]
 							t0 = mem64[t0 + 904]
 							if t0 == 0 then
-								goto .L963
+								goto .L986
 							end
 							t0 = mem64[r_s0 + 680]
 							t0 = mem32[t0 + 912]
@@ -28096,66 +28630,66 @@ struct JsFinRegData, layout=c
 							t1 := t0
 							t0 = mem64[stack + frame.e0]
 							if t0 >=u t1 then
-								goto .L960
+								goto .L983
 							end
-							.L963:
-							.L961:
-							// @loc core.hydro:5988
+							.L986:
+							.L984:
+							// @loc core.hydro:6070
 							t0 = mem64[r_s0 + 680]
 							t0 = mem64[t0 + 800]
 							r_s1 := t0
-							// @loc core.hydro:5989
+							// @loc core.hydro:6071
 							r_s2 := r_s1
-							// @loc core.hydro:5990
-							.L964:
+							// @loc core.hydro:6072
+							.L987:
 							t0 := r_s1
 							if t0 == 0 then
-								goto .L965
+								goto .L988
 							end
-							// @loc core.hydro:5991
+							// @loc core.hydro:6073
 							r_s2 := r_s1
-							// @loc core.hydro:5992
+							// @loc core.hydro:6074
 							t0 = mem64[r_s1]
 							r_s1 := t0
-							goto .L964
-							.L965:
-							// @loc core.hydro:5994
+							goto .L987
+							.L988:
+							// @loc core.hydro:6076
 							t0 = mem64[r_s0 + 72]
 							mem64[r_s2] = t0
-							// @loc core.hydro:5995
+							// @loc core.hydro:6077
 							t0 = mem64[r_s0 + 680]
 							t0 = mem64[t0 + 800]
 							mem64[r_s0 + 72] = t0
-							// @loc core.hydro:5996
+							// @loc core.hydro:6078
 							t0 = mem64[r_s0 + 680]
 							t0 += 800
 							mem64[stack + frame.e0] = t0
 							t0 = 0
 							t1 = mem64[stack + frame.e0]
 							mem64[t1] = t0
-							.L960:
-							.L959:
-							// @loc core.hydro:6000
+							.L983:
+							.L982:
+							// @loc core.hydro:6082
 							a0 := r_s0
 							invoke core_sweep_retired_jit
-							// @loc core.hydro:6001
+							// @loc core.hydro:6083
 							t0 = mem64[r_s0 + 720]
 							if t0 ~= 0 then
-								// @loc core.hydro:6002
+								// @loc core.hydro:6084
 								t0 = mem64[r_s0 + 720]
 								r_s1 := t0
-								// @loc core.hydro:6003
+								// @loc core.hydro:6085
 								t0 = mem64[r_s1 + 8]
 								r_s4 := t0
-								// @loc core.hydro:6004
+								// @loc core.hydro:6086
 								t0 = mem64[r_s1 + 16]
 								mem64[stack + frame.l5] = t0
-								// @loc core.hydro:6005
+								// @loc core.hydro:6087
 								if r_s4 ~= 0 then
-									// @loc core.hydro:6006
+									// @loc core.hydro:6088
 									t0 = mem64[r_s0 + 680]
 									r_s3 := t0
-									// @loc core.hydro:6007
+									// @loc core.hydro:6089
 									t0 := r_s3
 									t1 = 0
 									if_arch aarch64
@@ -28167,42 +28701,42 @@ struct JsFinRegData, layout=c
 										movzx @t0:32, r10b
 									end
 									mem64[stack + frame.l7] = t0
-									// @loc core.hydro:6008
+									// @loc core.hydro:6090
 									t0 = 0
 									mem64[stack + frame.l8] = t0
-									// @loc core.hydro:6009
+									// @loc core.hydro:6091
 									t0 = mem64[stack + frame.l7]
 									if t0 == 0 then
-										goto .L966
+										goto .L989
 									end
 									t0 = mem64[r_s3 + 632]
 									if t0 == 0 then
-										goto .L966
+										goto .L989
 									end
-									// @loc core.hydro:6010
+									// @loc core.hydro:6092
 									t0 = 0
 									r_s2 := t0
 									t0 = mem32[r_s3 + 640]
 									mem64[stack + frame.e0] = t0
-									.L967:
+									.L990:
 									t1 = mem64[stack + frame.e0]
 									if r_s2 >=u t1 then
-										goto .L969
+										goto .L992
 									end
-									// @loc core.hydro:6011
+									// @loc core.hydro:6093
 									t0 = mem64[r_s3 + 632]
 									t0 = mem64[t0 + r_s2 * 8]
 									r_s1 := t0
-									// @loc core.hydro:6012
+									// @loc core.hydro:6094
 									t0 := r_s1
 									if t0 == 0 then
-										goto .L970
+										goto .L993
 									end
 									t0 = mem64[r_s1 + 128]
 									if t0 == 0 then
-										goto .L970
+										goto .L993
 									end
-									// @loc core.hydro:6013
+									// @loc core.hydro:6095
 									a0 := r_s4
 									a1 = mem64[stack + frame.l5]
 									t0 = mem64[r_s1 + 128]
@@ -28212,57 +28746,57 @@ struct JsFinRegData, layout=c
 									invoke rt.call3
 									t0 := r0
 									mem64[stack + frame.l11] = t0
-									// @loc core.hydro:6014
+									// @loc core.hydro:6096
 									t0 = 0
 									mem64[r_s1 + 128] = t0
-									// @loc core.hydro:6015
+									// @loc core.hydro:6097
 									t0 = 0
 									mem64[r_s1 + 136] = t0
-									// @loc core.hydro:6016
+									// @loc core.hydro:6098
 									t0 = 0
 									mem64[r_s1 + 144] = t0
-									.L970:
-									.L968:
+									.L993:
+									.L991:
 									r_s2 += 1
-									goto .L967
-									.L969:
-									// @loc core.hydro:6019
+									goto .L990
+									.L992:
+									// @loc core.hydro:6101
 									t0 = 0
 									mem32[r_s3 + 640] = t0
-									goto .L971
-									.L966:
-									// @loc core.hydro:6021
+									goto .L994
+									.L989:
+									// @loc core.hydro:6103
 									t0 = 1
 									mem64[stack + frame.l8] = t0
-									.L971:
-									// @loc core.hydro:6023
+									.L994:
+									// @loc core.hydro:6105
 									t0 = 0
 									mem64[stack + frame.l12] = t0
-									// @loc core.hydro:6024
+									// @loc core.hydro:6106
 									t0 = mem64[stack + frame.l7]
 									if t0 == 0 then
-										goto .L972
+										goto .L995
 									end
 									t0 = mem64[r_s3 + 904]
 									if t0 == 0 then
-										goto .L972
+										goto .L995
 									end
 									t0 = mem32[r_s3 + 792]
 									t1 = mem32[r_s3 + 912]
 									if t0 >u t1 then
-										goto .L972
+										goto .L995
 									end
-									// @loc core.hydro:6025
+									// @loc core.hydro:6107
 									t0 = 0
 									r_s1 := t0
 									t0 = mem32[r_s3 + 912]
 									mem64[stack + frame.e0] = t0
-									.L973:
+									.L996:
 									t1 = mem64[stack + frame.e0]
 									if r_s1 >=u t1 then
-										goto .L975
+										goto .L998
 									end
-									// @loc core.hydro:6026
+									// @loc core.hydro:6108
 									t0 = mem64[r_s3 + 904]
 									mem64[stack + frame.e1] = t0
 									t0 := r_s1
@@ -28272,7 +28806,7 @@ struct JsFinRegData, layout=c
 									t0 += t1
 									t0 = mem64[t0]
 									r_s2 := t0
-									// @loc core.hydro:6027
+									// @loc core.hydro:6109
 									t0 = mem64[r_s3 + 904]
 									mem64[stack + frame.e1] = t0
 									t0 := r_s1
@@ -28283,15 +28817,15 @@ struct JsFinRegData, layout=c
 									t0 += t1
 									t0 = mem64[t0]
 									mem64[stack + frame.l15] = t0
-									// @loc core.hydro:6028
+									// @loc core.hydro:6110
 									if r_s2 == 0 then
-										goto .L976
+										goto .L999
 									end
 									t0 = mem64[stack + frame.l15]
 									if t0 == 0 then
-										goto .L976
+										goto .L999
 									end
-									// @loc core.hydro:6029
+									// @loc core.hydro:6111
 									a0 := r_s4
 									a1 = mem64[stack + frame.l5]
 									a2 := r_s2
@@ -28299,69 +28833,69 @@ struct JsFinRegData, layout=c
 									invoke rt.call3
 									t0 := r0
 									r_s2 := t0
-									.L976:
-									.L974:
+									.L999:
+									.L997:
 									r_s1 += 1
-									goto .L973
-									.L975:
-									// @loc core.hydro:6032
+									goto .L996
+									.L998:
+									// @loc core.hydro:6114
 									t0 = 0
 									mem32[r_s3 + 912] = t0
-									// @loc core.hydro:6033
+									// @loc core.hydro:6115
 									t0 = 0
 									mem32[r_s3 + 792] = t0
-									goto .L977
-									.L972:
-									// @loc core.hydro:6034
+									goto .L1000
+									.L995:
+									// @loc core.hydro:6116
 									t0 = mem64[stack + frame.l7]
 									if t0 == 0 then
-										goto .L979
+										goto .L1002
 									end
 									t0 = mem32[r_s3 + 792]
 									if t0 == 0 then
-										goto .L978
+										goto .L1001
 									end
-									.L979:
-									// @loc core.hydro:6035
+									.L1002:
+									// @loc core.hydro:6117
 									t0 = 1
 									mem64[stack + frame.l12] = t0
-									.L978:
-									.L977:
-									// @loc core.hydro:6037
+									.L1001:
+									.L1000:
+									// @loc core.hydro:6119
 									t0 = mem64[stack + frame.l8]
 									if t0 ~= 0 then
-										goto .L981
+										goto .L1004
 									end
 									t0 = mem64[stack + frame.l12]
 									if t0 == 0 then
-										goto .L980
+										goto .L1003
 									end
-									.L981:
-									// @loc core.hydro:6038
+									.L1004:
+									// @loc core.hydro:6120
 									t0 = mem64[r_s0 + 72]
 									r_s1 := t0
-									// @loc core.hydro:6039
-									.L982:
+									// @loc core.hydro:6121
+									.L1005:
 									t0 := r_s1
 									if t0 == 0 then
-										goto .L983
+										goto .L1006
 									end
-									// @loc core.hydro:6040
+									// @loc core.hydro:6122
 									t0 = mem64[stack + frame.l8]
 									if t0 == 0 then
-										goto .L984
+										goto .L1007
 									end
 									t0 = mem8[r_s1 + 8]
 									if t0 ~= 6 then
-										goto .L984
+										goto .L1007
 									end
-									// @loc core.hydro:6041
+									// @loc core.hydro:6123
 									t0 := r_s1
 									r_s2 := t0
-									// @loc core.hydro:6042
+									// @loc core.hydro:6124
 									t0 = mem64[r_s2 + 128]
 									if t0 ~= 0 then
-										// @loc core.hydro:6043
+										// @loc core.hydro:6125
 										a0 := r_s4
 										a1 = mem64[stack + frame.l5]
 										t0 = mem64[r_s2 + 128]
@@ -28371,34 +28905,34 @@ struct JsFinRegData, layout=c
 										invoke rt.call3
 										t0 := r0
 										mem64[stack + frame.l19] = t0
-										// @loc core.hydro:6044
+										// @loc core.hydro:6126
 										t0 = 0
 										mem64[r_s2 + 128] = t0
-										// @loc core.hydro:6045
+										// @loc core.hydro:6127
 										t0 = 0
 										mem64[r_s2 + 136] = t0
-										// @loc core.hydro:6046
+										// @loc core.hydro:6128
 										t0 = 0
 										mem64[r_s2 + 144] = t0
 									end
-									goto .L985
-									.L984:
-									// @loc core.hydro:6048
+									goto .L1008
+									.L1007:
+									// @loc core.hydro:6130
 									t0 = mem64[stack + frame.l12]
 									if t0 == 0 then
-										goto .L986
+										goto .L1009
 									end
 									t0 = mem8[r_s1 + 8]
 									if t0 ~= 8 then
-										goto .L986
+										goto .L1009
 									end
-									// @loc core.hydro:6049
+									// @loc core.hydro:6131
 									t0 := r_s1
 									r_s2 := t0
-									// @loc core.hydro:6050
+									// @loc core.hydro:6132
 									t0 = mem64[r_s2 + 112]
 									if t0 ~= 0 then
-										// @loc core.hydro:6051
+										// @loc core.hydro:6133
 										a0 := r_s4
 										a1 = mem64[stack + frame.l5]
 										t0 = mem64[r_s2 + 112]
@@ -28408,124 +28942,124 @@ struct JsFinRegData, layout=c
 										invoke rt.call3
 										t0 := r0
 										mem64[stack + frame.l21] = t0
-										// @loc core.hydro:6052
+										// @loc core.hydro:6134
 										t0 = 0
 										mem64[r_s2 + 112] = t0
-										// @loc core.hydro:6053
+										// @loc core.hydro:6135
 										t0 = 0
 										mem64[r_s2 + 120] = t0
 									end
-									.L986:
-									.L985:
-									// @loc core.hydro:6056
+									.L1009:
+									.L1008:
+									// @loc core.hydro:6138
 									t0 = mem64[r_s1]
 									r_s1 := t0
-									goto .L982
-									.L983:
-									// @loc core.hydro:6058
+									goto .L1005
+									.L1006:
+									// @loc core.hydro:6140
 									t0 = mem64[stack + frame.l7]
 									if t0 ~= 0 then
-										// @loc core.hydro:6059
+										// @loc core.hydro:6141
 										t0 = 0
 										mem32[r_s3 + 912] = t0
-										// @loc core.hydro:6060
+										// @loc core.hydro:6142
 										t0 = 0
 										mem32[r_s3 + 792] = t0
 									end
-									.L980:
+									.L1003:
 								end
-								// @loc core.hydro:6064
+								// @loc core.hydro:6146
 								t0 = 0
 								mem64[r_s0 + 720] = t0
 							end
-							// @loc core.hydro:6067
+							// @loc core.hydro:6149
 							t0 = mem64[r_s0 + 680]
 							if t0 == 0 then
-								goto .L988
+								goto .L1011
 							end
 							t0 = mem64[r_s0 + 680]
 							t0 = mem32[t0 + 648]
 							if t0 == 0 then
-								goto .L987
+								goto .L1010
 							end
-							.L988:
-							// @loc core.hydro:6068
+							.L1011:
+							// @loc core.hydro:6150
 							t0 = mem64[r_s0 + 72]
 							r_s1 := t0
-							// @loc core.hydro:6069
-							.L989:
+							// @loc core.hydro:6151
+							.L1012:
 							t0 := r_s1
 							if t0 == 0 then
-								goto .L990
+								goto .L1013
 							end
-							// @loc core.hydro:6070
+							// @loc core.hydro:6152
 							t0 = mem8[r_s1 + 8]
 							if t0 == 9 then
-								// @loc core.hydro:6071
+								// @loc core.hydro:6153
 								t0 := r_s1
 								r_s2 := t0
-								// @loc core.hydro:6072
+								// @loc core.hydro:6154
 								t0 = mem32[r_s2 + 44]
 								if t0 == 0 then
-									goto .L991
+									goto .L1014
 								end
 								t0 = mem64[r_s2 + 16]
 								if t0 == 0 then
-									goto .L991
+									goto .L1014
 								end
-								// @loc core.hydro:6073
+								// @loc core.hydro:6155
 								a0 := r_s0
 								t0 = mem64[r_s2 + 16]
 								t0 -= 32
 								a1 := t0
 								invoke shared_buf_release
-								// @loc core.hydro:6074
+								// @loc core.hydro:6156
 								t0 = 0
 								mem64[r_s2 + 16] = t0
-								.L991:
+								.L1014:
 							end
-							// @loc core.hydro:6077
+							// @loc core.hydro:6159
 							t0 = mem64[r_s1]
 							r_s1 := t0
-							goto .L989
-							.L990:
-							.L987:
-							// @loc core.hydro:6081
+							goto .L1012
+							.L1013:
+							.L1010:
+							// @loc core.hydro:6163
 							t0 = mem64[r_s0 + 680]
 							if t0 == 0 then
-								goto .L992
+								goto .L1015
 							end
 							t0 = mem64[r_s0 + 680]
 							t0 = mem64[t0 + 120]
 							if t0 == 0 then
-								goto .L992
+								goto .L1015
 							end
-							// @loc core.hydro:6082
+							// @loc core.hydro:6164
 							t0 = mem64[r_s0 + 680]
 							r_s4 := t0
-							// @loc core.hydro:6083
+							// @loc core.hydro:6165
 							t0 = mem64[r_s4 + 112]
 							r_s3 := t0
-							// @loc core.hydro:6084
+							// @loc core.hydro:6166
 							t0 := r_s3
 							if t0 == 0 then
-								goto .L993
+								goto .L1016
 							end
 							t0 = mem64[r_s3 + 56]
 							if t0 == 0 then
-								goto .L993
+								goto .L1016
 							end
-							// @loc core.hydro:6085
+							// @loc core.hydro:6167
 							t0 = 0
 							r_s2 := t0
 							t0 = mem32[r_s4 + 128]
 							mem64[stack + frame.e0] = t0
-							.L994:
+							.L1017:
 							t1 = mem64[stack + frame.e0]
 							if r_s2 >=u t1 then
-								goto .L996
+								goto .L1019
 							end
-							// @loc core.hydro:6086
+							// @loc core.hydro:6168
 							t0 = mem64[r_s4 + 120]
 							mem64[stack + frame.e1] = t0
 							t0 := r_s2
@@ -28534,16 +29068,16 @@ struct JsFinRegData, layout=c
 							t1 = mem64[stack + frame.e1]
 							t0 += t1
 							r_s1 := t0
-							// @loc core.hydro:6087
+							// @loc core.hydro:6169
 							t0 = mem32[r_s1]
 							if t0 == 0 then
-								goto .L997
+								goto .L1020
 							end
 							t0 = mem32[r_s1 + 4]
 							if t0 == 0 then
-								goto .L997
+								goto .L1020
 							end
-							// @loc core.hydro:6088
+							// @loc core.hydro:6170
 							t0 = mem64[r_s3 + 56]
 							a0 := t0
 							t0 = mem64[r_s3]
@@ -28553,62 +29087,62 @@ struct JsFinRegData, layout=c
 							invoke rt.call2
 							t0 := r0
 							mem64[stack + frame.l28] = t0
-							// @loc core.hydro:6089
+							// @loc core.hydro:6171
 							t0 = 0
 							mem32[r_s1] = t0
-							.L997:
-							.L995:
+							.L1020:
+							.L1018:
 							r_s2 += 1
-							goto .L994
-							.L996:
-							.L993:
-							.L992:
-							// @loc core.hydro:6094
+							goto .L1017
+							.L1019:
+							.L1016:
+							.L1015:
+							// @loc core.hydro:6176
 							t0 = mem64[r_s0 + 680]
 							if t0 == 0 then
-								goto .L998
+								goto .L1021
 							end
 							t0 = mem64[r_s0 + 680]
 							t0 = mem64[t0 + 624]
 							if t0 == 0 then
-								goto .L998
+								goto .L1021
 							end
-							// @loc core.hydro:6095
+							// @loc core.hydro:6177
 							a0 := r_s0
 							t0 = mem64[r_s0 + 680]
 							t0 = mem64[t0 + 624]
 							a1 := t0
 							invoke raw_free
-							// @loc core.hydro:6096
+							// @loc core.hydro:6178
 							t0 = mem64[r_s0 + 680]
 							t0 += 624
 							mem64[stack + frame.e0] = t0
 							t0 = 0
 							t1 = mem64[stack + frame.e0]
 							mem64[t1] = t0
-							.L998:
-							// @loc core.hydro:6099
+							.L1021:
+							// @loc core.hydro:6181
 							t0 = mem64[r_s0]
 							r_s1 := t0
-							// @loc core.hydro:6100
-							.L999:
+							// @loc core.hydro:6182
+							.L1022:
 							t0 := r_s1
 							if t0 == 0 then
-								goto .L1000
+								goto .L1023
 							end
-							// @loc core.hydro:6101
+							// @loc core.hydro:6183
 							t0 = mem64[r_s1]
 							r_s2 := t0
-							// @loc core.hydro:6102
+							// @loc core.hydro:6184
 							t0 = mem32[r_s1 + 24]
 							if t0 == 0 then
-								goto .L1001
+								goto .L1024
 							end
 							t0 = mem64[r_s0 + 56]
 							if t0 == 0 then
-								goto .L1001
+								goto .L1024
 							end
-							// @loc core.hydro:6103
+							// @loc core.hydro:6185
 							t0 = mem64[r_s0 + 56]
 							a0 := t0
 							t0 = mem64[r_s0 + 64]
@@ -28620,22 +29154,22 @@ struct JsFinRegData, layout=c
 							invoke rt.call3
 							t0 := r0
 							r_s3 := t0
-							.L1001:
-							// @loc core.hydro:6105
+							.L1024:
+							// @loc core.hydro:6187
 							r_s1 := r_s2
-							goto .L999
-							.L1000:
-							// @loc core.hydro:6107
+							goto .L1022
+							.L1023:
+							// @loc core.hydro:6189
 							t0 = 0
 							mem64[r_s0] = t0
-							.L958:
+							.L981:
 						end
 						ret
 					end
 
-				// @hydro-local core_set_host_ctx vm *VmState core.hydro 6110 2 0 0 8 7
-				// @hydro-local core_set_host_ctx ctx u64 core.hydro 6110 2 1 0 8 7
-				// @loc core.hydro:6110
+				// @hydro-local core_set_host_ctx vm *VmState core.hydro 6192 2 0 0 8 7
+				// @hydro-local core_set_host_ctx ctx u64 core.hydro 6192 2 1 0 8 7
+				// @loc core.hydro:6192
 				align 4
 				core_set_host_ctx:
 					do
@@ -28643,16 +29177,16 @@ struct JsFinRegData, layout=c
 						let r0 @ abi.ret0, r1 @ abi.ret1
 						let t0 @ abi.t0, t1 @ abi.t1
 						let r_s5 @ abi.arg0, r_s6 @ abi.arg1
-						// @loc core.hydro:6111
+						// @loc core.hydro:6193
 						t0 := r_s6
 						mem64[r_s5 + 64] = t0
-						.L1002:
+						.L1025:
 						ret
 					end
 
-				// @hydro-local core_set_host_native_hook vm *VmState core.hydro 6114 2 0 0 8 7
-				// @hydro-local core_set_host_native_hook fn_ptr u64 core.hydro 6114 2 1 0 8 7
-				// @loc core.hydro:6114
+				// @hydro-local core_set_host_native_hook vm *VmState core.hydro 6196 2 0 0 8 7
+				// @hydro-local core_set_host_native_hook fn_ptr u64 core.hydro 6196 2 1 0 8 7
+				// @loc core.hydro:6196
 				align 4
 				core_set_host_native_hook:
 					do
@@ -28660,17 +29194,17 @@ struct JsFinRegData, layout=c
 						let r0 @ abi.ret0, r1 @ abi.ret1
 						let t0 @ abi.t0, t1 @ abi.t1
 						let r_s5 @ abi.arg0, r_s6 @ abi.arg1
-						// @loc core.hydro:6115
+						// @loc core.hydro:6197
 						t0 := r_s6
 						mem64[r_s5 + 744] = t0
-						.L1003:
+						.L1026:
 						ret
 					end
 
-				// @hydro-local core_set_page_hooks vm *VmState core.hydro 6118 2 0 0 8 7
-				// @hydro-local core_set_page_hooks alloc_fn u64 core.hydro 6118 2 1 0 8 7
-				// @hydro-local core_set_page_hooks free_fn u64 core.hydro 6118 2 2 0 8 7
-				// @loc core.hydro:6118
+				// @hydro-local core_set_page_hooks vm *VmState core.hydro 6200 2 0 0 8 7
+				// @hydro-local core_set_page_hooks alloc_fn u64 core.hydro 6200 2 1 0 8 7
+				// @hydro-local core_set_page_hooks free_fn u64 core.hydro 6200 2 2 0 8 7
+				// @loc core.hydro:6200
 				align 4
 				core_set_page_hooks:
 					do
@@ -28678,19 +29212,19 @@ struct JsFinRegData, layout=c
 						let r0 @ abi.ret0, r1 @ abi.ret1
 						let t0 @ abi.t0, t1 @ abi.t1
 						let r_s5 @ abi.arg0, r_s6 @ abi.arg1, r_s7 @ abi.arg2
-						// @loc core.hydro:6119
+						// @loc core.hydro:6201
 						t0 := r_s6
 						mem64[r_s5 + 48] = t0
-						// @loc core.hydro:6120
+						// @loc core.hydro:6202
 						t0 := r_s7
 						mem64[r_s5 + 56] = t0
-						.L1004:
+						.L1027:
 						ret
 					end
 
-				// @hydro-local core_set_write_hook vm *VmState core.hydro 6123 2 0 0 8 7
-				// @hydro-local core_set_write_hook write_fn u64 core.hydro 6123 2 1 0 8 7
-				// @loc core.hydro:6123
+				// @hydro-local core_set_write_hook vm *VmState core.hydro 6205 2 0 0 8 7
+				// @hydro-local core_set_write_hook write_fn u64 core.hydro 6205 2 1 0 8 7
+				// @loc core.hydro:6205
 				align 4
 				core_set_write_hook:
 					do
@@ -28698,17 +29232,17 @@ struct JsFinRegData, layout=c
 						let r0 @ abi.ret0, r1 @ abi.ret1
 						let t0 @ abi.t0, t1 @ abi.t1
 						let r_s5 @ abi.arg0, r_s6 @ abi.arg1
-						// @loc core.hydro:6124
+						// @loc core.hydro:6206
 						t0 := r_s6
 						mem64[r_s5 + 552] = t0
-						.L1005:
+						.L1028:
 						ret
 					end
 
-				// @hydro-local core_set_time_hook vm *VmState core.hydro 6127 1 0 0 8 7
-				// @hydro-local core_set_time_hook now_ms_fn u64 core.hydro 6127 1 1 0 8 7
-				// @hydro-local core_set_time_hook origin_ms i64 core.hydro 6130 0 0 8 8 2
-				// @loc core.hydro:6127
+				// @hydro-local core_set_time_hook vm *VmState core.hydro 6209 1 0 0 8 7
+				// @hydro-local core_set_time_hook now_ms_fn u64 core.hydro 6209 1 1 0 8 7
+				// @hydro-local core_set_time_hook origin_ms i64 core.hydro 6212 0 0 8 8 2
+				// @loc core.hydro:6209
 				align 4
 				core_set_time_hook:
 					do
@@ -28719,13 +29253,13 @@ struct JsFinRegData, layout=c
 						frame save abi.lr, abi.s0, abi.s1, locals(e0: u64, l2: u64), align 16
 							r_s0 := a0
 							r_s1 := a1
-							// @loc core.hydro:6128
+							// @loc core.hydro:6210
 							t0 := r_s1
 							mem64[r_s0 + 560] = t0
-							// @loc core.hydro:6129
+							// @loc core.hydro:6211
 							t0 = mem64[r_s0 + 680]
 							if t0 ~= 0 then
-								// @loc core.hydro:6130
+								// @loc core.hydro:6212
 								t0 = mem64[r_s0 + 560]
 								if t0 ~= 0 then
 									t0 = mem64[r_s0 + 560]
@@ -28734,22 +29268,22 @@ struct JsFinRegData, layout=c
 									a1 := t0
 									invoke rt.call1
 									t0 := r0
-									goto .L1007
+									goto .L1030
 								end
 								t0 = 0
-								.L1007:
+								.L1030:
 								mem64[stack + frame.l2] = t0
-								// @loc core.hydro:6131
+								// @loc core.hydro:6213
 								t0 = mem64[r_s0 + 680]
 								t0 += 64
 								t1 := t0
 								t0 = mem64[stack + frame.l2]
 								mem64[t1] = t0
-								// @loc core.hydro:6132
+								// @loc core.hydro:6214
 								t0 = mem64[r_s0 + 680]
 								t0 = mem64[t0 + 24]
 								if t0 == 0 then
-									// @loc core.hydro:6133
+									// @loc core.hydro:6215
 									t0 = mem64[r_s0 + 680]
 									t0 += 48
 									mem64[stack + frame.e0] = t0
@@ -28758,7 +29292,7 @@ struct JsFinRegData, layout=c
 									t0 *= t1
 									t1 = mem64[stack + frame.e0]
 									mem64[t1] = t0
-									// @loc core.hydro:6134
+									// @loc core.hydro:6216
 									t0 = mem64[r_s0 + 680]
 									t0 += 56
 									t1 := t0
@@ -28766,14 +29300,14 @@ struct JsFinRegData, layout=c
 									mem64[t1] = t0
 								end
 							end
-							.L1006:
+							.L1029:
 						end
 						ret
 					end
 
-				// @hydro-local core_set_mono_clock_hook vm *VmState core.hydro 6139 1 0 0 8 7
-				// @hydro-local core_set_mono_clock_hook mono_ns_fn u64 core.hydro 6139 1 1 0 8 7
-				// @loc core.hydro:6139
+				// @hydro-local core_set_mono_clock_hook vm *VmState core.hydro 6221 1 0 0 8 7
+				// @hydro-local core_set_mono_clock_hook mono_ns_fn u64 core.hydro 6221 1 1 0 8 7
+				// @loc core.hydro:6221
 				align 4
 				core_set_mono_clock_hook:
 					do
@@ -28784,16 +29318,16 @@ struct JsFinRegData, layout=c
 						frame save abi.lr, abi.s0, abi.s1, locals(e0: u64), align 16
 							r_s0 := a0
 							r_s1 := a1
-							// @loc core.hydro:6140
+							// @loc core.hydro:6222
 							t0 = mem64[r_s0 + 680]
 							if t0 ~= 0 then
-								// @loc core.hydro:6141
+								// @loc core.hydro:6223
 								t0 = mem64[r_s0 + 680]
 								t0 += 24
 								t1 := t0
 								t0 := r_s1
 								mem64[t1] = t0
-								// @loc core.hydro:6142
+								// @loc core.hydro:6224
 								t0 = mem64[r_s0 + 680]
 								t0 += 48
 								mem64[stack + frame.e0] = t0
@@ -28802,21 +29336,21 @@ struct JsFinRegData, layout=c
 								t0 := r0
 								t1 = mem64[stack + frame.e0]
 								mem64[t1] = t0
-								// @loc core.hydro:6143
+								// @loc core.hydro:6225
 								t0 = mem64[r_s0 + 680]
 								t0 += 56
 								t1 := t0
 								t0 = 0
 								mem64[t1] = t0
 							end
-							.L1008:
+							.L1031:
 						end
 						ret
 					end
 
-				// @hydro-local core_set_sleep_hook vm *VmState core.hydro 6147 2 0 0 8 7
-				// @hydro-local core_set_sleep_hook sleep_fn u64 core.hydro 6147 2 1 0 8 7
-				// @loc core.hydro:6147
+				// @hydro-local core_set_sleep_hook vm *VmState core.hydro 6229 2 0 0 8 7
+				// @hydro-local core_set_sleep_hook sleep_fn u64 core.hydro 6229 2 1 0 8 7
+				// @loc core.hydro:6229
 				align 4
 				core_set_sleep_hook:
 					do
@@ -28824,23 +29358,23 @@ struct JsFinRegData, layout=c
 						let r0 @ abi.ret0, r1 @ abi.ret1
 						let t0 @ abi.t0, t1 @ abi.t1
 						let r_s5 @ abi.arg0, r_s6 @ abi.arg1
-						// @loc core.hydro:6148
+						// @loc core.hydro:6230
 						t0 = mem64[r_s5 + 680]
 						if t0 ~= 0 then
-							// @loc core.hydro:6149
+							// @loc core.hydro:6231
 							t0 = mem64[r_s5 + 680]
 							t0 += 40
 							t1 := t0
 							t0 := r_s6
 							mem64[t1] = t0
 						end
-						.L1009:
+						.L1032:
 						ret
 					end
 
-				// @hydro-local core_set_sleep_ns_hook vm *VmState core.hydro 6153 2 0 0 8 7
-				// @hydro-local core_set_sleep_ns_hook sleep_ns_fn u64 core.hydro 6153 2 1 0 8 7
-				// @loc core.hydro:6153
+				// @hydro-local core_set_sleep_ns_hook vm *VmState core.hydro 6235 2 0 0 8 7
+				// @hydro-local core_set_sleep_ns_hook sleep_ns_fn u64 core.hydro 6235 2 1 0 8 7
+				// @loc core.hydro:6235
 				align 4
 				core_set_sleep_ns_hook:
 					do
@@ -28848,23 +29382,23 @@ struct JsFinRegData, layout=c
 						let r0 @ abi.ret0, r1 @ abi.ret1
 						let t0 @ abi.t0, t1 @ abi.t1
 						let r_s5 @ abi.arg0, r_s6 @ abi.arg1
-						// @loc core.hydro:6154
+						// @loc core.hydro:6236
 						t0 = mem64[r_s5 + 680]
 						if t0 ~= 0 then
-							// @loc core.hydro:6155
+							// @loc core.hydro:6237
 							t0 = mem64[r_s5 + 680]
 							t0 += 32
 							t1 := t0
 							t0 := r_s6
 							mem64[t1] = t0
 						end
-						.L1010:
+						.L1033:
 						ret
 					end
 
-				// @hydro-local core_set_random_hook vm *VmState core.hydro 6159 2 0 0 8 7
-				// @hydro-local core_set_random_hook random_fn u64 core.hydro 6159 2 1 0 8 7
-				// @loc core.hydro:6159
+				// @hydro-local core_set_random_hook vm *VmState core.hydro 6241 2 0 0 8 7
+				// @hydro-local core_set_random_hook random_fn u64 core.hydro 6241 2 1 0 8 7
+				// @loc core.hydro:6241
 				align 4
 				core_set_random_hook:
 					do
@@ -28872,17 +29406,17 @@ struct JsFinRegData, layout=c
 						let r0 @ abi.ret0, r1 @ abi.ret1
 						let t0 @ abi.t0, t1 @ abi.t1
 						let r_s5 @ abi.arg0, r_s6 @ abi.arg1
-						// @loc core.hydro:6160
+						// @loc core.hydro:6242
 						t0 := r_s6
 						mem64[r_s5 + 568] = t0
-						.L1011:
+						.L1034:
 						ret
 					end
 
-				// @hydro-local core_set_output vm *VmState core.hydro 6163 2 0 0 8 7
-				// @hydro-local core_set_output buf *u8 core.hydro 6163 2 1 0 8 7
-				// @hydro-local core_set_output cap u64 core.hydro 6163 2 2 0 8 7
-				// @loc core.hydro:6163
+				// @hydro-local core_set_output vm *VmState core.hydro 6245 2 0 0 8 7
+				// @hydro-local core_set_output buf *u8 core.hydro 6245 2 1 0 8 7
+				// @hydro-local core_set_output cap u64 core.hydro 6245 2 2 0 8 7
+				// @loc core.hydro:6245
 				align 4
 				core_set_output:
 					do
@@ -28890,21 +29424,21 @@ struct JsFinRegData, layout=c
 						let r0 @ abi.ret0, r1 @ abi.ret1
 						let t0 @ abi.t0, t1 @ abi.t1
 						let r_s5 @ abi.arg0, r_s6 @ abi.arg1, r_s7 @ abi.arg2
-						// @loc core.hydro:6164
+						// @loc core.hydro:6246
 						t0 := r_s6
 						mem64[r_s5 + 584] = t0
-						// @loc core.hydro:6165
+						// @loc core.hydro:6247
 						t0 = 0
 						mem64[r_s5 + 592] = t0
-						// @loc core.hydro:6166
+						// @loc core.hydro:6248
 						t0 := r_s7
 						mem64[r_s5 + 600] = t0
-						.L1012:
+						.L1035:
 						ret
 					end
 
-				// @hydro-local core_get_output_len vm const*VmState core.hydro 6169 2 0 0 8 7
-				// @loc core.hydro:6169
+				// @hydro-local core_get_output_len vm const*VmState core.hydro 6251 2 0 0 8 7
+				// @loc core.hydro:6251
 				align 4
 				core_get_output_len:
 					do
@@ -28912,19 +29446,19 @@ struct JsFinRegData, layout=c
 						let r0 @ abi.ret0, r1 @ abi.ret1
 						let t0 @ abi.t0, t1 @ abi.t1
 						let r_s5 @ abi.arg0
-						// @loc core.hydro:6170
+						// @loc core.hydro:6252
 						t0 = mem64[r_s5 + 592]
 						r0 := t0
-						.L1013:
+						.L1036:
 						ret
 					end
 
-				// @hydro-local core_set_fuel vm *VmState core.hydro 6173 2 0 0 8 7
-				// @hydro-local core_set_fuel fuel_limit u64 core.hydro 6173 2 1 0 8 7
-				// @hydro-local core_set_fuel ts *TimerState core.hydro 6178 2 1 0 8 6
-				// @hydro-local core_set_fuel jpi u64 core.hydro 6179 2 3 0 8 4
-				// @hydro-local core_set_fuel pr *JsProto core.hydro 6180 2 2 0 8 6
-				// @loc core.hydro:6173
+				// @hydro-local core_set_fuel vm *VmState core.hydro 6255 2 0 0 8 7
+				// @hydro-local core_set_fuel fuel_limit u64 core.hydro 6255 2 1 0 8 7
+				// @hydro-local core_set_fuel ts *TimerState core.hydro 6260 2 1 0 8 6
+				// @hydro-local core_set_fuel jpi u64 core.hydro 6261 2 3 0 8 4
+				// @hydro-local core_set_fuel pr *JsProto core.hydro 6262 2 2 0 8 6
+				// @loc core.hydro:6255
 				align 4
 				core_set_fuel:
 					do
@@ -28933,62 +29467,62 @@ struct JsFinRegData, layout=c
 						let t0 @ abi.t0, t1 @ abi.t1
 						let r_s5 @ abi.arg0, r_s6 @ abi.arg1, r_s7 @ abi.arg2, r_s8 @ abi.arg3
 						frame locals(e0: u64), align 16
-							// @loc core.hydro:6174
+							// @loc core.hydro:6256
 							t0 := r_s6
 							mem64[r_s5 + 232] = t0
-							// @loc core.hydro:6175
+							// @loc core.hydro:6257
 							t0 = 0
 							mem64[r_s5 + 240] = t0
-							// @loc core.hydro:6177
+							// @loc core.hydro:6259
 							if r_s6 == 0 then
-								goto .L1015
+								goto .L1038
 							end
 							t0 = mem64[r_s5 + 680]
 							if t0 == 0 then
-								goto .L1015
+								goto .L1038
 							end
 							t0 = mem64[r_s5 + 680]
 							t0 = mem64[t0 + 632]
 							if t0 == 0 then
-								goto .L1015
+								goto .L1038
 							end
-							// @loc core.hydro:6178
+							// @loc core.hydro:6260
 							t0 = mem64[r_s5 + 680]
 							r_s6 := t0
-							// @loc core.hydro:6179
+							// @loc core.hydro:6261
 							t0 = 0
 							r_s8 := t0
 							t0 = mem32[r_s6 + 640]
 							mem64[stack + frame.e0] = t0
-							.L1016:
+							.L1039:
 							t1 = mem64[stack + frame.e0]
 							if r_s8 >=u t1 then
-								goto .L1018
+								goto .L1041
 							end
-							// @loc core.hydro:6180
+							// @loc core.hydro:6262
 							t0 = mem64[r_s6 + 632]
 							t0 = mem64[t0 + r_s8 * 8]
 							r_s7 := t0
-							// @loc core.hydro:6181
+							// @loc core.hydro:6263
 							t0 := r_s7
 							if t0 ~= 0 then
-								// @loc core.hydro:6182
+								// @loc core.hydro:6264
 								t0 = 0
 								mem64[r_s7 + 136] = t0
 							end
-							.L1017:
+							.L1040:
 							r_s8 += 1
-							goto .L1016
-							.L1018:
-							.L1015:
-							.L1014:
+							goto .L1039
+							.L1041:
+							.L1038:
+							.L1037:
 						end
 						ret
 					end
 
-				// @hydro-local core_set_max_memory vm *VmState core.hydro 6188 2 0 0 8 7
-				// @hydro-local core_set_max_memory max_bytes u64 core.hydro 6188 2 1 0 8 7
-				// @loc core.hydro:6188
+				// @hydro-local core_set_max_memory vm *VmState core.hydro 6270 2 0 0 8 7
+				// @hydro-local core_set_max_memory max_bytes u64 core.hydro 6270 2 1 0 8 7
+				// @loc core.hydro:6270
 				align 4
 				core_set_max_memory:
 					do
@@ -28996,28 +29530,28 @@ struct JsFinRegData, layout=c
 						let r0 @ abi.ret0, r1 @ abi.ret1
 						let t0 @ abi.t0, t1 @ abi.t1
 						let r_s5 @ abi.arg0, r_s6 @ abi.arg1
-						// @loc core.hydro:6189
+						// @loc core.hydro:6271
 						t0 := r_s6
 						mem64[r_s5 + 40] = t0
-						// @loc core.hydro:6190
+						// @loc core.hydro:6272
 						if r_s6 == 0 then
-							goto .L1020
+							goto .L1043
 						end
 						t0 = mem64[r_s5 + 32]
 						if t0 <=u r_s6 then
-							goto .L1020
+							goto .L1043
 						end
-						// @loc core.hydro:6191
+						// @loc core.hydro:6273
 						t0 := r_s6
 						mem64[r_s5 + 32] = t0
-						.L1020:
-						.L1019:
+						.L1043:
+						.L1042:
 						ret
 					end
 
-				// @hydro-local core_set_module_hook vm *VmState core.hydro 6195 2 0 0 8 7
-				// @hydro-local core_set_module_hook load_mod_fn u64 core.hydro 6195 2 1 0 8 7
-				// @loc core.hydro:6195
+				// @hydro-local core_set_module_hook vm *VmState core.hydro 6277 2 0 0 8 7
+				// @hydro-local core_set_module_hook load_mod_fn u64 core.hydro 6277 2 1 0 8 7
+				// @loc core.hydro:6277
 				align 4
 				core_set_module_hook:
 					do
@@ -29025,18 +29559,18 @@ struct JsFinRegData, layout=c
 						let r0 @ abi.ret0, r1 @ abi.ret1
 						let t0 @ abi.t0, t1 @ abi.t1
 						let r_s5 @ abi.arg0, r_s6 @ abi.arg1
-						// @loc core.hydro:6196
+						// @loc core.hydro:6278
 						t0 := r_s6
 						mem64[r_s5 + 576] = t0
-						.L1021:
+						.L1044:
 						ret
 					end
 
-				// @hydro-local core_set_base_dir vm *VmState core.hydro 6199 1 0 0 8 7
-				// @hydro-local core_set_base_dir dir_ptr const*u8 core.hydro 6199 1 3 0 8 7
-				// @hydro-local core_set_base_dir dir_len u32 core.hydro 6199 1 1 0 4 7
-				// @hydro-local core_set_base_dir buf *u8 core.hydro 6207 1 2 0 8 6
-				// @loc core.hydro:6199
+				// @hydro-local core_set_base_dir vm *VmState core.hydro 6281 1 0 0 8 7
+				// @hydro-local core_set_base_dir dir_ptr const*u8 core.hydro 6281 1 3 0 8 7
+				// @hydro-local core_set_base_dir dir_len u32 core.hydro 6281 1 1 0 4 7
+				// @hydro-local core_set_base_dir buf *u8 core.hydro 6289 1 2 0 8 6
+				// @loc core.hydro:6281
 				align 4
 				core_set_base_dir:
 					do
@@ -29048,47 +29582,47 @@ struct JsFinRegData, layout=c
 							r_s0 := a0
 							r_s3 := a1
 							r_s1:32 := a2:32
-							// @loc core.hydro:6200
+							// @loc core.hydro:6282
 							t0 = mem64[r_s0 + 680]
 							if t0 == 0 then
-								goto .L1022
+								goto .L1045
 							end
-							// @loc core.hydro:6201
+							// @loc core.hydro:6283
 							t0 = mem64[r_s0 + 680]
 							t0 = mem64[t0 + 72]
 							if t0 ~= 0 then
-								// @loc core.hydro:6202
+								// @loc core.hydro:6284
 								a0 := r_s0
 								t0 = mem64[r_s0 + 680]
 								t0 = mem64[t0 + 72]
 								a1 := t0
 								invoke raw_free
-								// @loc core.hydro:6203
+								// @loc core.hydro:6285
 								t0 = mem64[r_s0 + 680]
 								t0 += 72
 								mem64[stack + frame.e0] = t0
 								t0 = 0
 								t1 = mem64[stack + frame.e0]
 								mem64[t1] = t0
-								// @loc core.hydro:6204
+								// @loc core.hydro:6286
 								t0 = mem64[r_s0 + 680]
 								t0 += 80
 								t1 := t0
 								t0 = 0
 								mem32[t1] = t0
 							end
-							// @loc core.hydro:6206
+							// @loc core.hydro:6288
 							t0 := r_s3
 							if t0 == 0 then
-								goto .L1024
+								goto .L1047
 							end
 							if r_s1 ~= 0 then
-								goto .L1023
+								goto .L1046
 							end
-							.L1024:
-							goto .L1022
-							.L1023:
-							// @loc core.hydro:6207
+							.L1047:
+							goto .L1045
+							.L1046:
+							// @loc core.hydro:6289
 							a0 := r_s0
 							t0 := r_s1
 							t0 += 1
@@ -29096,49 +29630,49 @@ struct JsFinRegData, layout=c
 							invoke raw_alloc
 							t0 := r0
 							r_s2 := t0
-							// @loc core.hydro:6208
+							// @loc core.hydro:6290
 							t0 := r_s2
 							if t0 == 0 then
-								goto .L1022
+								goto .L1045
 							end
-							// @loc core.hydro:6209
+							// @loc core.hydro:6291
 							a0 := r_s2
 							a1 := r_s3
 							t0 := r_s1
 							a2 := t0
 							invoke smem.copy
 							t0 := r0
-							// @loc core.hydro:6210
+							// @loc core.hydro:6292
 							t0 := r_s1
 							t1 := t0
 							t0 = 0
 							mem8[r_s2 + t1] = t0
-							// @loc core.hydro:6211
+							// @loc core.hydro:6293
 							t0 = mem64[r_s0 + 680]
 							t0 += 72
 							t1 := t0
 							t0 := r_s2
 							mem64[t1] = t0
-							// @loc core.hydro:6212
+							// @loc core.hydro:6294
 							t0 = mem64[r_s0 + 680]
 							t0 += 80
 							t1 := t0
 							t0 := r_s1
 							mem32[t1] = t0
-							.L1022:
+							.L1045:
 						end
 						ret
 					end
 
-				// @hydro-local shared_buf_alloc vm *VmState core.hydro 6215 1 3 0 8 7
-				// @hydro-local shared_buf_alloc byte_len u64 core.hydro 6215 0 0 0 8 3
-				// @hydro-local shared_buf_alloc max_len u64 core.hydro 6215 1 4 0 8 7
-				// @hydro-local shared_buf_alloc total u64 core.hydro 6219 1 1 0 8 6
-				// @hydro-local shared_buf_alloc raw *u8 core.hydro 6220 1 0 0 8 6
-				// @hydro-local shared_buf_alloc from_host bool core.hydro 6221 0 0 8 1 2
-				// @hydro-local shared_buf_alloc ah *AgentHooks core.hydro 6223 1 2 0 8 6
-				// @hydro-local shared_buf_alloc blk *SharedBufBlock core.hydro 6240 1 0 0 8 6
-				// @loc core.hydro:6215
+				// @hydro-local shared_buf_alloc vm *VmState core.hydro 6297 1 3 0 8 7
+				// @hydro-local shared_buf_alloc byte_len u64 core.hydro 6297 0 0 0 8 3
+				// @hydro-local shared_buf_alloc max_len u64 core.hydro 6297 1 4 0 8 7
+				// @hydro-local shared_buf_alloc total u64 core.hydro 6301 1 1 0 8 6
+				// @hydro-local shared_buf_alloc raw *u8 core.hydro 6302 1 0 0 8 6
+				// @hydro-local shared_buf_alloc from_host bool core.hydro 6303 0 0 8 1 2
+				// @hydro-local shared_buf_alloc ah *AgentHooks core.hydro 6305 1 2 0 8 6
+				// @hydro-local shared_buf_alloc blk *SharedBufBlock core.hydro 6322 1 0 0 8 6
+				// @loc core.hydro:6297
 				align 4
 				shared_buf_alloc:
 					do
@@ -29150,41 +29684,41 @@ struct JsFinRegData, layout=c
 							r_s3 := a0
 							mem64[stack + frame.l1] = a1
 							r_s4 := a2
-							// @loc core.hydro:6216
+							// @loc core.hydro:6298
 							movi @t0, 2147483392
 							if r_s4 >u t0 then
-								// @loc core.hydro:6217
+								// @loc core.hydro:6299
 								t0 = 0
 								r0 := t0
-								goto .L1025
+								goto .L1048
 							end
-							// @loc core.hydro:6219
+							// @loc core.hydro:6301
 							t0 := r_s4
 							t0 += 32
 							r_s1 := t0
-							// @loc core.hydro:6220
+							// @loc core.hydro:6302
 							t0 = 0
 							r_s0 := t0
-							// @loc core.hydro:6221
+							// @loc core.hydro:6303
 							t0 = 0
 							mem64[stack + frame.l5] = t0
-							// @loc core.hydro:6222
+							// @loc core.hydro:6304
 							t0 = mem64[r_s3 + 680]
 							if t0 ~= 0 then
-								// @loc core.hydro:6223
+								// @loc core.hydro:6305
 								t0 = mem64[r_s3 + 680]
 								t0 = mem64[t0 + 112]
 								r_s2 := t0
-								// @loc core.hydro:6224
+								// @loc core.hydro:6306
 								t0 := r_s2
 								if t0 == 0 then
-									goto .L1026
+									goto .L1049
 								end
 								t0 = mem64[r_s2 + 8]
 								if t0 == 0 then
-									goto .L1026
+									goto .L1049
 								end
-								// @loc core.hydro:6225
+								// @loc core.hydro:6307
 								t0 = mem64[r_s2 + 8]
 								a0 := t0
 								t0 = mem64[r_s2]
@@ -29193,79 +29727,79 @@ struct JsFinRegData, layout=c
 								invoke rt.call2
 								t0 := r0
 								r_s0 := t0
-								// @loc core.hydro:6226
+								// @loc core.hydro:6308
 								t0 = 1
 								mem64[stack + frame.l5] = t0
-								.L1026:
+								.L1049:
 							end
-							// @loc core.hydro:6229
+							// @loc core.hydro:6311
 							t0 = mem64[stack + frame.l5]
 							if t0 ~= 0 then
-								goto .L1027
+								goto .L1050
 							end
-							// @loc core.hydro:6230
+							// @loc core.hydro:6312
 							a0 := r_s3
 							a1 := r_s1
 							invoke raw_alloc
 							t0 := r0
 							r_s0 := t0
-							.L1027:
-							// @loc core.hydro:6232
+							.L1050:
+							// @loc core.hydro:6314
 							t0 := r_s0
 							if t0 == 0 then
-								// @loc core.hydro:6233
+								// @loc core.hydro:6315
 								t0 = 0
 								r0 := t0
-								goto .L1025
+								goto .L1048
 							end
-							// @loc core.hydro:6235
+							// @loc core.hydro:6317
 							t0 = mem64[stack + frame.l5]
 							if t0 ~= 0 then
-								goto .L1028
+								goto .L1051
 							end
-							// @loc core.hydro:6236
+							// @loc core.hydro:6318
 							a0 := r_s0
 							t0 := r_s1
 							a1 := t0
 							invoke smem.zero
 							t0 := r0
-							goto .L1029
-							.L1028:
-							// @loc core.hydro:6238
+							goto .L1052
+							.L1051:
+							// @loc core.hydro:6320
 							a0 := r_s0
 							a1 = 32
 							invoke smem.zero
 							t0 := r0
-							.L1029:
-							// @loc core.hydro:6240
+							.L1052:
+							// @loc core.hydro:6322
 							t0 := r_s0
 							r_s0 := t0
-							// @loc core.hydro:6241
+							// @loc core.hydro:6323
 							t0 = 1
 							mem64[r_s0] = t0
-							// @loc core.hydro:6242
+							// @loc core.hydro:6324
 							t0 = mem64[stack + frame.l1]
 							mem64[r_s0 + 8] = t0
-							// @loc core.hydro:6243
+							// @loc core.hydro:6325
 							t0 := r_s4
 							mem64[r_s0 + 16] = t0
-							// @loc core.hydro:6244
+							// @loc core.hydro:6326
 							t0 := r_s1
 							mem64[r_s0 + 24] = t0
-							// @loc core.hydro:6245
+							// @loc core.hydro:6327
 							r0 := r_s0
-							.L1025:
+							.L1048:
 						end
 						ret
 					end
 
-				// @hydro-local shared_buf_release vm *VmState core.hydro 6248 1 2 0 8 7
-				// @hydro-local shared_buf_release blk *SharedBufBlock core.hydro 6248 1 0 0 8 7
-				// @hydro-local shared_buf_release old_rc u64 core.hydro 6252 1 1 0 8 6
-				// @hydro-local shared_buf_release sz u64 core.hydro 6254 1 3 0 8 6
-				// @hydro-local shared_buf_release ah *AgentHooks core.hydro 6256 1 1 0 8 6
-				// @hydro-local shared_buf_release _ u64 core.hydro 6258 0 0 0 8 2
-				// @loc core.hydro:6248
+				// @hydro-local shared_buf_release vm *VmState core.hydro 6330 1 2 0 8 7
+				// @hydro-local shared_buf_release blk *SharedBufBlock core.hydro 6330 1 0 0 8 7
+				// @hydro-local shared_buf_release old_rc u64 core.hydro 6334 1 1 0 8 6
+				// @hydro-local shared_buf_release sz u64 core.hydro 6336 1 3 0 8 6
+				// @hydro-local shared_buf_release ah *AgentHooks core.hydro 6338 1 1 0 8 6
+				// @hydro-local shared_buf_release _ u64 core.hydro 6340 0 0 0 8 2
+				// @loc core.hydro:6330
 				align 4
 				shared_buf_release:
 					do
@@ -29276,43 +29810,43 @@ struct JsFinRegData, layout=c
 						frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(l5: u64), align 16
 							r_s2 := a0
 							r_s0 := a1
-							// @loc core.hydro:6249
+							// @loc core.hydro:6331
 							t0 := r_s0
 							if t0 == 0 then
-								// @loc core.hydro:6250
-								goto .L1030
+								// @loc core.hydro:6332
+								goto .L1053
 							end
-							// @loc core.hydro:6252
+							// @loc core.hydro:6334
 							t0 := r_s0
 							a0 := t0
 							movi @a1, 18446744073709551615
 							invoke rt.atomic_add_u64
 							t0 := r0
 							r_s1 := t0
-							// @loc core.hydro:6253
+							// @loc core.hydro:6335
 							if r_s1 == 1 then
-								// @loc core.hydro:6254
+								// @loc core.hydro:6336
 								t0 = mem64[r_s0 + 24]
 								movi @t1, 9223372036854775807
 								t0 &= t1
 								r_s3 := t0
-								// @loc core.hydro:6255
+								// @loc core.hydro:6337
 								t0 = mem64[r_s2 + 680]
 								if t0 ~= 0 then
-									// @loc core.hydro:6256
+									// @loc core.hydro:6338
 									t0 = mem64[r_s2 + 680]
 									t0 = mem64[t0 + 112]
 									r_s1 := t0
-									// @loc core.hydro:6257
+									// @loc core.hydro:6339
 									t0 := r_s1
 									if t0 == 0 then
-										goto .L1031
+										goto .L1054
 									end
 									t0 = mem64[r_s1 + 16]
 									if t0 == 0 then
-										goto .L1031
+										goto .L1054
 									end
-									// @loc core.hydro:6258
+									// @loc core.hydro:6340
 									t0 = mem64[r_s1 + 16]
 									a0 := t0
 									t0 = mem64[r_s1]
@@ -29323,24 +29857,24 @@ struct JsFinRegData, layout=c
 									invoke rt.call3
 									t0 := r0
 									mem64[stack + frame.l5] = t0
-									// @loc core.hydro:6259
-									goto .L1030
-									.L1031:
+									// @loc core.hydro:6341
+									goto .L1053
+									.L1054:
 								end
-								// @loc core.hydro:6262
+								// @loc core.hydro:6344
 								a0 := r_s2
 								t0 := r_s0
 								a1 := t0
 								invoke raw_free
 							end
-							.L1030:
+							.L1053:
 						end
 						ret
 					end
 
-				// @hydro-local ab_get_byte_len abd *JsArrayBufData core.hydro 6266 1 0 0 8 7
-				// @hydro-local ab_get_byte_len bl u64 core.hydro 6268 1 1 0 8 6
-				// @loc core.hydro:6266
+				// @hydro-local ab_get_byte_len abd *JsArrayBufData core.hydro 6348 1 0 0 8 7
+				// @hydro-local ab_get_byte_len bl u64 core.hydro 6350 1 1 0 8 6
+				// @loc core.hydro:6348
 				align 4
 				ab_get_byte_len:
 					do
@@ -29350,41 +29884,41 @@ struct JsFinRegData, layout=c
 						let r_s0 @ abi.s0, r_s1 @ abi.s1
 						frame save abi.lr, abi.s0, abi.s1, align 16
 							r_s0 := a0
-							// @loc core.hydro:6267
+							// @loc core.hydro:6349
 							t0 = mem32[r_s0 + 44]
 							if t0 == 0 then
-								goto .L1033
+								goto .L1056
 							end
 							t0 = mem64[r_s0 + 16]
 							if t0 == 0 then
-								goto .L1033
+								goto .L1056
 							end
-							// @loc core.hydro:6268
+							// @loc core.hydro:6350
 							t0 = mem64[r_s0 + 16]
 							t0 -= 24
 							a0 := t0
 							invoke rt.atomic_load_u64
 							t0 := r0
 							r_s1 := t0
-							// @loc core.hydro:6269
+							// @loc core.hydro:6351
 							t0 := r_s1
 							mem64[r_s0 + 24] = t0
-							// @loc core.hydro:6270
+							// @loc core.hydro:6352
 							r0 := r_s1
-							goto .L1032
-							.L1033:
-							// @loc core.hydro:6272
+							goto .L1055
+							.L1056:
+							// @loc core.hydro:6354
 							t0 = mem64[r_s0 + 24]
 							r0 := t0
-							.L1032:
+							.L1055:
 						end
 						ret
 					end
 
-				// @hydro-local core_set_agent_hooks vm *VmState core.hydro 6275 2 0 0 8 7
-				// @hydro-local core_set_agent_hooks hooks const*u8 core.hydro 6275 2 1 0 8 7
-				// @hydro-local core_set_agent_hooks ah *AgentHooks core.hydro 6277 2 3 0 8 6
-				// @loc core.hydro:6275
+				// @hydro-local core_set_agent_hooks vm *VmState core.hydro 6357 2 0 0 8 7
+				// @hydro-local core_set_agent_hooks hooks const*u8 core.hydro 6357 2 1 0 8 7
+				// @hydro-local core_set_agent_hooks ah *AgentHooks core.hydro 6359 2 3 0 8 6
+				// @loc core.hydro:6357
 				align 4
 				core_set_agent_hooks:
 					do
@@ -29393,24 +29927,24 @@ struct JsFinRegData, layout=c
 						let t0 @ abi.t0, t1 @ abi.t1
 						let r_s5 @ abi.arg0, r_s6 @ abi.arg1, r_s8 @ abi.arg3
 						frame locals(e0: u64), align 16
-							// @loc core.hydro:6276
+							// @loc core.hydro:6358
 							t0 = mem64[r_s5 + 680]
 							if t0 == 0 then
-								goto .L1034
+								goto .L1057
 							end
-							// @loc core.hydro:6277
+							// @loc core.hydro:6359
 							t0 := r_s6
 							r_s8 := t0
-							// @loc core.hydro:6278
+							// @loc core.hydro:6360
 							t0 = mem64[r_s5 + 680]
 							t0 += 112
 							t1 := t0
 							t0 := r_s8
 							mem64[t1] = t0
-							// @loc core.hydro:6279
+							// @loc core.hydro:6361
 							t0 := r_s8
 							if t0 ~= 0 then
-								// @loc core.hydro:6280
+								// @loc core.hydro:6362
 								t0 = mem64[r_s5 + 680]
 								t0 += 136
 								mem64[stack + frame.e0] = t0
@@ -29419,14 +29953,14 @@ struct JsFinRegData, layout=c
 								t1 = mem64[stack + frame.e0]
 								mem32[t1] = t0
 							end
-							.L1034:
+							.L1057:
 						end
 						ret
 					end
 
-				// @hydro-local core_set_can_block vm *VmState core.hydro 6284 2 0 0 8 7
-				// @hydro-local core_set_can_block can_block u32 core.hydro 6284 2 1 0 4 7
-				// @loc core.hydro:6284
+				// @hydro-local core_set_can_block vm *VmState core.hydro 6366 2 0 0 8 7
+				// @hydro-local core_set_can_block can_block u32 core.hydro 6366 2 1 0 4 7
+				// @loc core.hydro:6366
 				align 4
 				core_set_can_block:
 					do
@@ -29435,25 +29969,25 @@ struct JsFinRegData, layout=c
 						let t0 @ abi.t0, t1 @ abi.t1
 						let r_s5 @ abi.arg0, r_s6 @ abi.arg1
 						r_s6:32 := a1:32
-						// @loc core.hydro:6285
+						// @loc core.hydro:6367
 						t0 = mem64[r_s5 + 680]
 						if t0 ~= 0 then
-							// @loc core.hydro:6286
+							// @loc core.hydro:6368
 							t0 = mem64[r_s5 + 680]
 							t0 += 136
 							t1 := t0
 							t0 := r_s6
 							mem32[t1] = t0
 						end
-						.L1035:
+						.L1058:
 						ret
 					end
 
-				// @hydro-local core_set_module_path vm *VmState core.hydro 6290 1 0 0 8 7
-				// @hydro-local core_set_module_path path_ptr const*u8 core.hydro 6290 1 3 0 8 7
-				// @hydro-local core_set_module_path path_len u32 core.hydro 6290 1 1 0 4 7
-				// @hydro-local core_set_module_path buf *u8 core.hydro 6298 1 2 0 8 6
-				// @loc core.hydro:6290
+				// @hydro-local core_set_module_path vm *VmState core.hydro 6372 1 0 0 8 7
+				// @hydro-local core_set_module_path path_ptr const*u8 core.hydro 6372 1 3 0 8 7
+				// @hydro-local core_set_module_path path_len u32 core.hydro 6372 1 1 0 4 7
+				// @hydro-local core_set_module_path buf *u8 core.hydro 6380 1 2 0 8 6
+				// @loc core.hydro:6372
 				align 4
 				core_set_module_path:
 					do
@@ -29465,47 +29999,47 @@ struct JsFinRegData, layout=c
 							r_s0 := a0
 							r_s3 := a1
 							r_s1:32 := a2:32
-							// @loc core.hydro:6291
+							// @loc core.hydro:6373
 							t0 = mem64[r_s0 + 680]
 							if t0 == 0 then
-								goto .L1036
+								goto .L1059
 							end
-							// @loc core.hydro:6292
+							// @loc core.hydro:6374
 							t0 = mem64[r_s0 + 680]
 							t0 = mem64[t0 + 88]
 							if t0 ~= 0 then
-								// @loc core.hydro:6293
+								// @loc core.hydro:6375
 								a0 := r_s0
 								t0 = mem64[r_s0 + 680]
 								t0 = mem64[t0 + 88]
 								a1 := t0
 								invoke raw_free
-								// @loc core.hydro:6294
+								// @loc core.hydro:6376
 								t0 = mem64[r_s0 + 680]
 								t0 += 88
 								mem64[stack + frame.e0] = t0
 								t0 = 0
 								t1 = mem64[stack + frame.e0]
 								mem64[t1] = t0
-								// @loc core.hydro:6295
+								// @loc core.hydro:6377
 								t0 = mem64[r_s0 + 680]
 								t0 += 96
 								t1 := t0
 								t0 = 0
 								mem32[t1] = t0
 							end
-							// @loc core.hydro:6297
+							// @loc core.hydro:6379
 							t0 := r_s3
 							if t0 == 0 then
-								goto .L1038
+								goto .L1061
 							end
 							if r_s1 ~= 0 then
-								goto .L1037
+								goto .L1060
 							end
-							.L1038:
-							goto .L1036
-							.L1037:
-							// @loc core.hydro:6298
+							.L1061:
+							goto .L1059
+							.L1060:
+							// @loc core.hydro:6380
 							a0 := r_s0
 							t0 := r_s1
 							t0 += 1
@@ -29513,45 +30047,45 @@ struct JsFinRegData, layout=c
 							invoke raw_alloc
 							t0 := r0
 							r_s2 := t0
-							// @loc core.hydro:6299
+							// @loc core.hydro:6381
 							t0 := r_s2
 							if t0 == 0 then
-								goto .L1036
+								goto .L1059
 							end
-							// @loc core.hydro:6300
+							// @loc core.hydro:6382
 							a0 := r_s2
 							a1 := r_s3
 							t0 := r_s1
 							a2 := t0
 							invoke smem.copy
 							t0 := r0
-							// @loc core.hydro:6301
+							// @loc core.hydro:6383
 							t0 := r_s1
 							t1 := t0
 							t0 = 0
 							mem8[r_s2 + t1] = t0
-							// @loc core.hydro:6302
+							// @loc core.hydro:6384
 							t0 = mem64[r_s0 + 680]
 							t0 += 88
 							t1 := t0
 							t0 := r_s2
 							mem64[t1] = t0
-							// @loc core.hydro:6303
+							// @loc core.hydro:6385
 							t0 = mem64[r_s0 + 680]
 							t0 += 96
 							t1 := t0
 							t0 := r_s1
 							mem32[t1] = t0
-							.L1036:
+							.L1059:
 						end
 						ret
 					end
 
-				// @hydro-local vm_ensure_stack vm *VmState core.hydro 6307 1 1 0 8 7
-				// @hydro-local vm_ensure_stack needed u32 core.hydro 6307 1 2 0 4 7
-				// @hydro-local vm_ensure_stack new_cap u32 core.hydro 6311 1 0 0 4 6
-				// @hydro-local vm_ensure_stack np *u8 core.hydro 6315 1 2 0 8 6
-				// @loc core.hydro:6307
+				// @hydro-local vm_ensure_stack vm *VmState core.hydro 6389 1 1 0 8 7
+				// @hydro-local vm_ensure_stack needed u32 core.hydro 6389 1 2 0 4 7
+				// @hydro-local vm_ensure_stack new_cap u32 core.hydro 6393 1 0 0 4 6
+				// @hydro-local vm_ensure_stack np *u8 core.hydro 6397 1 2 0 8 6
+				// @loc core.hydro:6389
 				align 4
 				vm_ensure_stack:
 					do
@@ -29562,27 +30096,27 @@ struct JsFinRegData, layout=c
 						frame save abi.lr, abi.s0, abi.s1, abi.s2, align 16
 							r_s1 := a0
 							r_s2:32 := a1:32
-							// @loc core.hydro:6308
+							// @loc core.hydro:6390
 							t0 = mem32[r_s1 + 180]
 							if r_s2 <=u t0 then
-								// @loc core.hydro:6309
+								// @loc core.hydro:6391
 								r0 = 1
-								goto .L1039
+								goto .L1062
 							end
-							// @loc core.hydro:6311
+							// @loc core.hydro:6393
 							t0 = mem32[r_s1 + 180]
 							t0:32 <<= 1
 							r_s0 := t0
-							// @loc core.hydro:6312
-							.L1040:
+							// @loc core.hydro:6394
+							.L1063:
 							if r_s0 >=u r_s2 then
-								goto .L1041
+								goto .L1064
 							end
-							// @loc core.hydro:6313
+							// @loc core.hydro:6395
 							r_s0:32 <<= 1
-							goto .L1040
-							.L1041:
-							// @loc core.hydro:6315
+							goto .L1063
+							.L1064:
+							// @loc core.hydro:6397
 							a0 := r_s1
 							t0 = mem64[r_s1 + 168]
 							a1 := t0
@@ -29595,31 +30129,31 @@ struct JsFinRegData, layout=c
 							invoke raw_realloc
 							t0 := r0
 							r_s2 := t0
-							// @loc core.hydro:6316
+							// @loc core.hydro:6398
 							t0 := r_s2
 							if t0 == 0 then
-								// @loc core.hydro:6317
+								// @loc core.hydro:6399
 								r0 = 0
-								goto .L1039
+								goto .L1062
 							end
-							// @loc core.hydro:6319
+							// @loc core.hydro:6401
 							t0 := r_s2
 							mem64[r_s1 + 168] = t0
-							// @loc core.hydro:6320
+							// @loc core.hydro:6402
 							t0 := r_s0
 							mem32[r_s1 + 180] = t0
-							// @loc core.hydro:6321
+							// @loc core.hydro:6403
 							r0 = 1
-							.L1039:
+							.L1062:
 						end
 						ret
 					end
 
-				// @hydro-local vm_ensure_frames vm *VmState core.hydro 6324 1 1 0 8 7
-				// @hydro-local vm_ensure_frames needed u32 core.hydro 6324 1 2 0 4 7
-				// @hydro-local vm_ensure_frames new_cap u32 core.hydro 6328 1 0 0 4 6
-				// @hydro-local vm_ensure_frames np *u8 core.hydro 6332 1 2 0 8 6
-				// @loc core.hydro:6324
+				// @hydro-local vm_ensure_frames vm *VmState core.hydro 6406 1 1 0 8 7
+				// @hydro-local vm_ensure_frames needed u32 core.hydro 6406 1 2 0 4 7
+				// @hydro-local vm_ensure_frames new_cap u32 core.hydro 6410 1 0 0 4 6
+				// @hydro-local vm_ensure_frames np *u8 core.hydro 6414 1 2 0 8 6
+				// @loc core.hydro:6406
 				align 4
 				vm_ensure_frames:
 					do
@@ -29630,27 +30164,27 @@ struct JsFinRegData, layout=c
 						frame save abi.lr, abi.s0, abi.s1, abi.s2, locals(e0: u64), align 16
 							r_s1 := a0
 							r_s2:32 := a1:32
-							// @loc core.hydro:6325
+							// @loc core.hydro:6407
 							t0 = mem32[r_s1 + 196]
 							if r_s2 <=u t0 then
-								// @loc core.hydro:6326
+								// @loc core.hydro:6408
 								r0 = 1
-								goto .L1042
+								goto .L1065
 							end
-							// @loc core.hydro:6328
+							// @loc core.hydro:6410
 							t0 = mem32[r_s1 + 196]
 							t0:32 <<= 1
 							r_s0 := t0
-							// @loc core.hydro:6329
-							.L1043:
+							// @loc core.hydro:6411
+							.L1066:
 							if r_s0 >=u r_s2 then
-								goto .L1044
+								goto .L1067
 							end
-							// @loc core.hydro:6330
+							// @loc core.hydro:6412
 							r_s0:32 <<= 1
-							goto .L1043
-							.L1044:
-							// @loc core.hydro:6332
+							goto .L1066
+							.L1067:
+							// @loc core.hydro:6414
 							a0 := r_s1
 							t0 = mem64[r_s1 + 184]
 							a1 := t0
@@ -29671,31 +30205,31 @@ struct JsFinRegData, layout=c
 							invoke raw_realloc
 							t0 := r0
 							r_s2 := t0
-							// @loc core.hydro:6333
+							// @loc core.hydro:6415
 							t0 := r_s2
 							if t0 == 0 then
-								// @loc core.hydro:6334
+								// @loc core.hydro:6416
 								r0 = 0
-								goto .L1042
+								goto .L1065
 							end
-							// @loc core.hydro:6336
+							// @loc core.hydro:6418
 							t0 := r_s2
 							mem64[r_s1 + 184] = t0
-							// @loc core.hydro:6337
+							// @loc core.hydro:6419
 							t0 := r_s0
 							mem32[r_s1 + 196] = t0
-							// @loc core.hydro:6338
+							// @loc core.hydro:6420
 							r0 = 1
-							.L1042:
+							.L1065:
 						end
 						ret
 					end
 
-				// @hydro-local vm_ensure_comp vm *VmState core.hydro 6341 1 1 0 8 7
-				// @hydro-local vm_ensure_comp needed u32 core.hydro 6341 1 2 0 4 7
-				// @hydro-local vm_ensure_comp new_cap u32 core.hydro 6345 1 0 0 4 6
-				// @hydro-local vm_ensure_comp np *u8 core.hydro 6349 1 2 0 8 6
-				// @loc core.hydro:6341
+				// @hydro-local vm_ensure_comp vm *VmState core.hydro 6423 1 1 0 8 7
+				// @hydro-local vm_ensure_comp needed u32 core.hydro 6423 1 2 0 4 7
+				// @hydro-local vm_ensure_comp new_cap u32 core.hydro 6427 1 0 0 4 6
+				// @hydro-local vm_ensure_comp np *u8 core.hydro 6431 1 2 0 8 6
+				// @loc core.hydro:6423
 				align 4
 				vm_ensure_comp:
 					do
@@ -29706,27 +30240,27 @@ struct JsFinRegData, layout=c
 						frame save abi.lr, abi.s0, abi.s1, abi.s2, locals(e0: u64), align 16
 							r_s1 := a0
 							r_s2:32 := a1:32
-							// @loc core.hydro:6342
+							// @loc core.hydro:6424
 							t0 = mem32[r_s1 + 212]
 							if r_s2 <=u t0 then
-								// @loc core.hydro:6343
+								// @loc core.hydro:6425
 								r0 = 1
-								goto .L1045
+								goto .L1068
 							end
-							// @loc core.hydro:6345
+							// @loc core.hydro:6427
 							t0 = mem32[r_s1 + 212]
 							t0:32 <<= 1
 							r_s0 := t0
-							// @loc core.hydro:6346
-							.L1046:
+							// @loc core.hydro:6428
+							.L1069:
 							if r_s0 >=u r_s2 then
-								goto .L1047
+								goto .L1070
 							end
-							// @loc core.hydro:6347
+							// @loc core.hydro:6429
 							r_s0:32 <<= 1
-							goto .L1046
-							.L1047:
-							// @loc core.hydro:6349
+							goto .L1069
+							.L1070:
+							// @loc core.hydro:6431
 							a0 := r_s1
 							t0 = mem64[r_s1 + 200]
 							a1 := t0
@@ -29747,22 +30281,22 @@ struct JsFinRegData, layout=c
 							invoke raw_realloc
 							t0 := r0
 							r_s2 := t0
-							// @loc core.hydro:6350
+							// @loc core.hydro:6432
 							t0 := r_s2
 							if t0 == 0 then
-								// @loc core.hydro:6351
+								// @loc core.hydro:6433
 								r0 = 0
-								goto .L1045
+								goto .L1068
 							end
-							// @loc core.hydro:6353
+							// @loc core.hydro:6435
 							t0 := r_s2
 							mem64[r_s1 + 200] = t0
-							// @loc core.hydro:6354
+							// @loc core.hydro:6436
 							t0 := r_s0
 							mem32[r_s1 + 212] = t0
-							// @loc core.hydro:6355
+							// @loc core.hydro:6437
 							r0 = 1
-							.L1045:
+							.L1068:
 						end
 						ret
 					end
@@ -29770,100 +30304,100 @@ struct JsFinRegData, layout=c
 				end
 
 				region rodata
-				_hstr_23240:
+				_hstr_23711:
 					byte "Symbol.iterator", 0
-				_hstr_23254:
+				_hstr_23725:
 					byte "Symbol.asyncIterator", 0
-				_hstr_23268:
+				_hstr_23739:
 					byte "Symbol.toPrimitive", 0
-				_hstr_23282:
+				_hstr_23753:
 					byte "Symbol.toStringTag", 0
-				_hstr_23296:
+				_hstr_23767:
 					byte "Symbol.hasInstance", 0
-				_hstr_23310:
+				_hstr_23781:
 					byte "Symbol.isConcatSpreadable", 0
-				_hstr_23324:
+				_hstr_23795:
 					byte "Symbol.species", 0
-				_hstr_23338:
+				_hstr_23809:
 					byte "Symbol.match", 0
-				_hstr_23352:
+				_hstr_23823:
 					byte "Symbol.matchAll", 0
-				_hstr_23366:
+				_hstr_23837:
 					byte "Symbol.replace", 0
-				_hstr_23380:
+				_hstr_23851:
 					byte "Symbol.search", 0
-				_hstr_23394:
+				_hstr_23865:
 					byte "Symbol.split", 0
-				_hstr_23408:
+				_hstr_23879:
 					byte "Symbol.unscopables", 0
-				_hstr_23422:
+				_hstr_23893:
 					byte "Symbol.dispose", 0
-				_hstr_23436:
+				_hstr_23907:
 					byte "Symbol.asyncDispose", 0
-				_hstr_26117:
+				_hstr_26588:
 					byte "prototype", 0
-				_hstr_26124:
+				_hstr_26595:
 					byte "lastIndex", 0
-				_hstr_26131:
+				_hstr_26602:
 					byte "index", 0
-				_hstr_26138:
+				_hstr_26609:
 					byte "input", 0
-				_hstr_26145:
+				_hstr_26616:
 					byte "groups", 0
-				_hstr_26152:
+				_hstr_26623:
 					byte "indices", 0
-				_hstr_26159:
+				_hstr_26630:
 					byte "value", 0
-				_hstr_26166:
+				_hstr_26637:
 					byte "done", 0
-				_hstr_26173:
+				_hstr_26644:
 					byte "next", 0
-				_hstr_26180:
+				_hstr_26651:
 					byte "then", 0
-				_hstr_26187:
+				_hstr_26658:
 					byte "constructor", 0
-				_hstr_26194:
+				_hstr_26665:
 					byte "status", 0
-				_hstr_26201:
+				_hstr_26672:
 					byte "reason", 0
-				_hstr_26208:
+				_hstr_26679:
 					byte "promise", 0
-				_hstr_26215:
+				_hstr_26686:
 					byte "resolve", 0
-				_hstr_26222:
+				_hstr_26693:
 					byte "reject", 0
-				_hstr_26229:
+				_hstr_26700:
 					byte "get", 0
-				_hstr_26236:
+				_hstr_26707:
 					byte "set", 0
-				_hstr_26243:
+				_hstr_26714:
 					byte "has", 0
-				_hstr_26250:
+				_hstr_26721:
 					byte "deleteProperty", 0
-				_hstr_26257:
+				_hstr_26728:
 					byte "getOwnPropertyDescriptor", 0
-				_hstr_26264:
+				_hstr_26735:
 					byte "defineProperty", 0
-				_hstr_26273:
+				_hstr_26744:
 					byte "undefined", 0
-				_hstr_26282:
+				_hstr_26753:
 					byte "object", 0
-				_hstr_26291:
+				_hstr_26762:
 					byte "boolean", 0
-				_hstr_26300:
+				_hstr_26771:
 					byte "number", 0
-				_hstr_26309:
+				_hstr_26780:
 					byte "string", 0
-				_hstr_26318:
+				_hstr_26789:
 					byte "symbol", 0
-				_hstr_26327:
+				_hstr_26798:
 					byte "bigint", 0
-				_hstr_26336:
+				_hstr_26807:
 					byte "function", 0
 				end
 				// @hydro-provenance v1
 				// @hydro-tool ver=0.1.0 commit=dev blake3=e704382df72e62efd6e573efeba5455a8dc8b244fb94ae854d05b5a91a1e6a95 target=portable
-				// @hydro-input kind=hydro path=core.hydro ver=1.0.0 blake3=8e6365985fae9461370597f59de9e1e03c2c71dd75cb156f777afb544e940b7f
+				// @hydro-input kind=hydro path=core.hydro ver=1.0.0 blake3=f5a7cacb731640a7397f268fb8cc3ccb165a87cb48d4c86458778cd261238658
 				// @hydro-input kind=asm path=espresso/rt.asm ver=1.0.0 blake3=2f6b73cd2f848d9af67f78cb8d62095767f7400f7727c31c7dce4240a51e1be5
 				// @hydro-input kind=asm path=std/math_f64.asm ver=1.0.0 blake3=7ba7e1bf3485eec78f467e8b45172b84264f8a0948fe7a03bac9b788eac79ace
 				// @hydro-input kind=asm path=std/mem.asm ver=1.0.0 blake3=fd1f6813a4ebc53f61a3d3b344443c6f9a4699fafd712cd1757ffbb641b735e3
