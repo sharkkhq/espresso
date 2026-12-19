@@ -2498,11 +2498,12 @@ struct _HofRunCtx
 	_pad:     u32
 end
 
-// Shared hoisted-frame direct JIT batch driver for forEach/map/filter/reduce.
+// Shared hoisted-frame direct JIT batch driver for forEach/map/filter/reduce/every/some.
 // Returns (next_k, status):
 //   status == 0: batch made progress or hit hole/fallback (caller continues from next_k)
 //   status == 1: exception thrown (caller returns VAL_EXCEPTION)
 //   status == 2: ineligible/blacklisted (caller disables batch for rest of this HOF call)
+//   status == 3: early stop determined for every/some (caller returns false/true)
 function _arr_hof_try_batch(vm: *core.VmState, ctx: *_HofRunCtx): (i64, u32)
 	local k_start = ctx.k_start
 	if (vm.jit as u64) == 0 or vm.fast_run_fn == 0 then
@@ -2708,19 +2709,34 @@ function _arr_hof_try_batch(vm: *core.VmState, ctx: *_HofRunCtx): (i64, u32)
 			vm.frame_top = fbase_depth
 			vm.stack_top = fbase_sp
 			vm.comp_top = fbase_cp
-			local res_v = desc.acc
-			if obj.val_to_boolean(res_v) then
-				local m2 = core.gc_root_mark(vm)
-				core.gc_root_push(vm, pinned_el)
-				local w_idx = ctx.out_idx
-				local wok = _arr_fast_set_dense(vm, out_arr, w_idx, pinned_el)
-				core.gc_root_restore(vm, m2)
-				if not wok then
-					return next_k, 1
+			local truth = obj.val_to_boolean(desc.acc)
+			local stop = false
+			if mode == jit.HOF_MODE_FILTER then
+				if truth then
+					local m2 = core.gc_root_mark(vm)
+					core.gc_root_push(vm, pinned_el)
+					local w_idx = ctx.out_idx
+					local wok = _arr_fast_set_dense(vm, out_arr, w_idx, pinned_el)
+					core.gc_root_restore(vm, m2)
+					if not wok then
+						return next_k, 1
+					end
+					ctx.out_idx = w_idx + 1
 				end
-				ctx.out_idx = w_idx + 1
+			elseif mode == jit.HOF_MODE_EVERY then
+				stop = not truth
+			elseif mode == jit.HOF_MODE_SOME then
+				stop = truth
+			end
+			if stop then
+				return next_k, 3
 			end
 			k = next_k + 1
+		elseif st == jit.HOF_EARLY_STOP then
+			vm.frame_top = fbase_depth
+			vm.stack_top = fbase_sp
+			vm.comp_top = fbase_cp
+			return next_k, 3
 		else
 			// HOF_DEOPT (1): save pinned_el, bump deopt_count, finish iteration next_k in interpreter
 			local pinned_el = vm.stack[fbase_sp as u64]
@@ -2768,6 +2784,18 @@ function _arr_hof_try_batch(vm: *core.VmState, ctx: *_HofRunCtx): (i64, u32)
 				ctx.acc = rv
 				vm.roots[acc_slot] = rv
 				core.gc_root_restore(vm, m2)
+			elseif mode == jit.HOF_MODE_EVERY or mode == jit.HOF_MODE_SOME then
+				local rtruth = obj.val_to_boolean(rv)
+				local stop = false
+				if mode == jit.HOF_MODE_EVERY then
+					stop = not rtruth
+				else
+					stop = rtruth
+				end
+				core.gc_root_restore(vm, m2)
+				if stop then
+					return next_k, 3
+				end
 			else
 				core.gc_root_restore(vm, m2)
 			end
@@ -3151,7 +3179,35 @@ function _arr_p_every_or_some(vm: *core.VmState, this_val: u64, argv: *u64, argc
 	end
 	local ov = core.val_from_obj(o)
 	local k: i64 = 0
+	local try_jit = ((vm.jit as u64) ~= 0 and o.gc.aux == core.CLS_ARRAY and o.prop_len == 0)
+	local hctx: _HofRunCtx
+	hctx.o = o
+	hctx.out_arr = 0 as *core.JsObject
+	hctx.cb = fn_v
+	hctx.this_arg = this_arg
+	hctx.len = len
+	hctx.out_idx = 0
+	hctx.acc = core.VAL_UNDEFINED
+	hctx.acc_slot = 0
+	hctx.mode = jit.HOF_MODE_SOME
+	if is_every then
+		hctx.mode = jit.HOF_MODE_EVERY
+	end
+	hctx._pad = 0
 	while k < len do
+		if try_jit and o.prop_len == 0 and (k as u64) < (o.elem_len as u64) and o.elems[k as u64] ~= core.VAL_HOLE then
+			hctx.k_start = k
+			local bk, bst = _arr_hof_try_batch(vm, &hctx)
+			if bst == 1 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			if bst == 2 then try_jit = false end
+			if bst == 3 then
+				core.gc_root_restore(vm, mark)
+				if is_every then return core.VAL_FALSE end
+				return core.VAL_TRUE
+			end
+			k = bk
+			if k >= len then break end
+		end
 		local elem: u64 = core.VAL_HOLE
 		local present = false
 		if o.gc.aux == core.CLS_ARRAY and (k as u64) < (o.elem_len as u64) then

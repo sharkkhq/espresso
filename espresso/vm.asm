@@ -64759,7 +64759,7 @@ end
 // @hydro-provenance v1
 // @hydro-tool ver=0.1.0 commit=dev blake3=e704382df72e62efd6e573efeba5455a8dc8b244fb94ae854d05b5a91a1e6a95 target=portable
 // @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=5f39a86267659f3be100fe35c6db36bfdee56ed9fc5805e7f21fc83c06300e30
-// @hydro-input kind=asm path=espresso/builtin_arr.asm ver=1.0.0 blake3=da3460707d1e795b8c4e788eb3e54623b6ed0f91a7b063ee8678ef8a52ed383f
+// @hydro-input kind=asm path=espresso/builtin_arr.asm ver=1.0.0 blake3=c7c0be5570b781952c1e96ffc44b65fcc6aeaa7a44d043058201525652c8e8fd
 // @hydro-input kind=asm path=espresso/builtin_bin.asm ver=1.0.0 blake3=12fe75a900bce6389c4f4eb9cda1ad57ac77be1e31ec464ff459f694d5f9ae44
 // @hydro-input kind=asm path=espresso/builtin_coll.asm ver=1.0.0 blake3=c3a38b601c911d6d4239bc6545696d41d818e1e1d3096243942cfd5a039a94de
 // @hydro-input kind=asm path=espresso/builtin_core.asm ver=1.0.0 blake3=fc60ee08bb20352baeae1a4dd31df591e1ef5cfe4dafc6b581303ab5e41744d8
@@ -64775,7 +64775,7 @@ end
 // @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=79fc6208d27d726c161c7ffc29f58eb44d15b40aedafa947001d8537cf77e522
 // @hydro-input kind=asm path=espresso/date.asm ver=1.0.0 blake3=121884d5fb2a4c948a2090e87c7afac07caec5e679d013bdcdce545fc1cebf89
 // @hydro-input kind=asm path=espresso/intl_data.asm ver=1.0.0 blake3=17767925e15925c82defafca958657e2bc36b0bb91f6be9cef617c30f22e519b
-// @hydro-input kind=asm path=espresso/jit.asm ver=1.0.0 blake3=aa9ac55e7404e4ed527cfc1328737ae66858180bf0dc160ab2b356cee03eb442
+// @hydro-input kind=asm path=espresso/jit.asm ver=1.0.0 blake3=b5c20844e55d637700fd5279a5434a96a3ee1750aeecb91b13dd6a29899590bf
 // @hydro-input kind=asm path=espresso/lexer.asm ver=1.0.0 blake3=1ae17b16b993a02651db73737157b788a4934f1e0dfe172b85d15b20ebcede3d
 // @hydro-input kind=asm path=espresso/obj.asm ver=1.0.0 blake3=eefa6d09d9e77298b77ab238d928398e74b595fa8c7bacc8f1ad0216655f6fb7
 // @hydro-input kind=asm path=espresso/parser.asm ver=1.0.0 blake3=4faf1da853b8966afa6030bbd69b89f60d3a88faf5bebc6476ad22eb811e6a6a

@@ -261,7 +261,8 @@ jit_array_hof_batch:
 	cmp ecx, 1
 	je .hof_mode_map
 
-	// mode == 2 (filter): fast truthy check
+	// mode == 2 (filter), 4 (every), 5 (some): fast truthy check
+	mov r11d, ecx
 	mov rcx, rax
 	shr rcx, 48
 	cmp ecx, 0xFFF9
@@ -277,16 +278,20 @@ jit_array_hof_batch:
 	and rcx, rax
 	movzx ecx, word [rcx + core.GcHeader.flags]
 	test ecx, core.OBJ_FLAG_IS_HTMLDDA
-	jnz .hof_next_k
+	jnz .hof_flt_falsy
 	jmp .hof_flt_truthy
 .hof_flt_special:
 	cmp eax, 3
 	je .hof_flt_truthy
-	jmp .hof_next_k
+	jmp .hof_flt_falsy
 .hof_flt_i32:
 	test eax, eax
-	jz .hof_next_k
+	jz .hof_flt_falsy
 .hof_flt_truthy:
+	cmp r11d, 4
+	je .hof_next_k
+	cmp r11d, 5
+	je .hof_ret_early_stop
 	mov ecx, [rsp + 32]
 	dec ecx
 	imul rcx, rcx, 88
@@ -325,6 +330,12 @@ jit_array_hof_batch:
 .hof_flt_grow:
 	mov [r9 + jit.HofBatchDesc.acc], rax
 	jmp .hof_ret_grow_out
+.hof_flt_falsy:
+	cmp r11d, 5
+	je .hof_next_k
+	cmp r11d, 4
+	je .hof_ret_early_stop
+	jmp .hof_next_k
 
 .hof_mode_map:
 	mov r8, [r9 + jit.HofBatchDesc.out_obj]
@@ -385,6 +396,9 @@ jit_array_hof_batch:
 	jmp .hof_epilogue
 .hof_ret_grow_out:
 	mov edx, 4
+	jmp .hof_epilogue
+.hof_ret_early_stop:
+	mov edx, 6
 	jmp .hof_epilogue
 .hof_ret_filter_bool:
 	mov edx, 5
@@ -606,7 +620,8 @@ jit_array_hof_batch:
 	cmp w2, #1
 	b.eq .hof_mode_map_a64
 
-	// mode == 2 (filter): fast truthy check
+	// mode == 2 (filter), 4 (every), 5 (some): fast truthy check
+	mov w5, w2
 	lsr x3, x0, #48
 	movz w4, #0xFFF9
 	cmp w3, w4
@@ -623,15 +638,19 @@ jit_array_hof_batch:
 	and x3, x0, #0x0000FFFFFFFFFFFF
 	ldrh w4, [x3, #core.GcHeader.flags]
 	tst w4, #core.OBJ_FLAG_IS_HTMLDDA
-	b.ne .hof_next_k_a64
+	b.ne .hof_flt_falsy_a64
 	b .hof_flt_truthy_a64
 .hof_flt_special_a64:
 	cmp w0, #3
 	b.eq .hof_flt_truthy_a64
-	b .hof_next_k_a64
+	b .hof_flt_falsy_a64
 .hof_flt_i32_a64:
-	cbz w0, .hof_next_k_a64
+	cbz w0, .hof_flt_falsy_a64
 .hof_flt_truthy_a64:
+	cmp w5, #4
+	b.eq .hof_next_k_a64
+	cmp w5, #5
+	b.eq .hof_ret_early_stop_a64
 	sub w3, w28, #1
 	mov w4, #88
 	mul x3, x3, x4
@@ -675,6 +694,12 @@ jit_array_hof_batch:
 .hof_flt_grow_a64:
 	str x0, [x26, #jit.HofBatchDesc.acc]
 	b .hof_ret_grow_out_a64
+.hof_flt_falsy_a64:
+	cmp w5, #5
+	b.eq .hof_next_k_a64
+	cmp w5, #4
+	b.eq .hof_ret_early_stop_a64
+	b .hof_next_k_a64
 
 .hof_mode_map_a64:
 	ldr x8, [x26, #jit.HofBatchDesc.out_obj]
@@ -737,6 +762,9 @@ jit_array_hof_batch:
 	b .hof_epilogue_a64
 .hof_ret_grow_out_a64:
 	mov x1, #4
+	b .hof_epilogue_a64
+.hof_ret_early_stop_a64:
+	mov x1, #6
 	b .hof_epilogue_a64
 .hof_ret_filter_bool_a64:
 	mov x1, #5
