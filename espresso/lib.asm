@@ -563,6 +563,7 @@ end
 	emit bnum.rodata
 	emit bcore.rodata
 	emit comp.rodata
+	emit jitt2.rodata
 	align 4
 	emit vm.text
 	emit bstr.text

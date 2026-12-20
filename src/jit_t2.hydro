@@ -1,6 +1,7 @@
-// src/jit_t2.hydro — Milestone J19 (Phase B1): Whole-Function Unboxed Register-Allocated Tier-2 JIT (x86-64)
-// Compiles hot pure-DAG Tier-2 JS functions with multi-level IR inlining, zero-alloc virtual objects,
-// hoisted invariant guards, CSE, DCE, and linear-scan XMM/GPR register allocation into compact x86-64 code.
+// src/jit_t2.hydro — Milestone J20 (Phase B2): Whole-Function Unboxed Register-Allocated Tier-2 JIT (x86-64)
+// Compiles hot pure-DAG & counted-loop Tier-2 JS functions with multi-level IR inlining (incl. branching callees),
+// zero-alloc virtual objects & object-literal returns, dense CLS_ARRAY loads, LICM, untaken-branch deopt,
+// CSE, DCE, and linear-scan XMM/GPR register allocation into compact x86-64 code.
 
 module_version 1, 0, 0
 
@@ -30,10 +31,12 @@ const VM_STACK_TOP:      i32 = 176
 const VM_FRAME_TOP:      i32 = 192
 const VM_GLOBAL_OBJ:     i32 = 248
 const VM_GLOBAL_ENV:     i32 = 256
+const VM_ARR_PROTO:      i32 = 280
 const VM_TIMER_ST:       i32 = 680
 const VM_PROTO_EPOCH:    i32 = 700
 const VM_JIT:            i32 = 720
 
+const TS_PROTO_HAS_IDX:  i32 = 176
 const TS_EVAL_VAR_EPOCH: i32 = 612
 const TS_FASTBIN_160:    i32 = 720
 const TS_FASTBIN_BYTES:  i32 = 776
@@ -48,8 +51,13 @@ const FR_FLAGS:          i32 = 64
 const FR_CALL_BASE:      i32 = 72
 const FR_LOCAL_BASE:     i32 = 80
 
+const OBJ_GC_AUX:        i32 = 12
+const OBJ_PROTO:         i32 = 16
 const OBJ_PROPS:         i32 = 24
+const OBJ_ELEMS:         i32 = 32
 const OBJ_PROP_LEN:      i32 = 56
+const OBJ_ELEM_LEN:      i32 = 60
+const OBJ_ARRAY_LENGTH:  i32 = 68
 const OBJ_SHAPE_ID:      i32 = 72
 
 const PE_KEY:            i32 = 0
@@ -94,8 +102,13 @@ const CC_E:  u8 = 0x4
 const CC_NE: u8 = 0x5
 const CC_BE: u8 = 0x6
 const CC_A:  u8 = 0x7
+const CC_S:  u8 = 0x8
 const CC_P:  u8 = 0xA
 const CC_NP: u8 = 0xB
+const CC_L:  u8 = 0xC
+const CC_GE: u8 = 0xD
+const CC_LE: u8 = 0xE
+const CC_G:  u8 = 0xF
 
 // Pure-C allocator fallback for IR_RET_VOBJ slow path (zero user JS, zero deopts)
 
@@ -125,44 +138,59 @@ const TY_OBJ:       u8 = 2
 const TY_VOBJ:      u8 = 3
 const TY_BOXED:     u8 = 4
 const TY_CALLEE:    u8 = 5 // compile-time known function object
-const TY_CONST_OBJ: u8 = 6 // compile-time known constant object (e.g. Math)
-const IR_NOP:            u8 = 0
-const IR_PARAM_THIS:     u8 = 1
-const IR_PARAM:          u8 = 2
-const IR_F64_CONST:      u8 = 3
-const IR_BOXED_CONST:    u8 = 4
-const IR_GUARD_SHAPE:    u8 = 5
-const IR_LOAD_FIELD_RAW: u8 = 6
-const IR_LOAD_FIELD_F64: u8 = 7
-const IR_UNBOX_F64:      u8 = 8
-const IR_F64_ADD:        u8 = 9
-const IR_F64_SUB:        u8 = 10
-const IR_F64_MUL:        u8 = 11
-const IR_F64_DIV:        u8 = 12
-const IR_F64_NEG:        u8 = 13
-const IR_F64_SQRT:       u8 = 14
-const IR_F64_ABS:        u8 = 15
-const IR_F64_MIN:        u8 = 16
-const IR_F64_MAX:        u8 = 17
-const IR_VOBJ:           u8 = 18
-const IR_F64_CMP_JMP:    u8 = 19
-const IR_LABEL:          u8 = 20
-const IR_RET_F64:        u8 = 21
-const IR_RET_VOBJ:       u8 = 22
-const IR_RET_BOXED:      u8 = 23
-const IR_F64_CMP_BOOL:   u8 = 24
+const TY_CONST_OBJ: u8 = 6 // compile-time known constant object (e.g. Math, spheres)
+const TY_I32:       u8 = 7 // unboxed signed 32-bit integer (loop counters, array lengths)
+const IR_NOP:             u8 = 0
+const IR_PARAM_THIS:      u8 = 1
+const IR_PARAM:           u8 = 2
+const IR_F64_CONST:       u8 = 3
+const IR_BOXED_CONST:     u8 = 4
+const IR_GUARD_SHAPE:     u8 = 5
+const IR_LOAD_FIELD_RAW:  u8 = 6
+const IR_LOAD_FIELD_F64:  u8 = 7
+const IR_UNBOX_F64:       u8 = 8
+const IR_F64_ADD:         u8 = 9
+const IR_F64_SUB:         u8 = 10
+const IR_F64_MUL:         u8 = 11
+const IR_F64_DIV:         u8 = 12
+const IR_F64_NEG:         u8 = 13
+const IR_F64_SQRT:        u8 = 14
+const IR_F64_ABS:         u8 = 15
+const IR_F64_MIN:         u8 = 16
+const IR_F64_MAX:         u8 = 17
+const IR_VOBJ:            u8 = 18
+const IR_F64_CMP_JMP:     u8 = 19
+const IR_LABEL:           u8 = 20
+const IR_RET_F64:         u8 = 21
+const IR_RET_VOBJ:        u8 = 22
+const IR_RET_BOXED:       u8 = 23
+const IR_F64_CMP_BOOL:    u8 = 24
+const IR_DEOPT:           u8 = 25
+const IR_JMP:             u8 = 26
+const IR_I32_CONST:       u8 = 27
+const IR_I32_TO_F64:      u8 = 28
+const IR_I32_CMP_JMP:     u8 = 29
+const IR_BOXED_TRUTHY_JMP: u8 = 30
+const IR_SLOT_ALLOC:      u8 = 31
+const IR_SLOT_SET:        u8 = 32
+const IR_SLOT_GET:        u8 = 33
+const IR_SLOT_INC_I32:    u8 = 34
+const IR_ARRAY_LEN:       u8 = 35
+const IR_ARRAY_ELEMS:     u8 = 36
+const IR_ARRAY_GET:       u8 = 37
 const CMP_LT:  u8 = 0
 const CMP_LE:  u8 = 1
 const CMP_GT:  u8 = 2
 const CMP_GE:  u8 = 3
 const CMP_SEQ: u8 = 4
 const CMP_SNE: u8 = 5
-const GUARD_PROTO_EPOCH: u8 = 1
-const GUARD_VAR_ENV:     u8 = 2
-const GUARD_VAR_GLOBAL:  u8 = 3
-const GUARD_CTOR_PROTO:  u8 = 4
-const GUARD_OBJ_PROP:    u8 = 5
-const IR_MAX_NODES:   u32 = 384
+const GUARD_PROTO_EPOCH:  u8 = 1
+const GUARD_VAR_ENV:      u8 = 2
+const GUARD_VAR_GLOBAL:   u8 = 3
+const GUARD_CTOR_PROTO:   u8 = 4
+const GUARD_OBJ_PROP:     u8 = 5
+const GUARD_DENSE_ARRAY:  u8 = 6
+const IR_MAX_NODES:   u32 = 512
 const IR_MAX_VOBJS:   u32 = 64
 const IR_MAX_GUARDS:  u32 = 32
 const IR_MAX_CSE:     u32 = 128
@@ -176,7 +204,7 @@ struct IrNode
 	_pad:   u8
 	op1:    u16
 	op2:    u16
-	imm32:  u32 // param_idx / shape_id / slot / vobj_idx / cmp+lbl
+	imm32:  u32 // param_idx / shape_id / slot / vobj_idx / cmp+lbl / len_node
 	_pad2:  u32
 	imm64:  u64 // f64_bits / boxed_val / const_obj_ptr
 end
@@ -184,9 +212,12 @@ end
 struct IrVObj
 	shape_id:   u32
 	nfields:    u8
-	_pad:       [3]u8
+	has_ptr:    u8  // 1 if any field is TY_BOXED or TY_OBJ
+	_pad:       [2]u8
 	ctor_proto: *core.JsObject
-	fields:     [4]u16 // node IDs (TY_F64)
+	fields:     [4]u16 // node IDs
+	field_ty:   [4]u8  // TY_F64, TY_BOXED, or TY_OBJ
+	_pad2:      [4]u8
 end
 
 struct IrGuard
@@ -202,11 +233,14 @@ struct IrGuard
 	expected_val: u64
 end
 
-const CSE_SHAPE:    u8 = 1
-const CSE_FLD_F64:  u8 = 2
-const CSE_FLD_RAW:  u8 = 3
-const CSE_UNBOX:    u8 = 4
-const CSE_CONST:    u8 = 5
+const CSE_SHAPE:      u8 = 1
+const CSE_FLD_F64:    u8 = 2
+const CSE_FLD_RAW:    u8 = 3
+const CSE_UNBOX:      u8 = 4
+const CSE_CONST:      u8 = 5
+const CSE_ARR_LEN:    u8 = 6
+const CSE_ARR_ELEMS:  u8 = 7
+const CSE_ARR_GET:    u8 = 8
 struct IrCse
 	kind:   u8
 	_pad:   u8
@@ -262,6 +296,31 @@ struct T2FastCtor
 	slot_f64:       [4]u64
 end
 
+struct T2LoopInfo
+	has_loop:       u8
+	_pad:           [3]u8
+	hdr_pc:         u32
+	latch_pc:       u32
+	exit_pc:        u32
+	mod_set_mask:   u32
+	uninit_mask:    u32
+end
+
+struct T2LoopCtx
+	li:           *T2LoopInfo
+	carried_mask: u32
+	lbl_exit:     u32
+	slot_of_loc:  [24]u16
+	slot_ty:      [24]u8
+	cur_nid:      [24]u16
+	jpc:          [8]u32
+	jlbl:         [8]u32
+	jcse:         [8]u32
+	jsp:          [8]u32
+	jcnt:         u32
+	_pad:         u32
+end
+
 struct TransState
 	stk:          [32]AbsVal
 	loc:          [24]AbsVal
@@ -271,7 +330,10 @@ struct TransState
 	init_mask:    u32 // bit i = 1 if local i is initialized (not TDZ)
 	branch_depth: u8
 	inline_depth: u8
-	_pad:         [2]u8
+	has_inl_slot: u8  // 1 if inlined callee returns via inl_ret_slot + inl_exit_lbl
+	_pad:         u8
+	inl_ret_slot: u16
+	inl_exit_lbl: u16
 end
 
 const NUM_XMM_REGS: u32 = 14 // xmm0..xmm13 (xmm14, xmm15 scratch)
@@ -510,6 +572,22 @@ function _lea_idx8(b: *T2Buf, dst: u8, base: u8, idx: u8, disp: i32)
 	_rex_w(b, dst, idx, base)
 	_b1(b, 0x8D)
 	_modrm_sib(b, dst, base, idx, 3, disp)
+end
+
+function _mov_rm64_idx8(b: *T2Buf, dst: u8, base: u8, idx: u8)
+	_rex_w(b, dst, idx, base)
+	_b1(b, 0x8B)
+	_modrm_sib(b, dst, base, idx, 3, 0)
+end
+
+function _cmp_rr32(b: *T2Buf, a: u8, c: u8)
+	_rex(b, 0, c, 0, a)
+	_b2(b, 0x39, 0xC0 | ((c & 7) << 3) | (a & 7))
+end
+
+function _test_rr32(b: *T2Buf, a: u8, c: u8)
+	_rex(b, 0, c, 0, a)
+	_b2(b, 0x85, 0xC0 | ((c & 7) << 3) | (a & 7))
 end
 
 function _alu_rr64(b: *T2Buf, op: u8, dst: u8, src: u8)
@@ -849,6 +927,15 @@ function _ir_as_f64(ir: *IrFunc, v: *AbsVal): u16
 	if v.ty == TY_F64 then
 		return v.node
 	end
+	if v.ty == TY_I32 then
+		local src_n = &ir.nodes[v.node as u64]
+		if src_n.op == IR_I32_CONST then
+			local fv: AbsVal
+			_ir_f64_const(ir, _i32_to_f64_bits(src_n.imm32 as i32), &fv)
+			return fv.node
+		end
+		return _ir_emit(ir, IR_I32_TO_F64, TY_F64, v.node, 0, 0)
+	end
 	if v.ty == TY_BOXED then
 		local src_n = &ir.nodes[v.node as u64]
 		if src_n.op == IR_LOAD_FIELD_RAW then
@@ -886,6 +973,38 @@ function _ir_as_obj(ir: *IrFunc, v: *AbsVal, expected_shape: u32): u16
 	end
 	ir.failed = 1
 	return 0
+end
+
+function _ir_guard_dense_array(ir: *IrFunc, o: *core.JsObject): bool
+	local vm = ir.vm
+	if (o as u64) == 0 or o.gc.aux ~= core.CLS_ARRAY then return false end
+	if o.proto ~= vm.arr_proto or (o.props as u64) ~= 0 then return false end
+	if o.elem_len ~= o.array_length or o.array_length >= 0x80000000 then return false end
+	if (vm.timer_st as u64) == 0 or vm.timer_st.proto_has_index_prop ~= 0 then return false end
+	if not _t2_proto_root_val(vm, ir.root_pr, core.TAG_OBJECT | ((o as u64) & core.PTR_MASK)) then return false end
+	local g: IrGuard
+	smem.zero(&g as *u8, sizeof(IrGuard))
+	g.kind = GUARD_DENSE_ARRAY
+	g.obj_ptr = o as u64
+	return _ir_add_guard(ir, &g)
+end
+
+function _ir_array_len(ir: *IrFunc, o: *core.JsObject): u16
+	local ptr = o as u64
+	local hit = _ir_cse_find(ir, CSE_ARR_LEN, 0, 0, ptr)
+	if hit >= 0 then return hit as u16 end
+	local nid = _ir_emit64(ir, IR_ARRAY_LEN, TY_I32, ptr)
+	_ir_cse_put(ir, CSE_ARR_LEN, 0, 0, ptr, nid)
+	return nid
+end
+
+function _ir_array_elems(ir: *IrFunc, o: *core.JsObject): u16
+	local ptr = o as u64
+	local hit = _ir_cse_find(ir, CSE_ARR_ELEMS, 0, 0, ptr)
+	if hit >= 0 then return hit as u16 end
+	local nid = _ir_emit64(ir, IR_ARRAY_ELEMS, TY_OBJ, ptr)
+	_ir_cse_put(ir, CSE_ARR_ELEMS, 0, 0, ptr, nid)
+	return nid
 end
 
 // ============================================================================
@@ -1150,6 +1269,111 @@ function _ts_pop(st: *TransState, out: *AbsVal): bool
 	return true
 end
 
+function _t2_has_branches(pr: *core.JsProto): bool
+	local code = pr.code
+	local clen = pr.code_len
+	local pc: u32 = 0
+	while pc < clen do
+		local op = code[pc as u64]
+		local olen = comp.opcode_len(op)
+		if olen == 0 or pc + olen > clen then return true end
+		if op == comp.OP_JMP_FALSE or op == comp.OP_JMP_TRUE or op == comp.OP_LT_LOCAL_I32_JF or op == comp.OP_LE_LOCAL_I32_JF then
+			return true
+		end
+		pc += olen
+	end
+	return false
+end
+
+function _t2_analyze_cfg(pr: *core.JsProto, out: *T2LoopInfo): bool
+	smem.zero(out as *u8, sizeof(T2LoopInfo))
+	local code = pr.code
+	local clen = pr.code_len
+	if clen == 0 or clen > 1024 or (code as u64) == 0 then return false end
+
+	local back_cnt: u32 = 0
+	local hdr_pc: u32 = 0
+	local latch_pc: u32 = 0
+	local pc: u32 = 0
+	while pc < clen do
+		local op = code[pc as u64]
+		local olen = comp.opcode_len(op)
+		if olen == 0 or pc + olen > clen then return false end
+		if op == comp.OP_JMP or op == comp.OP_JMP_FALSE or op == comp.OP_JMP_TRUE then
+			local rel = _rd_u32(code, pc + 1) as i32
+			local tgt = (pc + 5) as i64 + (rel as i64)
+			if tgt < 0 or tgt >= (clen as i64) then return false end
+			if rel <= 0 then
+				if op ~= comp.OP_JMP or tgt >= (pc as i64) then return false end
+				back_cnt += 1
+				if back_cnt > 1 then return false end
+				hdr_pc = tgt as u32
+				latch_pc = pc
+			end
+		elseif op == comp.OP_LT_LOCAL_I32_JF or op == comp.OP_LE_LOCAL_I32_JF then
+			local rel = _rd_u32(code, pc + 9) as i32
+			if rel <= 0 then return false end
+			local tgt = (pc + 13) as i64 + (rel as i64)
+			if tgt <= (pc as i64) or tgt >= (clen as i64) then return false end
+		elseif op == comp.OP_JMP_NULLISH or op == comp.OP_JMP_NOT_NULLISH or op == comp.OP_GOSUB_FINALLY or op == comp.OP_JMP_FINALLY or op == comp.OP_SWITCH_I32 then
+			return false
+		end
+		pc += olen
+	end
+
+	if back_cnt == 0 then return true end
+
+	// Pass 2: validate single natural loop structure and collect modified locals
+	local exit_pc: u32 = 0xFFFFFFFF
+	local mod_set: u32 = 0
+	local uninit_m: u32 = 0
+	pc = 0
+	while pc < clen do
+		local op = code[pc as u64]
+		local olen = comp.opcode_len(op)
+		local in_loop = (pc >= hdr_pc and pc <= latch_pc)
+		if op == comp.OP_JMP or op == comp.OP_JMP_FALSE or op == comp.OP_JMP_TRUE then
+			local rel = _rd_u32(code, pc + 1) as i32
+			local tgt = ((pc + 5) as i64 + (rel as i64)) as u32
+			if not in_loop and tgt > hdr_pc and tgt <= latch_pc then return false end
+			if in_loop and pc < latch_pc and tgt >= latch_pc + 5 then
+				if exit_pc == 0xFFFFFFFF then
+					exit_pc = tgt
+				elseif tgt ~= exit_pc then
+					return false
+				end
+			end
+		elseif op == comp.OP_LT_LOCAL_I32_JF or op == comp.OP_LE_LOCAL_I32_JF then
+			local rel = _rd_u32(code, pc + 9) as i32
+			local tgt = ((pc + 13) as i64 + (rel as i64)) as u32
+			if not in_loop and tgt > hdr_pc and tgt <= latch_pc then return false end
+			if in_loop and tgt >= latch_pc + 5 then
+				if exit_pc == 0xFFFFFFFF then
+					exit_pc = tgt
+				elseif tgt ~= exit_pc then
+					return false
+				end
+			end
+		elseif in_loop and (op == comp.OP_SET_LOCAL or op == comp.OP_INC_LOCAL or op == comp.OP_DEC_LOCAL) then
+			local slot = _rd_u32(code, pc + 1)
+			if slot < IR_MAX_LOCS then mod_set |= (1 as u32) << slot end
+		elseif in_loop and op == comp.OP_UNINIT_LOCAL then
+			local slot = _rd_u32(code, pc + 1)
+			if slot < IR_MAX_LOCS then uninit_m |= (1 as u32) << slot end
+		end
+		pc += olen
+	end
+
+	if exit_pc == 0xFFFFFFFF or exit_pc < latch_pc + 5 or exit_pc >= clen then return false end
+	out.has_loop = 1
+	out.hdr_pc = hdr_pc
+	out.latch_pc = latch_pc
+	out.exit_pc = exit_pc
+	out.mod_set_mask = mod_set
+	out.uninit_mask = uninit_m
+	return true
+end
+
 function _t2_is_dag_bytecode(pr: *core.JsProto): bool
 	local code = pr.code
 	local clen = pr.code_len
@@ -1178,31 +1402,62 @@ function _t2_is_dag_bytecode(pr: *core.JsProto): bool
 end
 
 function _t2_handle_get_prop(ir: *IrFunc, cur_pr: *core.JsProto, kc: u32, ic_idx: u16, recv: *AbsVal, out: *AbsVal): bool
-	if (cur_pr.ic_slots as u64) == 0 or (ic_idx as u32) >= cur_pr.ic_len or kc >= cur_pr.const_len then
-		return false
-	end
-	local ic = &cur_pr.ic_slots[ic_idx as u64]
-	if ic.shapes[0] == 0 or ic.shapes[1] ~= 0 then return false end
-	local s0 = ic.shapes[0]
-	local sl0 = ic.slots[0]
+	if kc >= cur_pr.const_len then return false end
+	local key_val = cur_pr.consts[kc as u64]
 
-	// Case 1: Compile-time constant object (e.g. Math.sqrt)
+	// Case 0: Dense CLS_ARRAY `.length` on compile-time constant array (e.g. spheres.length)
+	if recv.ty == TY_CONST_OBJ and core.val_is_str(key_val) and core.str_eq_ascii(core.val_as_str(key_val), "length", 6) then
+		local o = recv.obj_ptr as *core.JsObject
+		if (o as u64) ~= 0 and o.gc.aux == core.CLS_ARRAY then
+			if not _ir_guard_dense_array(ir, o) then return false end
+			local lnid = _ir_array_len(ir, o)
+			if ir.failed ~= 0 then return false end
+			out.ty = TY_I32
+			out._pad = 0
+			out.node = lnid
+			out.shape = 0
+			out.obj_ptr = 0
+			return true
+		end
+	end
+
+	// Case 1: Compile-time constant object (e.g. Math.sqrt), including shape_id == 0 dictionary objects
 	if recv.ty == TY_CONST_OBJ then
 		local o = recv.obj_ptr as *core.JsObject
-		if (o as u64) == 0 or o.shape_id ~= s0 then return false end
-		local key_val = cur_pr.consts[kc as u64]
+		if (o as u64) == 0 then return false end
 		local pval: u64 = 0
 		local is_inl: u8 = 0
 		local pslot: u32 = 0
-		if sl0 >= 0x4000 and sl0 < 0x4008 then
-			pslot = (sl0 & 7) as u32
-			is_inl = 1
-			pval = (((o as u64) + 80 + ((pslot as u64) * 8)) as *const u64)[0]
-		elseif sl0 < 0x4000 then
-			pslot = sl0 as u32
-			if (o.props as u64) == 0 or pslot >= o.prop_len then return false end
-			local pe = &o.props[pslot as u64]
-			if pe.key ~= key_val or (pe.attrs & (ATTR_GET_REJECT as u32)) ~= 0 then return false end
+		local s0: u32 = o.shape_id
+		if (cur_pr.ic_slots as u64) ~= 0 and (ic_idx as u32) < cur_pr.ic_len and cur_pr.ic_slots[ic_idx as u64].shapes[0] ~= 0 and cur_pr.ic_slots[ic_idx as u64].shapes[1] == 0 then
+			local ic = &cur_pr.ic_slots[ic_idx as u64]
+			if o.shape_id ~= ic.shapes[0] then return false end
+			local sl0 = ic.slots[0]
+			if sl0 >= 0x4000 and sl0 < 0x4008 then
+				pslot = (sl0 & 7) as u32
+				is_inl = 1
+				pval = (((o as u64) + 80 + ((pslot as u64) * 8)) as *const u64)[0]
+			elseif sl0 < 0x4000 then
+				pslot = sl0 as u32
+				if (o.props as u64) == 0 or pslot >= o.prop_len then return false end
+				local pe = &o.props[pslot as u64]
+				if pe.key ~= key_val or (pe.attrs & (ATTR_GET_REJECT as u32)) ~= 0 then return false end
+				pval = pe.val
+			else
+				return false
+			end
+		elseif o.shape_id == 0 and (o.props as u64) ~= 0 then
+			local found: u32 = 0xFFFFFFFF
+			for pi in 0 ..< (o.prop_len as u64) do
+				if o.props[pi].key == key_val then
+					found = pi as u32
+					break
+				end
+			end
+			if found == 0xFFFFFFFF then return false end
+			local pe = &o.props[found as u64]
+			if (pe.attrs & (ATTR_GET_REJECT as u32)) ~= 0 then return false end
+			pslot = found
 			pval = pe.val
 		else
 			return false
@@ -1222,11 +1477,20 @@ function _t2_handle_get_prop(ir: *IrFunc, cur_pr: *core.JsProto, kc: u32, ic_idx
 		g.expected_val = pval
 		if not _ir_add_guard(ir, &g) then return false end
 		out.ty = TY_CALLEE
+		out._pad = 0
 		out.node = 0
 		out.shape = 0
 		out.obj_ptr = fn_obj as u64
 		return true
 	end
+
+	if (cur_pr.ic_slots as u64) == 0 or (ic_idx as u32) >= cur_pr.ic_len then
+		return false
+	end
+	local ic = &cur_pr.ic_slots[ic_idx as u64]
+	if ic.shapes[0] == 0 or ic.shapes[1] ~= 0 then return false end
+	local s0 = ic.shapes[0]
+	local sl0 = ic.slots[0]
 
 	// Case 2: Virtual (Scalar-Replaced) Object -> ZERO instructions!
 	if recv.ty == TY_VOBJ then
@@ -1235,7 +1499,8 @@ function _t2_handle_get_prop(ir: *IrFunc, cur_pr: *core.JsProto, kc: u32, ic_idx
 		if sl0 >= 0x4000 and sl0 < 0x4008 then
 			local fslot = (sl0 & 7) as u32
 			if fslot >= (vo.nfields as u32) then return false end
-			out.ty = TY_F64
+			out.ty = vo.field_ty[fslot as u64]
+			out._pad = 0
 			out.node = vo.fields[fslot as u64]
 			out.shape = 0
 			out.obj_ptr = 0
@@ -1247,6 +1512,7 @@ function _t2_handle_get_prop(ir: *IrFunc, cur_pr: *core.JsProto, kc: u32, ic_idx
 			if not _ir_guard_proto_epoch(ir, ic.proto_epoch) then return false end
 			if not _t2_proto_root_val(ir.vm, ir.root_pr, ic.proto_val) then return false end
 			out.ty = TY_CALLEE
+			out._pad = 0
 			out.node = 0
 			out.shape = 0
 			out.obj_ptr = fn_obj as u64
@@ -1270,6 +1536,7 @@ function _t2_handle_get_prop(ir: *IrFunc, cur_pr: *core.JsProto, kc: u32, ic_idx
 				_ir_cse_put(ir, CSE_FLD_RAW, obj_nid, fslot, 0, nid)
 			end
 			out.ty = TY_BOXED
+			out._pad = 0
 			out.node = nid
 			out.shape = 0
 			out.obj_ptr = 0
@@ -1281,6 +1548,7 @@ function _t2_handle_get_prop(ir: *IrFunc, cur_pr: *core.JsProto, kc: u32, ic_idx
 			if not _ir_guard_proto_epoch(ir, ic.proto_epoch) then return false end
 			if not _t2_proto_root_val(ir.vm, ir.root_pr, ic.proto_val) then return false end
 			out.ty = TY_CALLEE
+			out._pad = 0
 			out.node = 0
 			out.shape = 0
 			out.obj_ptr = fn_obj as u64
@@ -1313,26 +1581,248 @@ function _t2_handle_new(ir: *IrFunc, callee: *AbsVal, args: *AbsVal, argc: u32, 
 	local vo = &ir.vobjs[vi as u64]
 	vo.shape_id = fc.final_shape
 	vo.nfields = fc.nfields
+	vo.has_ptr = 0
 	vo.ctor_proto = fc.inst_proto
 	for fi in 0 ..< (fc.nfields as u64) do
 		if fc.slot_kind[fi] == 1 then
 			local ai = fc.slot_arg[fi] as u32
 			if ai >= argc then return false end
 			vo.fields[fi] = _ir_as_f64(ir, &args[ai as u64])
+			vo.field_ty[fi] = TY_F64
 			if ir.failed ~= 0 then return false end
 		else
 			local cv: AbsVal
 			_ir_f64_const(ir, fc.slot_f64[fi], &cv)
 			vo.fields[fi] = cv.node
+			vo.field_ty[fi] = TY_F64
 		end
 	end
 	ir.vobj_len += 1
 	local nid = _ir_emit(ir, IR_VOBJ, TY_VOBJ, 0, 0, vi)
 	out.ty = TY_VOBJ
+	out._pad = 0
 	out.node = nid
 	out.shape = fc.final_shape
 	out.obj_ptr = 0
 	return true
+end
+
+function _t2_handle_new_obj(ir: *IrFunc, out: *AbsVal): bool
+	local vm = ir.vm
+	if (vm.cur_realm as u64) == 0 or (vm.obj_proto as u64) == 0 or (vm.shape_tbl as u64) == 0 or (vm.shape_tbl.descs as u64) == 0 then
+		return false
+	end
+	local s0 = vm.cur_realm.empty_obj_shape
+	if s0 == 0 or s0 >= vm.shape_tbl.descs_cap or vm.shape_tbl.descs[s0 as u64].is_inline == 0 then
+		return false
+	end
+	if not _t2_proto_root_val(vm, ir.root_pr, core.TAG_OBJECT | ((vm.obj_proto as u64) & core.PTR_MASK)) then
+		return false
+	end
+	if ir.vobj_len >= IR_MAX_VOBJS then
+		ir.failed = 1
+		return false
+	end
+	local vi = ir.vobj_len
+	local vo = &ir.vobjs[vi as u64]
+	smem.zero(vo as *u8, sizeof(IrVObj))
+	vo.shape_id = s0
+	vo.nfields = 0
+	vo.has_ptr = 0
+	vo.ctor_proto = vm.obj_proto
+	ir.vobj_len += 1
+	local nid = _ir_emit(ir, IR_VOBJ, TY_VOBJ, 0, 0, vi)
+	out.ty = TY_VOBJ
+	out._pad = 0
+	out.node = nid
+	out.shape = s0
+	out.obj_ptr = 0
+	return true
+end
+
+function _t2_handle_obj_def_prop_ic(ir: *IrFunc, cur_pr: *core.JsProto, kc: u32, ic_idx: u16, obj_v: *AbsVal, val: *AbsVal): bool
+	if obj_v.ty ~= TY_VOBJ then return false end
+	if (cur_pr.ic_slots as u64) == 0 or (ic_idx as u32) >= cur_pr.ic_len or kc >= cur_pr.const_len then return false end
+	local stbl = ir.vm.shape_tbl
+	if (stbl as u64) == 0 or (stbl.descs as u64) == 0 then return false end
+
+	if ir.vobj_len >= IR_MAX_VOBJS then return false end
+	local old_vo = &ir.vobjs[ir.nodes[obj_v.node as u64].imm32 as u64]
+	local cur_shape = old_vo.shape_id
+	local ic = &cur_pr.ic_slots[ic_idx as u64]
+	local matched_sl: u16 = 0xFFFF
+	for w in 0 ..< 4 do
+		if ic.shapes[w] == cur_shape then
+			matched_sl = ic.slots[w]
+			break
+		end
+	end
+	if matched_sl < 0x8000 or matched_sl > 0x8007 then return false end
+	local fslot = (matched_sl & 7) as u32
+	if fslot ~= (old_vo.nfields as u32) or fslot >= 4 then return false end
+	local next_shape = ic.proto_val as u32
+	if next_shape == 0 or next_shape >= stbl.descs_cap then return false end
+	local sd = &stbl.descs[next_shape as u64]
+	if sd.is_inline == 0 or sd.parent_shape ~= cur_shape or (sd.slot as u32) ~= fslot or sd.key ~= cur_pr.consts[kc as u64] then
+		return false
+	end
+
+	// Clone IrVObj into a fresh slot so branch-duplicated paths never corrupt sibling IrVObj state!
+	local new_vi = ir.vobj_len
+	ir.vobj_len += 1
+	local vo = &ir.vobjs[new_vi as u64]
+	vo[0] = old_vo[0]
+	if val.ty == TY_F64 then
+		vo.fields[fslot as u64] = val.node
+		vo.field_ty[fslot as u64] = TY_F64
+	elseif val.ty == TY_I32 then
+		vo.fields[fslot as u64] = _ir_as_f64(ir, val)
+		vo.field_ty[fslot as u64] = TY_F64
+		if ir.failed ~= 0 then return false end
+	elseif val.ty == TY_BOXED then
+		vo.fields[fslot as u64] = val.node
+		vo.field_ty[fslot as u64] = TY_BOXED
+		vo.has_ptr = 1
+	elseif val.ty == TY_OBJ then
+		vo.fields[fslot as u64] = val.node
+		vo.field_ty[fslot as u64] = TY_OBJ
+		vo.has_ptr = 1
+	else
+		return false
+	end
+
+	vo.shape_id = next_shape
+	vo.nfields = (fslot + 1) as u8
+	local nid = _ir_emit(ir, IR_VOBJ, TY_VOBJ, 0, 0, new_vi)
+	if ir.failed ~= 0 then return false end
+	obj_v.node = nid
+	obj_v.shape = next_shape
+	return true
+end
+
+function _t2_handle_get_elem(ir: *IrFunc, arr: *AbsVal, key: *AbsVal, out: *AbsVal): bool
+	if arr.ty ~= TY_CONST_OBJ or key.ty ~= TY_I32 then return false end
+	local o = arr.obj_ptr as *core.JsObject
+	if not _ir_guard_dense_array(ir, o) then return false end
+	local elems_nid = _ir_array_elems(ir, o)
+	local len_nid = _ir_array_len(ir, o)
+	if ir.failed ~= 0 then return false end
+	local hit = _ir_cse_find(ir, CSE_ARR_GET, elems_nid, key.node as u32, 0)
+	local nid: u16 = 0
+	if hit >= 0 then
+		nid = hit as u16
+	else
+		nid = _ir_emit(ir, IR_ARRAY_GET, TY_BOXED, elems_nid, key.node, len_nid as u32)
+		if ir.failed ~= 0 then return false end
+		_ir_cse_put(ir, CSE_ARR_GET, elems_nid, key.node as u32, 0, nid)
+	end
+	out.ty = TY_BOXED
+	out._pad = 0
+	out.node = nid
+	out.shape = 0
+	out.obj_ptr = 0
+	return true
+end
+
+function _t2_cold_deopt(ir: *IrFunc, st: *TransState): bool
+	// Non-branching inlined callees must produce a defined out_res; never silently return uninitialized AbsVal!
+	if st.branch_depth > 0 and ir.failed == 0 and (st.inline_depth == 0 or st.has_inl_slot ~= 0) then
+		_ir_emit(ir, IR_DEOPT, TY_VOID, 0, 0, 0)
+		return ir.failed == 0
+	end
+	return false
+end
+
+function _t2_handle_call(ir: *IrFunc, st: *TransState, argc: u32, out_res: *AbsVal): bool
+	if argc > 4 or st.sp < argc + 2 then return false end
+	local args: [4]AbsVal
+	local i = argc
+	while i > 0 do
+		i -= 1
+		_ts_pop(st, &args[i as u64])
+	end
+	local callee: AbsVal
+	local this_v: AbsVal
+	_ts_pop(st, &callee)
+	_ts_pop(st, &this_v)
+	if callee.ty ~= TY_CALLEE or callee.obj_ptr == 0 then return false end
+	local fn_obj = callee.obj_ptr as *core.JsObject
+	if fn_obj.gc.aux == core.CLS_NATIVE_FN then
+		local fd = fn_obj.aux_ptr as *core.JsFuncData
+		if (fd as u64) == 0 then return false end
+		local nid: u16 = 0
+		if fd.native_id == NAT_MATH_SQRT_ID and argc == 1 then
+			local a0 = _ir_as_f64(ir, &args[0])
+			if ir.failed ~= 0 then return false end
+			nid = _ir_emit(ir, IR_F64_SQRT, TY_F64, a0, 0, 0)
+		elseif fd.native_id == NAT_MATH_ABS_ID and argc == 1 then
+			local a0 = _ir_as_f64(ir, &args[0])
+			if ir.failed ~= 0 then return false end
+			nid = _ir_emit(ir, IR_F64_ABS, TY_F64, a0, 0, 0)
+		elseif (fd.native_id == NAT_MATH_MIN_ID or fd.native_id == NAT_MATH_MAX_ID) and argc == 2 then
+			local a0 = _ir_as_f64(ir, &args[0])
+			local a1 = _ir_as_f64(ir, &args[1])
+			if ir.failed ~= 0 then return false end
+			local iop: u8 = IR_F64_MIN
+			if fd.native_id == NAT_MATH_MAX_ID then iop = IR_F64_MAX end
+			nid = _ir_emit(ir, iop, TY_F64, a0, a1, 0)
+		else
+			return false
+		end
+		out_res.ty = TY_F64; out_res._pad = 0; out_res.node = nid; out_res.shape = 0; out_res.obj_ptr = 0
+		return true
+	elseif fn_obj.gc.aux == core.CLS_FUNCTION then
+		if st.inline_depth >= 3 then return false end
+		local fd = fn_obj.aux_ptr as *core.JsFuncData
+		if (fd as u64) == 0 or (fd.bound_fn as u64) ~= 0 or fd.realm ~= ir.vm.cur_realm then return false end
+		local cpr = fd.proto
+		if (cpr as u64) == 0 or cpr.handler_len ~= 0 or cpr.code_len == 0 or cpr.code_len > 512 then return false end
+		local rej: u32 = core.PROTO_GENERATOR | core.PROTO_ASYNC | core.PROTO_NEEDS_ENV | core.PROTO_DERIVED_CTOR | core.PROTO_CLASS_CTOR | core.PROTO_USES_ARGS | core.PROTO_ARROW | core.PROTO_LAZY | core.PROTO_NON_SIMPLE
+		if (cpr.flags & rej) ~= 0 then return false end
+		if (cpr.flags & core.PROTO_STRICT) == 0 and this_v.ty ~= TY_OBJ and this_v.ty ~= TY_VOBJ then return false end
+		if cpr.param_count > 0 and (cpr.flags & core.PROTO_FAST_PARAMS) == 0 then return false end
+		if cpr.local_count > IR_MAX_LOCS or argc < cpr.param_count then return false end
+		if not _t2_is_dag_bytecode(cpr) then return false end
+
+		local sub: TransState
+		smem.zero(&sub as *u8, sizeof(TransState))
+		sub.this_val = this_v
+		sub.nloc = cpr.local_count
+		sub.inline_depth = st.inline_depth + 1
+		sub.branch_depth = st.branch_depth
+		for pi in 0 ..< (cpr.param_count as u64) do
+			sub.loc[pi] = args[pi]
+			sub.init_mask |= (1 as u32) << (pi as u32)
+		end
+		for li in (cpr.param_count as u64) ..< (cpr.local_count as u64) do
+			local unid = _ir_emit64(ir, IR_BOXED_CONST, TY_BOXED, core.VAL_UNDEFINED)
+			sub.loc[li].ty = TY_BOXED
+			sub.loc[li].node = unid
+			sub.init_mask |= (1 as u32) << (li as u32)
+		end
+
+		if _t2_has_branches(cpr) then
+			if ir.label_cnt >= IR_MAX_LABELS then return false end
+			local exit_lbl = ir.label_cnt
+			ir.label_cnt += 1
+			local ret_slot = _ir_emit(ir, IR_SLOT_ALLOC, TY_F64, 0, 0, 0)
+			if ir.failed ~= 0 then return false end
+			sub.has_inl_slot = 1
+			sub.inl_ret_slot = ret_slot
+			sub.inl_exit_lbl = exit_lbl as u16
+			local saved_cse = ir.cse_len
+			local dummy: AbsVal
+			if not _t2_translate_path(ir, cpr, fd.env, &sub, 0, &dummy) then return false end
+			_ir_emit(ir, IR_LABEL, TY_VOID, 0, 0, exit_lbl)
+			ir.cse_len = saved_cse
+			local rnid = _ir_emit(ir, IR_SLOT_GET, TY_F64, ret_slot, 0, 0)
+			if ir.failed ~= 0 then return false end
+			out_res.ty = TY_F64; out_res._pad = 0; out_res.node = rnid; out_res.shape = 0; out_res.obj_ptr = 0
+			return true
+		end
+		return _t2_translate_path(ir, cpr, fd.env, &sub, 0, out_res)
+	end
+	return false
 end
 
 function _t2_translate_path(ir: *IrFunc, cur_pr: *core.JsProto, cur_env: *core.JsEnv, st: *TransState, start_pc: u32, inl_ret: *AbsVal): bool
@@ -1378,10 +1868,11 @@ function _t2_translate_path(ir: *IrFunc, cur_pr: *core.JsProto, cur_env: *core.J
 			if not _ts_push(st, &st.this_val) then return false end
 			pc += 1
 		elseif op == comp.OP_I32 then
-			local imm = _rd_u32(code, pc + 1) as i32
-			local fv: AbsVal
-			_ir_f64_const(ir, _i32_to_f64_bits(imm), &fv)
-			if not _ts_push(st, &fv) then return false end
+			local imm = _rd_u32(code, pc + 1)
+			local nid = _ir_emit(ir, IR_I32_CONST, TY_I32, 0, 0, imm)
+			local iv: AbsVal
+			iv.ty = TY_I32; iv._pad = 0; iv.node = nid; iv.shape = 0; iv.obj_ptr = 0
+			if not _ts_push(st, &iv) then return false end
 			pc += 5
 		elseif op == comp.OP_CONST then
 			local kc = _rd_u32(code, pc + 1)
@@ -1473,15 +1964,52 @@ function _t2_translate_path(ir: *IrFunc, cur_pr: *core.JsProto, cur_env: *core.J
 			local recv: AbsVal
 			local res: AbsVal
 			if not _ts_pop(st, &recv) then return false end
-			if not _t2_handle_get_prop(ir, cur_pr, kc, ic_idx, &recv, &res) then return false end
+			if not _t2_handle_get_prop(ir, cur_pr, kc, ic_idx, &recv, &res) then
+				// Only emit cold-branch IR_DEOPT if this PropIC was literally never executed during Tier-1 warmup!
+				if (cur_pr.ic_slots as u64) ~= 0 and (ic_idx as u32) < cur_pr.ic_len and cur_pr.ic_slots[ic_idx as u64].shapes[0] == 0 then
+					return _t2_cold_deopt(ir, st)
+				end
+				return false
+			end
 			if not _ts_push(st, &res) then return false end
+			pc += 7
+		elseif op == comp.OP_GET_ELEM then
+			local key: AbsVal
+			local arr: AbsVal
+			local res: AbsVal
+			if not _ts_pop(st, &key) or not _ts_pop(st, &arr) then return false end
+			if not _t2_handle_get_elem(ir, &arr, &key, &res) then return false end
+			if not _ts_push(st, &res) then return false end
+			pc += 1
+		elseif op == comp.OP_NEW_OBJ then
+			local res: AbsVal
+			if not _t2_handle_new_obj(ir, &res) then return false end
+			if not _ts_push(st, &res) then return false end
+			pc += 1
+		elseif op == comp.OP_OBJ_DEF_PROP_IC then
+			local kc = _rd_u32(code, pc + 1)
+			local ic_idx = _rd_u16(code, pc + 5)
+			local val: AbsVal
+			if not _ts_pop(st, &val) or st.sp == 0 then return false end
+			if not _t2_handle_obj_def_prop_ic(ir, cur_pr, kc, ic_idx, &st.stk[(st.sp - 1) as u64], &val) then
+				if (cur_pr.ic_slots as u64) ~= 0 and (ic_idx as u32) < cur_pr.ic_len and cur_pr.ic_slots[ic_idx as u64].shapes[0] == 0 then
+					return _t2_cold_deopt(ir, st)
+				end
+				return false
+			end
 			pc += 7
 		elseif op == comp.OP_GET_VAR then
 			local kc = _rd_u32(code, pc + 1)
 			local ic_idx = _rd_u16(code, pc + 5)
 			local v: u64 = 0
 			local packed: u64 = (kc as u64) | ((ic_idx as u64) << 32) | ((is_inl as u64) << 48)
-			if not _t2_resolve_varic(ir, cur_pr, cur_env, packed, &v) then return false end
+			if not _t2_resolve_varic(ir, cur_pr, cur_env, packed, &v) then
+				// Only emit cold-branch IR_DEOPT if this VarIC was literally never executed during Tier-1 warmup!
+				if (cur_pr.ic_slots as u64) ~= 0 and (ic_idx as u32) < cur_pr.ic_len and cur_pr.ic_slots[ic_idx as u64].slots[1] == 0xFFFF then
+					return _t2_cold_deopt(ir, st)
+				end
+				return false
+			end
 			if not core.val_is_obj(v) then return false end
 			local o = core.val_as_obj(v)
 			local av: AbsVal
@@ -1508,90 +2036,16 @@ function _t2_translate_path(ir: *IrFunc, cur_pr: *core.JsProto, cur_env: *core.J
 			if not _t2_handle_new(ir, &callee, &args[0], argc, &res) then return false end
 			if not _ts_push(st, &res) then return false end
 			pc += 5
-		elseif op == comp.OP_CALL then
+		elseif op == comp.OP_CALL or op == comp.OP_TAIL_CALL then
 			local argc = _rd_u32(code, pc + 1)
-			if argc > 4 or st.sp < argc + 2 then return false end
-			local args: [4]AbsVal
-			local i = argc
-			while i > 0 do
-				i -= 1
-				_ts_pop(st, &args[i as u64])
-			end
-			local callee: AbsVal
-			local this_v: AbsVal
-			_ts_pop(st, &callee)
-			_ts_pop(st, &this_v)
-			if callee.ty ~= TY_CALLEE or callee.obj_ptr == 0 then return false end
-			local fn_obj = callee.obj_ptr as *core.JsObject
-			if fn_obj.gc.aux == core.CLS_NATIVE_FN then
-				local fd = fn_obj.aux_ptr as *core.JsFuncData
-				if (fd as u64) == 0 then return false end
-				local nid: u16 = 0
-				if fd.native_id == NAT_MATH_SQRT_ID and argc == 1 then
-					local a0 = _ir_as_f64(ir, &args[0])
-					if ir.failed ~= 0 then return false end
-					nid = _ir_emit(ir, IR_F64_SQRT, TY_F64, a0, 0, 0)
-				elseif fd.native_id == NAT_MATH_ABS_ID and argc == 1 then
-					local a0 = _ir_as_f64(ir, &args[0])
-					if ir.failed ~= 0 then return false end
-					nid = _ir_emit(ir, IR_F64_ABS, TY_F64, a0, 0, 0)
-				elseif (fd.native_id == NAT_MATH_MIN_ID or fd.native_id == NAT_MATH_MAX_ID) and argc == 2 then
-					local a0 = _ir_as_f64(ir, &args[0])
-					local a1 = _ir_as_f64(ir, &args[1])
-					if ir.failed ~= 0 then return false end
-					local iop: u8 = IR_F64_MIN
-					if fd.native_id == NAT_MATH_MAX_ID then iop = IR_F64_MAX end
-					nid = _ir_emit(ir, iop, TY_F64, a0, a1, 0)
-				else
-					return false
-				end
-				local rv: AbsVal
-				rv.ty = TY_F64; rv._pad = 0; rv.node = nid; rv.shape = 0; rv.obj_ptr = 0
-				if not _ts_push(st, &rv) then return false end
-			elseif fn_obj.gc.aux == core.CLS_FUNCTION then
-				if st.inline_depth >= 3 then return false end
-				local fd = fn_obj.aux_ptr as *core.JsFuncData
-				if (fd as u64) == 0 or (fd.bound_fn as u64) ~= 0 or fd.realm ~= ir.vm.cur_realm then return false end
-				local cpr = fd.proto
-				if (cpr as u64) == 0 or cpr.handler_len ~= 0 or cpr.code_len == 0 or cpr.code_len > 256 then return false end
-				local rej: u32 = core.PROTO_GENERATOR | core.PROTO_ASYNC | core.PROTO_NEEDS_ENV | core.PROTO_DERIVED_CTOR | core.PROTO_CLASS_CTOR | core.PROTO_USES_ARGS | core.PROTO_ARROW | core.PROTO_LAZY | core.PROTO_NON_SIMPLE
-				if (cpr.flags & rej) ~= 0 then return false end
-				// Sloppy callees coerce null/undefined/primitive `this`; only inline if strict OR receiver is already an object!
-				if (cpr.flags & core.PROTO_STRICT) == 0 and this_v.ty ~= TY_OBJ and this_v.ty ~= TY_VOBJ then return false end
-				if cpr.param_count > 0 and (cpr.flags & core.PROTO_FAST_PARAMS) == 0 then return false end
-				if cpr.local_count > IR_MAX_LOCS or argc < cpr.param_count then return false end
-				if not _t2_is_dag_bytecode(cpr) then return false end
-
-				local sub: TransState
-				smem.zero(&sub as *u8, sizeof(TransState))
-				sub.this_val = this_v
-				sub.nloc = cpr.local_count
-				sub.inline_depth = st.inline_depth + 1
-				sub.branch_depth = st.branch_depth
-				for pi in 0 ..< (cpr.param_count as u64) do
-					sub.loc[pi] = args[pi]
-					sub.init_mask |= (1 as u32) << (pi as u32)
-				end
-				for li in (cpr.param_count as u64) ..< (cpr.local_count as u64) do
-					local unid = _ir_emit64(ir, IR_BOXED_CONST, TY_BOXED, core.VAL_UNDEFINED)
-					sub.loc[li].ty = TY_BOXED
-					sub.loc[li].node = unid
-					sub.init_mask |= (1 as u32) << (li as u32)
-				end
-				local res: AbsVal
-				if not _t2_translate_path(ir, cpr, fd.env, &sub, 0, &res) then return false end
-				if not _ts_push(st, &res) then return false end
-			else
-				return false
-			end
+			local res: AbsVal
+			if not _t2_handle_call(ir, st, argc, &res) then return false end
+			if not _ts_push(st, &res) then return false end
 			pc += 5
 		elseif op == comp.OP_LT or op == comp.OP_LE or op == comp.OP_GT or op == comp.OP_GE or op == comp.OP_SEQ or op == comp.OP_SNE then
 			local rhs: AbsVal
 			local lhs: AbsVal
 			if not _ts_pop(st, &rhs) or not _ts_pop(st, &lhs) then return false end
-			local ln = _ir_as_f64(ir, &lhs)
-			local rn = _ir_as_f64(ir, &rhs)
-			if ir.failed ~= 0 then return false end
 			local ck: u8 = CMP_LT
 			if op == comp.OP_LE then ck = CMP_LE
 			elseif op == comp.OP_GT then ck = CMP_GT
@@ -1599,9 +2053,8 @@ function _t2_translate_path(ir: *IrFunc, cur_pr: *core.JsProto, cur_env: *core.J
 			elseif op == comp.OP_SEQ then ck = CMP_SEQ
 			elseif op == comp.OP_SNE then ck = CMP_SNE end
 			pc += 1
-			// Fuse immediately following OP_JMP_FALSE / OP_JMP_TRUE!
 			if pc + 5 <= clen and (code[pc as u64] == comp.OP_JMP_FALSE or code[pc as u64] == comp.OP_JMP_TRUE) then
-				if st.inline_depth > 0 or st.branch_depth >= 8 or ir.label_cnt >= IR_MAX_LABELS then return false end
+				if (st.inline_depth > 0 and st.has_inl_slot == 0) or st.branch_depth >= 8 or ir.label_cnt >= IR_MAX_LABELS then return false end
 				local jmp_on_true: u32 = 0
 				if code[pc as u64] == comp.OP_JMP_TRUE then jmp_on_true = 1 end
 				local rel = _rd_u32(code, pc + 1) as i32
@@ -1609,9 +2062,14 @@ function _t2_translate_path(ir: *IrFunc, cur_pr: *core.JsProto, cur_env: *core.J
 				local lbl = ir.label_cnt
 				ir.label_cnt += 1
 				local imm = (ck as u32) | (jmp_on_true << 8) | (lbl << 16)
-				_ir_emit(ir, IR_F64_CMP_JMP, TY_VOID, ln, rn, imm)
-
-				// Snapshot state & CSE before branching
+				if lhs.ty == TY_I32 and rhs.ty == TY_I32 then
+					_ir_emit(ir, IR_I32_CMP_JMP, TY_VOID, lhs.node, rhs.node, imm)
+				else
+					local ln = _ir_as_f64(ir, &lhs)
+					local rn = _ir_as_f64(ir, &rhs)
+					if ir.failed ~= 0 then return false end
+					_ir_emit(ir, IR_F64_CMP_JMP, TY_VOID, ln, rn, imm)
+				end
 				local saved_st = st[0]
 				saved_st.branch_depth += 1
 				local saved_cse = ir.cse_len
@@ -1621,13 +2079,36 @@ function _t2_translate_path(ir: *IrFunc, cur_pr: *core.JsProto, cur_env: *core.J
 				ir.cse_len = saved_cse
 				return _t2_translate_path(ir, cur_pr, cur_env, &saved_st, tgt_pc, inl_ret)
 			else
+				local ln = _ir_as_f64(ir, &lhs)
+				local rn = _ir_as_f64(ir, &rhs)
+				if ir.failed ~= 0 then return false end
 				local nid = _ir_emit(ir, IR_F64_CMP_BOOL, TY_BOXED, ln, rn, ck as u32)
 				local bv: AbsVal
 				bv.ty = TY_BOXED; bv._pad = 0; bv.node = nid; bv.shape = 0; bv.obj_ptr = 0
 				if not _ts_push(st, &bv) then return false end
 			end
+		elseif op == comp.OP_JMP_FALSE or op == comp.OP_JMP_TRUE then
+			if (st.inline_depth > 0 and st.has_inl_slot == 0) or st.branch_depth >= 8 or ir.label_cnt >= IR_MAX_LABELS then return false end
+			local cond: AbsVal
+			if not _ts_pop(st, &cond) then return false end
+			if cond.ty ~= TY_BOXED then return false end
+			local jmp_on_true: u32 = 0
+			if op == comp.OP_JMP_TRUE then jmp_on_true = 1 end
+			local rel = _rd_u32(code, pc + 1) as i32
+			local tgt_pc = ((pc + 5) as i64 + (rel as i64)) as u32
+			local lbl = ir.label_cnt
+			ir.label_cnt += 1
+			_ir_emit(ir, IR_BOXED_TRUTHY_JMP, TY_VOID, cond.node, 0, (jmp_on_true << 8) | (lbl << 16))
+			local saved_st = st[0]
+			saved_st.branch_depth += 1
+			local saved_cse = ir.cse_len
+			st.branch_depth += 1
+			if not _t2_translate_path(ir, cur_pr, cur_env, st, pc + 5, inl_ret) then return false end
+			_ir_emit(ir, IR_LABEL, TY_VOID, 0, 0, lbl)
+			ir.cse_len = saved_cse
+			return _t2_translate_path(ir, cur_pr, cur_env, &saved_st, tgt_pc, inl_ret)
 		elseif op == comp.OP_LT_LOCAL_I32_JF or op == comp.OP_LE_LOCAL_I32_JF then
-			if st.inline_depth > 0 or st.branch_depth >= 8 or ir.label_cnt >= IR_MAX_LABELS then return false end
+			if (st.inline_depth > 0 and st.has_inl_slot == 0) or st.branch_depth >= 8 or ir.label_cnt >= IR_MAX_LABELS then return false end
 			local slot = _rd_u32(code, pc + 1)
 			local imm_i32 = _rd_u32(code, pc + 5) as i32
 			local rel = _rd_u32(code, pc + 9) as i32
@@ -1657,11 +2138,23 @@ function _t2_translate_path(ir: *IrFunc, cur_pr: *core.JsProto, cur_env: *core.J
 			local rv: AbsVal
 			if not _ts_pop(st, &rv) then return false end
 			if st.inline_depth > 0 then
+				if st.has_inl_slot ~= 0 then
+					local fnid = _ir_as_f64(ir, &rv)
+					if ir.failed ~= 0 then return false end
+					_ir_emit(ir, IR_SLOT_SET, TY_VOID, st.inl_ret_slot, fnid, 0)
+					_ir_emit(ir, IR_JMP, TY_VOID, 0, 0, st.inl_exit_lbl as u32)
+					return true
+				end
 				inl_ret[0] = rv
 				return true
 			end
 			if rv.ty == TY_F64 then
 				_ir_emit(ir, IR_RET_F64, TY_VOID, rv.node, 0, 0)
+				return true
+			elseif rv.ty == TY_I32 then
+				local fnid = _ir_as_f64(ir, &rv)
+				if ir.failed ~= 0 then return false end
+				_ir_emit(ir, IR_RET_F64, TY_VOID, fnid, 0, 0)
 				return true
 			elseif rv.ty == TY_VOBJ then
 				ir.has_ret_vobj = 1
@@ -1678,6 +2171,613 @@ function _t2_translate_path(ir: *IrFunc, cur_pr: *core.JsProto, cur_env: *core.J
 		end
 	end
 	return false
+end
+
+function _t2_translate_linear(ir: *IrFunc, cur_pr: *core.JsProto, cur_env: *core.JsEnv, st: *TransState, start_pc: u32, stop_pc: u32): bool
+	local code = cur_pr.code
+	local pc = start_pc
+	while pc < stop_pc and ir.failed == 0 do
+		local op = code[pc as u64]
+		local olen = comp.opcode_len(op)
+		if olen == 0 or pc + olen > stop_pc then return false end
+		if op <= 3 then
+			local slot = op as u32
+			if slot >= st.nloc or (st.init_mask & ((1 as u32) << slot)) == 0 then return false end
+			if not _ts_push(st, &st.loc[slot as u64]) then return false end
+			pc += 1
+		elseif op == comp.OP_GET_LOCAL then
+			local slot = _rd_u32(code, pc + 1)
+			if slot >= st.nloc or (st.init_mask & ((1 as u32) << slot)) == 0 then return false end
+			if not _ts_push(st, &st.loc[slot as u64]) then return false end
+			pc += 5
+		elseif op == comp.OP_SET_LOCAL then
+			local slot = _rd_u32(code, pc + 1)
+			if slot >= st.nloc or (st.init_mask & ((1 as u32) << slot)) == 0 or st.sp == 0 then return false end
+			st.loc[slot as u64] = st.stk[(st.sp - 1) as u64]
+			pc += 5
+		elseif op == comp.OP_INIT_LOCAL then
+			local slot = _rd_u32(code, pc + 1)
+			local v: AbsVal
+			if slot >= st.nloc or not _ts_pop(st, &v) then return false end
+			st.loc[slot as u64] = v
+			st.init_mask |= (1 as u32) << slot
+			pc += 5
+		elseif op == comp.OP_UNINIT_LOCAL then
+			local slot = _rd_u32(code, pc + 1)
+			if slot >= st.nloc then return false end
+			st.init_mask &= ~((1 as u32) << slot)
+			pc += 5
+		elseif op == comp.OP_THIS then
+			if not _ts_push(st, &st.this_val) then return false end
+			pc += 1
+		elseif op == comp.OP_I32 then
+			local imm = _rd_u32(code, pc + 1)
+			local nid = _ir_emit(ir, IR_I32_CONST, TY_I32, 0, 0, imm)
+			local iv: AbsVal
+			iv.ty = TY_I32; iv._pad = 0; iv.node = nid; iv.shape = 0; iv.obj_ptr = 0
+			if not _ts_push(st, &iv) then return false end
+			pc += 5
+		elseif op == comp.OP_CONST then
+			local kc = _rd_u32(code, pc + 1)
+			if kc >= cur_pr.const_len then return false end
+			local cv = cur_pr.consts[kc as u64]
+			if cv < core.TAG_BASE then
+				local fv: AbsVal
+				_ir_f64_const(ir, cv, &fv)
+				if not _ts_push(st, &fv) then return false end
+			elseif (cv & core.TAG_MASK) == core.TAG_INT32 then
+				local nid = _ir_emit(ir, IR_I32_CONST, TY_I32, 0, 0, (cv & 0xFFFFFFFF) as u32)
+				local iv: AbsVal
+				iv.ty = TY_I32; iv._pad = 0; iv.node = nid; iv.shape = 0; iv.obj_ptr = 0
+				if not _ts_push(st, &iv) then return false end
+			else
+				local nid = _ir_emit64(ir, IR_BOXED_CONST, TY_BOXED, cv)
+				local bv: AbsVal
+				bv.ty = TY_BOXED; bv._pad = 0; bv.node = nid; bv.shape = 0; bv.obj_ptr = 0
+				if not _ts_push(st, &bv) then return false end
+			end
+			pc += 5
+		elseif op == comp.OP_UNDEF or op == comp.OP_NULL or op == comp.OP_TRUE or op == comp.OP_FALSE then
+			local bval: u64 = core.VAL_UNDEFINED
+			if op == comp.OP_NULL then bval = core.VAL_NULL
+			elseif op == comp.OP_TRUE then bval = core.VAL_TRUE
+			elseif op == comp.OP_FALSE then bval = core.VAL_FALSE end
+			local nid = _ir_emit64(ir, IR_BOXED_CONST, TY_BOXED, bval)
+			local bv: AbsVal
+			bv.ty = TY_BOXED; bv._pad = 0; bv.node = nid; bv.shape = 0; bv.obj_ptr = 0
+			if not _ts_push(st, &bv) then return false end
+			pc += 1
+		elseif op == comp.OP_POP then
+			local tmp: AbsVal
+			if not _ts_pop(st, &tmp) then return false end
+			pc += 1
+		elseif op == comp.OP_DUP then
+			if st.sp == 0 then return false end
+			if not _ts_push(st, &st.stk[(st.sp - 1) as u64]) then return false end
+			pc += 1
+		elseif op == comp.OP_NOP then
+			pc += 1
+		elseif op == comp.OP_GET_VAR then
+			local kc = _rd_u32(code, pc + 1)
+			local ic_idx = _rd_u16(code, pc + 5)
+			local v: u64 = 0
+			local packed: u64 = (kc as u64) | ((ic_idx as u64) << 32)
+			if not _t2_resolve_varic(ir, cur_pr, cur_env, packed, &v) then return false end
+			if not core.val_is_obj(v) then return false end
+			local o = core.val_as_obj(v)
+			local av: AbsVal
+			av.node = 0; av._pad = 0; av.shape = o.shape_id; av.obj_ptr = o as u64
+			if o.gc.aux == core.CLS_FUNCTION or o.gc.aux == core.CLS_NATIVE_FN then av.ty = TY_CALLEE else av.ty = TY_CONST_OBJ end
+			if not _ts_push(st, &av) then return false end
+			pc += 7
+		elseif op == comp.OP_GET_PROP then
+			local kc = _rd_u32(code, pc + 1)
+			local ic_idx = _rd_u16(code, pc + 5)
+			local recv: AbsVal
+			local res: AbsVal
+			if not _ts_pop(st, &recv) then return false end
+			if not _t2_handle_get_prop(ir, cur_pr, kc, ic_idx, &recv, &res) then return false end
+			if not _ts_push(st, &res) then return false end
+			pc += 7
+		else
+			return false
+		end
+	end
+	return pc == stop_pc and ir.failed == 0
+end
+
+function _t2_loop_get_join(ir: *IrFunc, lc: *T2LoopCtx, tgt: u32, sp: u32): i32
+	local n = lc.jcnt
+	for k in 0 ..< (n as u64) do
+		if lc.jpc[k] == tgt then
+			if lc.jsp[k] ~= sp then return -1 end
+			return lc.jlbl[k] as i32
+		end
+	end
+	if n >= 8 or ir.label_cnt >= IR_MAX_LABELS then return -1 end
+	local lbl = ir.label_cnt
+	ir.label_cnt += 1
+	lc.jpc[n as u64] = tgt
+	lc.jlbl[n as u64] = lbl
+	lc.jcse[n as u64] = ir.cse_len
+	lc.jsp[n as u64] = sp
+	lc.jcnt = n + 1
+	return lbl as i32
+end
+
+function _t2_translate_loop_body(ir: *IrFunc, cur_pr: *core.JsProto, cur_env: *core.JsEnv, st: *TransState, lc: *T2LoopCtx): bool
+	local code = cur_pr.code
+	local clen = cur_pr.code_len
+	local li = lc.li
+	local pc = li.hdr_pc
+	local latch_pc = li.latch_pc
+	local exit_pc = li.exit_pc
+	local carried_mask = lc.carried_mask
+	local lbl_exit = lc.lbl_exit
+
+	lc.jcnt = 0
+	for k in 0 ..< 24 do lc.cur_nid[k] = 0xFFFF end
+
+	while pc < latch_pc and ir.failed == 0 do
+		// Emit any pending join labels targeting this pc
+		local hit_join = false
+		local k: u32 = 0
+		while k < lc.jcnt do
+			if lc.jpc[k as u64] == pc then
+				if st.sp ~= lc.jsp[k as u64] then return false end
+				_ir_emit(ir, IR_LABEL, TY_VOID, 0, 0, lc.jlbl[k as u64])
+				ir.cse_len = 0
+				lc.jcnt -= 1
+				lc.jpc[k as u64] = lc.jpc[lc.jcnt as u64]
+				lc.jlbl[k as u64] = lc.jlbl[lc.jcnt as u64]
+				lc.jcse[k as u64] = lc.jcse[lc.jcnt as u64]
+				lc.jsp[k as u64] = lc.jsp[lc.jcnt as u64]
+				hit_join = true
+			else
+				k += 1
+			end
+		end
+		if hit_join then
+			for ci in 0 ..< 24 do lc.cur_nid[ci] = 0xFFFF end
+		end
+
+		local op = code[pc as u64]
+		local olen = comp.opcode_len(op)
+		if olen == 0 or pc + olen > latch_pc then return false end
+
+		if op <= 3 or op == comp.OP_GET_LOCAL then
+			local slot: u32 = op as u32
+			if op == comp.OP_GET_LOCAL then slot = _rd_u32(code, pc + 1); pc += 5 else pc += 1 end
+			if slot >= st.nloc or (st.init_mask & ((1 as u32) << slot)) == 0 then return false end
+			if (carried_mask & ((1 as u32) << slot)) ~= 0 then
+				if lc.cur_nid[slot as u64] == 0xFFFF then
+					lc.cur_nid[slot as u64] = _ir_emit(ir, IR_SLOT_GET, lc.slot_ty[slot as u64], lc.slot_of_loc[slot as u64], 0, 0)
+				end
+				local sv: AbsVal
+				sv.ty = lc.slot_ty[slot as u64]; sv._pad = 0; sv.node = lc.cur_nid[slot as u64]; sv.shape = 0; sv.obj_ptr = 0
+				if not _ts_push(st, &sv) then return false end
+			else
+				if not _ts_push(st, &st.loc[slot as u64]) then return false end
+			end
+		elseif op == comp.OP_SET_LOCAL then
+			local slot = _rd_u32(code, pc + 1)
+			if slot >= st.nloc or (st.init_mask & ((1 as u32) << slot)) == 0 or st.sp == 0 then return false end
+			local top = &st.stk[(st.sp - 1) as u64]
+			if (carried_mask & ((1 as u32) << slot)) ~= 0 then
+				local sty = lc.slot_ty[slot as u64]
+				local vnid: u16 = 0
+				if sty == TY_F64 then
+					vnid = _ir_as_f64(ir, top)
+				elseif sty == TY_I32 then
+					if top.ty ~= TY_I32 then return false end
+					vnid = top.node
+				elseif sty == TY_BOXED then
+					if top.ty ~= TY_BOXED and top.ty ~= TY_OBJ then return false end
+					vnid = top.node
+				else
+					return false
+				end
+				if ir.failed ~= 0 then return false end
+				_ir_emit(ir, IR_SLOT_SET, TY_VOID, lc.slot_of_loc[slot as u64], vnid, 0)
+				lc.cur_nid[slot as u64] = 0xFFFF
+			else
+				if lc.jcnt > 0 then return false end
+				st.loc[slot as u64] = top[0]
+			end
+			pc += 5
+		elseif op == comp.OP_INIT_LOCAL then
+			if lc.jcnt > 0 then return false end
+			local slot = _rd_u32(code, pc + 1)
+			local v: AbsVal
+			if slot >= st.nloc or not _ts_pop(st, &v) then return false end
+			if (carried_mask & ((1 as u32) << slot)) ~= 0 then return false end
+			st.loc[slot as u64] = v
+			st.init_mask |= (1 as u32) << slot
+			pc += 5
+		elseif op == comp.OP_UNINIT_LOCAL then
+			local slot = _rd_u32(code, pc + 1)
+			if slot >= st.nloc or (carried_mask & ((1 as u32) << slot)) ~= 0 then return false end
+			st.init_mask &= ~((1 as u32) << slot)
+			pc += 5
+		elseif op == comp.OP_INC_LOCAL then
+			local slot = _rd_u32(code, pc + 1)
+			if slot >= st.nloc or (carried_mask & ((1 as u32) << slot)) == 0 or lc.slot_ty[slot as u64] ~= TY_I32 then return false end
+			_ir_emit(ir, IR_SLOT_INC_I32, TY_VOID, lc.slot_of_loc[slot as u64], 0, 0)
+			lc.cur_nid[slot as u64] = 0xFFFF
+			pc += 5
+		elseif op == comp.OP_THIS then
+			if not _ts_push(st, &st.this_val) then return false end
+			pc += 1
+		elseif op == comp.OP_I32 then
+			local imm = _rd_u32(code, pc + 1)
+			local nid = _ir_emit(ir, IR_I32_CONST, TY_I32, 0, 0, imm)
+			local iv: AbsVal
+			iv.ty = TY_I32; iv._pad = 0; iv.node = nid; iv.shape = 0; iv.obj_ptr = 0
+			if not _ts_push(st, &iv) then return false end
+			pc += 5
+		elseif op == comp.OP_CONST then
+			local kc = _rd_u32(code, pc + 1)
+			if kc >= cur_pr.const_len then return false end
+			local cv = cur_pr.consts[kc as u64]
+			if cv < core.TAG_BASE then
+				local fv: AbsVal
+				_ir_f64_const(ir, cv, &fv)
+				if not _ts_push(st, &fv) then return false end
+			elseif (cv & core.TAG_MASK) == core.TAG_INT32 then
+				local nid = _ir_emit(ir, IR_I32_CONST, TY_I32, 0, 0, (cv & 0xFFFFFFFF) as u32)
+				local iv: AbsVal
+				iv.ty = TY_I32; iv._pad = 0; iv.node = nid; iv.shape = 0; iv.obj_ptr = 0
+				if not _ts_push(st, &iv) then return false end
+			else
+				local nid = _ir_emit64(ir, IR_BOXED_CONST, TY_BOXED, cv)
+				local bv: AbsVal
+				bv.ty = TY_BOXED; bv._pad = 0; bv.node = nid; bv.shape = 0; bv.obj_ptr = 0
+				if not _ts_push(st, &bv) then return false end
+			end
+			pc += 5
+		elseif op == comp.OP_UNDEF or op == comp.OP_NULL or op == comp.OP_TRUE or op == comp.OP_FALSE then
+			local bval: u64 = core.VAL_UNDEFINED
+			if op == comp.OP_NULL then bval = core.VAL_NULL
+			elseif op == comp.OP_TRUE then bval = core.VAL_TRUE
+			elseif op == comp.OP_FALSE then bval = core.VAL_FALSE end
+			local nid = _ir_emit64(ir, IR_BOXED_CONST, TY_BOXED, bval)
+			local bv: AbsVal
+			bv.ty = TY_BOXED; bv._pad = 0; bv.node = nid; bv.shape = 0; bv.obj_ptr = 0
+			if not _ts_push(st, &bv) then return false end
+			pc += 1
+		elseif op == comp.OP_POP then
+			local tmp: AbsVal
+			if not _ts_pop(st, &tmp) then return false end
+			pc += 1
+		elseif op == comp.OP_DUP then
+			if st.sp == 0 then return false end
+			if not _ts_push(st, &st.stk[(st.sp - 1) as u64]) then return false end
+			pc += 1
+		elseif op == comp.OP_SWAP then
+			if st.sp < 2 then return false end
+			local t = st.stk[(st.sp - 1) as u64]
+			st.stk[(st.sp - 1) as u64] = st.stk[(st.sp - 2) as u64]
+			st.stk[(st.sp - 2) as u64] = t
+			pc += 1
+		elseif op == comp.OP_NOP then
+			pc += 1
+		elseif op == comp.OP_ADD or op == comp.OP_SUB or op == comp.OP_MUL or op == comp.OP_DIV then
+			local rhs: AbsVal
+			local lhs: AbsVal
+			if not _ts_pop(st, &rhs) or not _ts_pop(st, &lhs) then return false end
+			local ln = _ir_as_f64(ir, &lhs)
+			local rn = _ir_as_f64(ir, &rhs)
+			if ir.failed ~= 0 then return false end
+			local iop: u8 = IR_F64_ADD
+			if op == comp.OP_SUB then iop = IR_F64_SUB
+			elseif op == comp.OP_MUL then iop = IR_F64_MUL
+			elseif op == comp.OP_DIV then iop = IR_F64_DIV end
+			local nid = _ir_emit(ir, iop, TY_F64, ln, rn, 0)
+			local rv: AbsVal
+			rv.ty = TY_F64; rv._pad = 0; rv.node = nid; rv.shape = 0; rv.obj_ptr = 0
+			if not _ts_push(st, &rv) then return false end
+			pc += 1
+		elseif op == comp.OP_NEG then
+			local a: AbsVal
+			if not _ts_pop(st, &a) then return false end
+			local an = _ir_as_f64(ir, &a)
+			if ir.failed ~= 0 then return false end
+			local nid = _ir_emit(ir, IR_F64_NEG, TY_F64, an, 0, 0)
+			local rv: AbsVal
+			rv.ty = TY_F64; rv._pad = 0; rv.node = nid; rv.shape = 0; rv.obj_ptr = 0
+			if not _ts_push(st, &rv) then return false end
+			pc += 1
+		elseif op == comp.OP_GET_VAR then
+			local kc = _rd_u32(code, pc + 1)
+			local ic_idx = _rd_u16(code, pc + 5)
+			local v: u64 = 0
+			local packed: u64 = (kc as u64) | ((ic_idx as u64) << 32)
+			if not _t2_resolve_varic(ir, cur_pr, cur_env, packed, &v) then return false end
+			if not core.val_is_obj(v) then return false end
+			local o = core.val_as_obj(v)
+			local av: AbsVal
+			av.node = 0; av._pad = 0; av.shape = o.shape_id; av.obj_ptr = o as u64
+			if o.gc.aux == core.CLS_FUNCTION or o.gc.aux == core.CLS_NATIVE_FN then av.ty = TY_CALLEE else av.ty = TY_CONST_OBJ end
+			if not _ts_push(st, &av) then return false end
+			pc += 7
+		elseif op == comp.OP_GET_PROP then
+			local kc = _rd_u32(code, pc + 1)
+			local ic_idx = _rd_u16(code, pc + 5)
+			local recv: AbsVal
+			local res: AbsVal
+			if not _ts_pop(st, &recv) then return false end
+			if not _t2_handle_get_prop(ir, cur_pr, kc, ic_idx, &recv, &res) then return false end
+			if not _ts_push(st, &res) then return false end
+			pc += 7
+		elseif op == comp.OP_GET_ELEM then
+			local key: AbsVal
+			local arr: AbsVal
+			local res: AbsVal
+			if not _ts_pop(st, &key) or not _ts_pop(st, &arr) then return false end
+			if not _t2_handle_get_elem(ir, &arr, &key, &res) then return false end
+			if not _ts_push(st, &res) then return false end
+			pc += 1
+		elseif op == comp.OP_CALL or op == comp.OP_TAIL_CALL then
+			local argc = _rd_u32(code, pc + 1)
+			local res: AbsVal
+			if not _t2_handle_call(ir, st, argc, &res) then return false end
+			if not _ts_push(st, &res) then return false end
+			pc += 5
+		elseif op == comp.OP_LT or op == comp.OP_LE or op == comp.OP_GT or op == comp.OP_GE or op == comp.OP_SEQ or op == comp.OP_SNE then
+			local rhs: AbsVal
+			local lhs: AbsVal
+			if not _ts_pop(st, &rhs) or not _ts_pop(st, &lhs) then return false end
+			local ck: u8 = CMP_LT
+			if op == comp.OP_LE then ck = CMP_LE
+			elseif op == comp.OP_GT then ck = CMP_GT
+			elseif op == comp.OP_GE then ck = CMP_GE
+			elseif op == comp.OP_SEQ then ck = CMP_SEQ
+			elseif op == comp.OP_SNE then ck = CMP_SNE end
+			pc += 1
+			local tgt_pc: u32 = 0
+			local jot: u32 = 0
+			if pc + 7 <= latch_pc and code[pc as u64] == comp.OP_DUP and code[(pc + 1) as u64] == comp.OP_JMP_FALSE and code[(pc + 6) as u64] == comp.OP_POP then
+				local rel1 = _rd_u32(code, pc + 2) as i32
+				local skip_pc = ((pc + 6) as i64 + (rel1 as i64)) as u32
+				if skip_pc + 5 > clen or code[skip_pc as u64] ~= comp.OP_JMP_FALSE then return false end
+				local rel2 = _rd_u32(code, skip_pc + 1) as i32
+				tgt_pc = ((skip_pc + 5) as i64 + (rel2 as i64)) as u32
+				jot = 0
+				pc += 7
+			elseif pc + 5 <= latch_pc and (code[pc as u64] == comp.OP_JMP_FALSE or code[pc as u64] == comp.OP_JMP_TRUE) then
+				if code[pc as u64] == comp.OP_JMP_TRUE then jot = 1 end
+				local rel = _rd_u32(code, pc + 1) as i32
+				tgt_pc = ((pc + 5) as i64 + (rel as i64)) as u32
+				pc += 5
+			else
+				return false
+			end
+			local tlbl: u32 = 0
+			if tgt_pc == exit_pc then
+				tlbl = lbl_exit
+			elseif tgt_pc > pc and tgt_pc <= latch_pc then
+				local jl = _t2_loop_get_join(ir, lc, tgt_pc, st.sp)
+				if jl < 0 then return false end
+				tlbl = jl as u32
+			else
+				return false
+			end
+			local imm = (ck as u32) | (jot << 8) | (tlbl << 16)
+			if lhs.ty == TY_I32 and rhs.ty == TY_I32 then
+				_ir_emit(ir, IR_I32_CMP_JMP, TY_VOID, lhs.node, rhs.node, imm)
+			else
+				local ln = _ir_as_f64(ir, &lhs)
+				local rn = _ir_as_f64(ir, &rhs)
+				if ir.failed ~= 0 then return false end
+				_ir_emit(ir, IR_F64_CMP_JMP, TY_VOID, ln, rn, imm)
+			end
+		elseif op == comp.OP_LT_LOCAL_I32_JF or op == comp.OP_LE_LOCAL_I32_JF then
+			local slot = _rd_u32(code, pc + 1)
+			local imm_i32 = _rd_u32(code, pc + 5) as i32
+			local rel = _rd_u32(code, pc + 9) as i32
+			if slot >= st.nloc or (st.init_mask & ((1 as u32) << slot)) == 0 then return false end
+			local tgt_pc = ((pc + 13) as i64 + (rel as i64)) as u32
+			local tlbl: u32 = 0
+			if tgt_pc == exit_pc then
+				tlbl = lbl_exit
+			elseif tgt_pc > pc + 13 and tgt_pc <= latch_pc then
+				local jl = _t2_loop_get_join(ir, lc, tgt_pc, st.sp)
+				if jl < 0 then return false end
+				tlbl = jl as u32
+			else
+				return false
+			end
+			local ck: u32 = CMP_LT as u32
+			if op == comp.OP_LE_LOCAL_I32_JF then ck = CMP_LE as u32 end
+			if (carried_mask & ((1 as u32) << slot)) ~= 0 and lc.slot_ty[slot as u64] == TY_I32 then
+				if lc.cur_nid[slot as u64] == 0xFFFF then
+					lc.cur_nid[slot as u64] = _ir_emit(ir, IR_SLOT_GET, TY_I32, lc.slot_of_loc[slot as u64], 0, 0)
+				end
+				local rn = _ir_emit(ir, IR_I32_CONST, TY_I32, 0, 0, imm_i32 as u32)
+				_ir_emit(ir, IR_I32_CMP_JMP, TY_VOID, lc.cur_nid[slot as u64], rn, ck | (tlbl << 16))
+			else
+				return false
+			end
+			pc += 13
+		elseif op == comp.OP_JMP then
+			local rel = _rd_u32(code, pc + 1) as i32
+			local tgt_pc = ((pc + 5) as i64 + (rel as i64)) as u32
+			if tgt_pc == exit_pc then
+				_ir_emit(ir, IR_JMP, TY_VOID, 0, 0, lbl_exit)
+			elseif tgt_pc > pc and tgt_pc <= latch_pc then
+				local jl = _t2_loop_get_join(ir, lc, tgt_pc, st.sp)
+				if jl < 0 then return false end
+				_ir_emit(ir, IR_JMP, TY_VOID, 0, 0, jl as u32)
+			else
+				return false
+			end
+			pc += 5
+		else
+			return false
+		end
+	end
+
+	// Flush any join labels targeting latch_pc
+	local k: u32 = 0
+	while k < lc.jcnt do
+		if lc.jpc[k as u64] == latch_pc then
+			if st.sp ~= lc.jsp[k as u64] then return false end
+			_ir_emit(ir, IR_LABEL, TY_VOID, 0, 0, lc.jlbl[k as u64])
+			lc.jcnt -= 1
+			lc.jpc[k as u64] = lc.jpc[lc.jcnt as u64]
+			lc.jlbl[k as u64] = lc.jlbl[lc.jcnt as u64]
+			lc.jcse[k as u64] = lc.jcse[lc.jcnt as u64]
+			lc.jsp[k as u64] = lc.jsp[lc.jcnt as u64]
+		else
+			k += 1
+		end
+	end
+	return pc == latch_pc and lc.jcnt == 0 and ir.failed == 0
+end
+
+function _t2_licm(ir: *IrFunc, loop_hdr_idx: u32, loop_latch_idx: u32)
+	local nlen = ir.node_len
+	if loop_hdr_idx >= loop_latch_idx or loop_latch_idx >= nlen then return end
+
+	// Find end of unconditional prefix inside loop (after header exit check, before first body branch)
+	local scan_end = loop_latch_idx
+	local seen_hdr_br: u32 = 0
+	for k in ((loop_hdr_idx + 1) as u64) ..< (loop_latch_idx as u64) do
+		local op = ir.nodes[k].op
+		if op == IR_F64_CMP_JMP or op == IR_I32_CMP_JMP or op == IR_BOXED_TRUTHY_JMP or op == IR_JMP or op == IR_DEOPT or op == IR_LABEL then
+			if seen_hdr_br == 0 and (op == IR_F64_CMP_JMP or op == IR_I32_CMP_JMP or op == IR_BOXED_TRUTHY_JMP) then
+				seen_hdr_br = 1
+			else
+				scan_end = k as u32
+				break
+			end
+		end
+	end
+
+	local hoist: [512]u8
+	smem.zero(&hoist[0], 512)
+	local hoist_cnt: u32 = 0
+	for k in ((loop_hdr_idx + 1) as u64) ..< (scan_end as u64) do
+		local n = &ir.nodes[k]
+		local op = n.op
+		if op == IR_ARRAY_LEN or op == IR_ARRAY_ELEMS then
+			hoist[k] = 1
+			hoist_cnt += 1
+		elseif op == IR_GUARD_SHAPE or op == IR_LOAD_FIELD_RAW or op == IR_LOAD_FIELD_F64 or op == IR_UNBOX_F64 then
+			local p1 = n.op1 as u32
+			if p1 < loop_hdr_idx or hoist[p1 as u64] ~= 0 then
+				hoist[k] = 1
+				hoist_cnt += 1
+			end
+		end
+	end
+	if hoist_cnt == 0 then return end
+
+	local old_to_new: [512]u16
+	local tmp = core.raw_alloc_no_gc(ir.vm, (nlen as u64) * (sizeof(IrNode) as u64)) as *IrNode
+	if (tmp as u64) == 0 then return end
+
+	local out_i: u32 = 0
+	for k in 0 ..< (loop_hdr_idx as u64) do
+		old_to_new[k] = out_i as u16
+		tmp[out_i as u64] = ir.nodes[k]
+		out_i += 1
+	end
+	for k in ((loop_hdr_idx + 1) as u64) ..< (scan_end as u64) do
+		if hoist[k] ~= 0 then
+			old_to_new[k] = out_i as u16
+			tmp[out_i as u64] = ir.nodes[k]
+			out_i += 1
+		end
+	end
+	for k in (loop_hdr_idx as u64) ..< (nlen as u64) do
+		if hoist[k] == 0 then
+			old_to_new[k] = out_i as u16
+			tmp[out_i as u64] = ir.nodes[k]
+			out_i += 1
+		end
+	end
+
+	// Remap all node references in tmp and copy back
+	for k in 0 ..< (nlen as u64) do
+		local n = &tmp[k]
+		local op = n.op
+		if op == IR_GUARD_SHAPE or op == IR_LOAD_FIELD_RAW or op == IR_LOAD_FIELD_F64 or op == IR_UNBOX_F64 or op == IR_F64_NEG or op == IR_F64_SQRT or op == IR_F64_ABS or op == IR_RET_F64 or op == IR_RET_VOBJ or op == IR_RET_BOXED or op == IR_I32_TO_F64 or op == IR_BOXED_TRUTHY_JMP or op == IR_SLOT_GET or op == IR_SLOT_INC_I32 then
+			n.op1 = old_to_new[n.op1 as u64]
+		elseif op == IR_F64_ADD or op == IR_F64_SUB or op == IR_F64_MUL or op == IR_F64_DIV or op == IR_F64_MIN or op == IR_F64_MAX or op == IR_F64_CMP_JMP or op == IR_F64_CMP_BOOL or op == IR_I32_CMP_JMP or op == IR_SLOT_SET then
+			n.op1 = old_to_new[n.op1 as u64]
+			n.op2 = old_to_new[n.op2 as u64]
+		elseif op == IR_ARRAY_GET then
+			n.op1 = old_to_new[n.op1 as u64]
+			n.op2 = old_to_new[n.op2 as u64]
+			n.imm32 = old_to_new[n.imm32 as u64] as u32
+		end
+		ir.nodes[k] = tmp[k]
+	end
+	for vi in 0 ..< (ir.vobj_len as u64) do
+		local vo = &ir.vobjs[vi]
+		for fi in 0 ..< (vo.nfields as u64) do
+			vo.fields[fi] = old_to_new[vo.fields[fi] as u64]
+		end
+	end
+	core.raw_free(ir.vm, tmp as *u8)
+end
+
+function _t2_translate_loop_fn(ir: *IrFunc, pr: *core.JsProto, root_env: *core.JsEnv, st: *TransState, li: *T2LoopInfo): bool
+	if not _t2_translate_linear(ir, pr, root_env, st, 0, li.hdr_pc) then return false end
+	if st.sp ~= 0 then return false end
+
+	local lc: T2LoopCtx
+	smem.zero(&lc as *u8, sizeof(T2LoopCtx))
+	lc.li = li
+	local carried_mask = (li.mod_set_mask & (~li.uninit_mask)) & st.init_mask
+	lc.carried_mask = carried_mask
+	for s in 0 ..< (st.nloc as u64) do
+		if (carried_mask & ((1 as u32) << (s as u32))) ~= 0 then
+			local lv = &st.loc[s]
+			local sty = lv.ty
+			if sty ~= TY_F64 and sty ~= TY_I32 and sty ~= TY_BOXED then return false end
+			local snid = _ir_emit(ir, IR_SLOT_ALLOC, sty, 0, 0, 0)
+			_ir_emit(ir, IR_SLOT_SET, TY_VOID, snid, lv.node, 0)
+			if ir.failed ~= 0 then return false end
+			lc.slot_of_loc[s] = snid
+			lc.slot_ty[s] = sty
+		end
+	end
+
+	if ir.label_cnt + 2 > IR_MAX_LABELS then return false end
+	local lbl_hdr = ir.label_cnt
+	local lbl_exit = ir.label_cnt + 1
+	ir.label_cnt += 2
+	lc.lbl_exit = lbl_exit
+
+	local loop_hdr_idx = ir.node_len
+	_ir_emit(ir, IR_LABEL, TY_VOID, 0, 0, lbl_hdr)
+	if not _t2_translate_loop_body(ir, pr, root_env, st, &lc) then
+		return false
+	end
+	local loop_latch_idx = ir.node_len
+	_ir_emit(ir, IR_JMP, TY_VOID, 0, 0, lbl_hdr)
+	_ir_emit(ir, IR_LABEL, TY_VOID, 0, 0, lbl_exit)
+
+	ir.cse_len = 0
+	for s in 0 ..< (st.nloc as u64) do
+		if (carried_mask & ((1 as u32) << (s as u32))) ~= 0 then
+			local gnid = _ir_emit(ir, IR_SLOT_GET, lc.slot_ty[s], lc.slot_of_loc[s], 0, 0)
+			st.loc[s].ty = lc.slot_ty[s]
+			st.loc[s]._pad = 0
+			st.loc[s].node = gnid
+			st.loc[s].shape = 0
+			st.loc[s].obj_ptr = 0
+		end
+	end
+
+	local dummy: AbsVal
+	if not _t2_translate_path(ir, pr, root_env, st, li.exit_pc, &dummy) or ir.failed ~= 0 then
+		return false
+	end
+	_t2_licm(ir, loop_hdr_idx, loop_latch_idx)
+	return ir.failed == 0
 end
 
 // ============================================================================
@@ -1699,11 +2799,15 @@ function _t2_mark_live(ir: *IrFunc, id: u16)
 	if (n.flags & 1) ~= 0 then return end
 	n.flags |= 1
 	local op = n.op
-	if op == IR_GUARD_SHAPE or op == IR_LOAD_FIELD_RAW or op == IR_LOAD_FIELD_F64 or op == IR_UNBOX_F64 or op == IR_F64_NEG or op == IR_F64_SQRT or op == IR_F64_ABS or op == IR_RET_F64 or op == IR_RET_BOXED then
+	if op == IR_GUARD_SHAPE or op == IR_LOAD_FIELD_RAW or op == IR_LOAD_FIELD_F64 or op == IR_UNBOX_F64 or op == IR_F64_NEG or op == IR_F64_SQRT or op == IR_F64_ABS or op == IR_RET_F64 or op == IR_RET_BOXED or op == IR_I32_TO_F64 or op == IR_BOXED_TRUTHY_JMP or op == IR_SLOT_GET or op == IR_SLOT_INC_I32 then
 		_t2_mark_live(ir, n.op1)
-	elseif op == IR_F64_ADD or op == IR_F64_SUB or op == IR_F64_MUL or op == IR_F64_DIV or op == IR_F64_MIN or op == IR_F64_MAX or op == IR_F64_CMP_JMP or op == IR_F64_CMP_BOOL then
+	elseif op == IR_F64_ADD or op == IR_F64_SUB or op == IR_F64_MUL or op == IR_F64_DIV or op == IR_F64_MIN or op == IR_F64_MAX or op == IR_F64_CMP_JMP or op == IR_F64_CMP_BOOL or op == IR_I32_CMP_JMP or op == IR_SLOT_SET then
 		_t2_mark_live(ir, n.op1)
 		_t2_mark_live(ir, n.op2)
+	elseif op == IR_ARRAY_GET then
+		_t2_mark_live(ir, n.op1)
+		_t2_mark_live(ir, n.op2)
+		_t2_mark_live(ir, n.imm32 as u16)
 	elseif op == IR_RET_VOBJ then
 		_t2_mark_live(ir, n.op1)
 	elseif op == IR_VOBJ then
@@ -1722,25 +2826,34 @@ function _t2_regalloc(ir: *IrFunc)
 		ir.last_use[i] = i as u16
 	end
 
-	// 1. DCE: mark roots (side-effecting guards, control flow, returns)
+	// 1. DCE: mark roots (side-effecting guards, control flow, slot writes, returns)
 	for i in 0 ..< (nlen as u64) do
 		local op = ir.nodes[i].op
-		if op == IR_GUARD_SHAPE or op == IR_UNBOX_F64 or op == IR_LOAD_FIELD_F64 or op == IR_F64_CMP_JMP or op == IR_LABEL or op == IR_RET_F64 or op == IR_RET_VOBJ or op == IR_RET_BOXED then
+		if op == IR_GUARD_SHAPE or op == IR_UNBOX_F64 or op == IR_LOAD_FIELD_F64 or op == IR_F64_CMP_JMP or op == IR_I32_CMP_JMP or op == IR_BOXED_TRUTHY_JMP or op == IR_LABEL or op == IR_JMP or op == IR_DEOPT or op == IR_SLOT_SET or op == IR_SLOT_INC_I32 or op == IR_ARRAY_GET or op == IR_RET_F64 or op == IR_RET_VOBJ or op == IR_RET_BOXED then
 			_t2_mark_live(ir, i as u16)
 		end
 	end
 
 	// 2. Compute exact last_use for every live value
+	local lbl_def: [64]u32
+	for li in 0 ..< 64 do lbl_def[li] = 0xFFFFFFFF end
 	for i in 0 ..< (nlen as u64) do
 		local n = &ir.nodes[i]
 		if (n.flags & 1) == 0 then continue end
 		local idx = i as u16
 		local op = n.op
-		if op == IR_GUARD_SHAPE or op == IR_LOAD_FIELD_RAW or op == IR_LOAD_FIELD_F64 or op == IR_UNBOX_F64 or op == IR_F64_NEG or op == IR_F64_SQRT or op == IR_F64_ABS or op == IR_RET_F64 or op == IR_RET_BOXED then
+		if op == IR_LABEL and n.imm32 < 64 then
+			lbl_def[n.imm32 as u64] = i as u32
+		elseif op == IR_GUARD_SHAPE or op == IR_LOAD_FIELD_RAW or op == IR_LOAD_FIELD_F64 or op == IR_UNBOX_F64 or op == IR_F64_NEG or op == IR_F64_SQRT or op == IR_F64_ABS or op == IR_RET_F64 or op == IR_RET_BOXED or op == IR_I32_TO_F64 or op == IR_BOXED_TRUTHY_JMP or op == IR_SLOT_GET or op == IR_SLOT_INC_I32 then
 			if idx > ir.last_use[n.op1 as u64] then ir.last_use[n.op1 as u64] = idx end
-		elseif op == IR_F64_ADD or op == IR_F64_SUB or op == IR_F64_MUL or op == IR_F64_DIV or op == IR_F64_MIN or op == IR_F64_MAX or op == IR_F64_CMP_JMP or op == IR_F64_CMP_BOOL then
+		elseif op == IR_F64_ADD or op == IR_F64_SUB or op == IR_F64_MUL or op == IR_F64_DIV or op == IR_F64_MIN or op == IR_F64_MAX or op == IR_F64_CMP_JMP or op == IR_F64_CMP_BOOL or op == IR_I32_CMP_JMP or op == IR_SLOT_SET then
 			if idx > ir.last_use[n.op1 as u64] then ir.last_use[n.op1 as u64] = idx end
 			if idx > ir.last_use[n.op2 as u64] then ir.last_use[n.op2 as u64] = idx end
+		elseif op == IR_ARRAY_GET then
+			if idx > ir.last_use[n.op1 as u64] then ir.last_use[n.op1 as u64] = idx end
+			if idx > ir.last_use[n.op2 as u64] then ir.last_use[n.op2 as u64] = idx end
+			local ln = n.imm32 as u64
+			if idx > ir.last_use[ln] then ir.last_use[ln] = idx end
 		elseif op == IR_RET_VOBJ then
 			local vo = &ir.vobjs[ir.nodes[n.op1 as u64].imm32 as u64]
 			for fi in 0 ..< (vo.nfields as u64) do
@@ -1750,7 +2863,22 @@ function _t2_regalloc(ir: *IrFunc)
 		end
 	end
 
-	// 3. Linear-scan allocation over xmm0..xmm13 (TY_F64) and 6 GPRs (TY_OBJ / TY_BOXED)
+	// 2b. Extend live intervals of pre-loop values across backward loop jumps
+	for j in 0 ..< (nlen as u64) do
+		local n = &ir.nodes[j]
+		if (n.flags & 1) ~= 0 and n.op == IR_JMP and n.imm32 < 64 then
+			local hdr = lbl_def[n.imm32 as u64]
+			if hdr < (j as u32) then
+				for k in 0 ..< (hdr as u64) do
+					if (ir.nodes[k].flags & 1) ~= 0 and (ir.last_use[k] as u32) >= hdr and (ir.last_use[k] as u32) < (j as u32) then
+						ir.last_use[k] = j as u16
+					end
+				end
+			end
+		end
+	end
+
+	// 3. Linear-scan allocation over xmm0..xmm13 (TY_F64) and 6 GPRs (TY_OBJ / TY_BOXED / TY_I32)
 	local xmm_owner: [14]i32
 	local gpr_owner: [6]i32
 	for r in 0 ..< 14 do xmm_owner[r] = -1 end
@@ -1796,7 +2924,7 @@ function _t2_regalloc(ir: *IrFunc)
 				ir.spill_of[i] = spill_cnt as i16
 				spill_cnt += 1
 			end
-		elseif n.ty == TY_OBJ or n.ty == TY_BOXED then
+		elseif n.ty == TY_OBJ or n.ty == TY_BOXED or n.ty == TY_I32 then
 			local chosen: i32 = -1
 			for r in 0 ..< 6 do
 				if gpr_owner[r] < 0 then
@@ -1906,6 +3034,26 @@ function _emit_hoisted_guards(b: *T2Buf, ir: *IrFunc)
 				_cmp_rm64(b, X_RCX, X_RDX, pe_off + PE_VAL)
 				_jcc_fix(b, CC_NE, T2_FIX_DEOPT)
 			end
+		elseif g.kind == GUARD_DENSE_ARRAY then
+			_mov_ri64(b, X_RAX, g.obj_ptr)
+			_cmp_mi32(b, X_RAX, OBJ_GC_AUX, core.CLS_ARRAY as i32)
+			_jcc_fix(b, CC_NE, T2_FIX_DEOPT)
+			_mov_rm64(b, X_RDX, X_RBX, VM_ARR_PROTO)
+			_cmp_rm64(b, X_RDX, X_RAX, OBJ_PROTO)
+			_jcc_fix(b, CC_NE, T2_FIX_DEOPT)
+			_mov_rm64(b, X_RDX, X_RAX, OBJ_PROPS)
+			_test_rr64(b, X_RDX, X_RDX)
+			_jcc_fix(b, CC_NE, T2_FIX_DEOPT)
+			_mov_rm64(b, X_RDX, X_RBX, VM_TIMER_ST)
+			_test_rr64(b, X_RDX, X_RDX)
+			_jcc_fix(b, CC_E, T2_FIX_DEOPT)
+			_cmp_mi32(b, X_RDX, TS_PROTO_HAS_IDX, 0)
+			_jcc_fix(b, CC_NE, T2_FIX_DEOPT)
+			_mov_rm32(b, X_RCX, X_RAX, OBJ_ARRAY_LENGTH)
+			_test_rr32(b, X_RCX, X_RCX)
+			_jcc_fix(b, CC_S, T2_FIX_DEOPT)
+			_cmp_rm32(b, X_RCX, X_RAX, OBJ_ELEM_LEN)
+			_jcc_fix(b, CC_NE, T2_FIX_DEOPT)
 		elseif g.kind == GUARD_VAR_ENV or g.kind == GUARD_VAR_GLOBAL then
 			_mov_rm64(b, X_RDX, X_RBX, VM_TIMER_ST)
 			_cmp_mi32(b, X_RDX, TS_EVAL_VAR_EPOCH, g.epoch as i32)
@@ -2002,17 +3150,106 @@ function _emit_f64_cmp_jmp(b: *T2Buf, lhs: u8, rhs: u8, ck: u8, jmp_on_true: u8,
 	end
 end
 
+function _emit_i32_cmp_jmp(b: *T2Buf, lhs: u8, rhs: u8, ck: u8, jot: u8, target: u32)
+	_cmp_rr32(b, lhs, rhs)
+	local cc: u8 = CC_L
+	if ck == CMP_LT then
+		if jot ~= 0 then cc = CC_L else cc = CC_GE end
+	elseif ck == CMP_LE then
+		if jot ~= 0 then cc = CC_LE else cc = CC_G end
+	elseif ck == CMP_GT then
+		if jot ~= 0 then cc = CC_G else cc = CC_LE end
+	elseif ck == CMP_GE then
+		if jot ~= 0 then cc = CC_GE else cc = CC_L end
+	elseif ck == CMP_SEQ then
+		if jot ~= 0 then cc = CC_E else cc = CC_NE end
+	else
+		if jot ~= 0 then cc = CC_NE else cc = CC_E end
+	end
+	_jcc_fix(b, cc, target)
+end
+
+function _emit_boxed_truthy_jmp(b: *T2Buf, src: u8, jot: u8, target: u32)
+	// Exact JS truthiness for null / undefined / false / true / TAG_OBJECT; deopt on any other tag
+	_mov_ri64(b, X_RCX, core.VAL_NULL)
+	_alu_rr64(b, 0x39, src, X_RCX)
+	local p_f1 = _jcc_rel32_stub(b, CC_E)
+	_mov_ri64(b, X_RCX, core.VAL_UNDEFINED)
+	_alu_rr64(b, 0x39, src, X_RCX)
+	local p_f2 = _jcc_rel32_stub(b, CC_E)
+	_mov_ri64(b, X_RCX, core.VAL_FALSE)
+	_alu_rr64(b, 0x39, src, X_RCX)
+	local p_f3 = _jcc_rel32_stub(b, CC_E)
+	_mov_ri64(b, X_RCX, core.VAL_TRUE)
+	_alu_rr64(b, 0x39, src, X_RCX)
+	local p_t1 = _jcc_rel32_stub(b, CC_E)
+	_mov_rr64(b, X_RCX, src)
+	_shift_ri64(b, 5, X_RCX, 48)
+	_alu_ri32(b, 7, X_RCX, 0xFFFE)
+	_jcc_fix(b, CC_NE, T2_FIX_DEOPT)
+	// Spec exactness: OBJ_FLAG_IS_HTMLDDA objects are falsy (GcHeader.flags at +10, bit 0x0800 -> byte +11 bit 0x08 / u32 +8 bit 0x0800_0000)!
+	_mov_ri64(b, X_RCX, core.PTR_MASK)
+	_mov_rr64(b, X_RAX, src)
+	_alu_rr64(b, 0x21, X_RAX, X_RCX)
+	_test_mi32(b, X_RAX, 8, ((core.OBJ_FLAG_IS_HTMLDDA as u32) << 16) as i32)
+	local p_f4 = _jcc_rel32_stub(b, CC_NE)
+	// Truthy path
+	_patch_here(b, p_t1)
+	if jot ~= 0 then
+		_jmp_fix(b, target)
+		_patch_here(b, p_f1)
+		_patch_here(b, p_f2)
+		_patch_here(b, p_f3)
+		_patch_here(b, p_f4)
+	else
+		local p_done = _jmp_rel32_stub(b)
+		_patch_here(b, p_f1)
+		_patch_here(b, p_f2)
+		_patch_here(b, p_f3)
+		_patch_here(b, p_f4)
+		_jmp_fix(b, target)
+		_patch_here(b, p_done)
+	end
+end
+
 function _emit_ret_vobj(b: *T2Buf, ir: *IrFunc, vo: *IrVObj)
+	// If any field is a GC pointer (TY_BOXED / TY_OBJ), save GPR fields before clobbering X_RSI,
+	// and deopt cleanly on fastbin/GC miss (zero GC-rooting risk on 100% pure function!).
+	if vo.has_ptr ~= 0 then
+		for fi in 0 ..< (vo.nfields as u64) do
+			local fty = vo.field_ty[fi]
+			if fty == TY_BOXED or fty == TY_OBJ then
+				local gr = _load_gpr(b, ir, X_RAX, vo.fields[fi])
+				_mov_mr64(b, X_RSP, ir.vobj_save_off + ((fi as i32) * 8), gr)
+			end
+		end
+	end
+
 	// Fastbin 160B allocation (zero GC, zero XMM clobber on hot path!)
 	_mov_rm64(b, X_RAX, X_RBX, VM_BYTES_USED)
 	_cmp_rm64(b, X_RAX, X_RBX, VM_GC_THRESHOLD)
-	local p_s1 = _jcc_rel32_stub(b, CC_AE)
+	local p_s1: u32 = 0
+	local p_s2: u32 = 0
+	local p_s3: u32 = 0
+	if vo.has_ptr ~= 0 then
+		_jcc_fix(b, CC_AE, T2_FIX_DEOPT)
+	else
+		p_s1 = _jcc_rel32_stub(b, CC_AE)
+	end
 	_mov_rm64(b, X_RDX, X_RBX, VM_TIMER_ST)
 	_test_rr64(b, X_RDX, X_RDX)
-	local p_s2 = _jcc_rel32_stub(b, CC_E)
+	if vo.has_ptr ~= 0 then
+		_jcc_fix(b, CC_E, T2_FIX_DEOPT)
+	else
+		p_s2 = _jcc_rel32_stub(b, CC_E)
+	end
 	_mov_rm64(b, X_RSI, X_RDX, TS_FASTBIN_160)
 	_test_rr64(b, X_RSI, X_RSI)
-	local p_s3 = _jcc_rel32_stub(b, CC_E)
+	if vo.has_ptr ~= 0 then
+		_jcc_fix(b, CC_E, T2_FIX_DEOPT)
+	else
+		p_s3 = _jcc_rel32_stub(b, CC_E)
+	end
 
 	// Hot path: pop 160B block, init JsObject header
 	_lea_rm(b, X_RSI, X_RSI, 16) // rsi = inst
@@ -2042,11 +3279,22 @@ function _emit_ret_vobj(b: *T2Buf, ir: *IrFunc, vo: *IrVObj)
 	_mov_ri64(b, X_RDX, core.VAL_UNDEFINED)
 	_mov_mr64(b, X_RSI, 48, X_RDX)
 
-	// Store canonicalized fields directly from XMMs
+	// Store fields directly
 	for fi in 0 ..< (vo.nfields as u64) do
-		local fx = _load_xmm(b, ir, 14, vo.fields[fi])
-		_emit_f64_box_canon(b, X_RAX, fx)
-		_mov_mr64(b, X_RSI, 80 + ((fi as i32) * 8), X_RAX)
+		local fty = vo.field_ty[fi]
+		if fty == TY_F64 then
+			local fx = _load_xmm(b, ir, 14, vo.fields[fi])
+			_emit_f64_box_canon(b, X_RAX, fx)
+			_mov_mr64(b, X_RSI, 80 + ((fi as i32) * 8), X_RAX)
+		elseif fty == TY_BOXED then
+			_mov_rm64(b, X_RAX, X_RSP, ir.vobj_save_off + ((fi as i32) * 8))
+			_mov_mr64(b, X_RSI, 80 + ((fi as i32) * 8), X_RAX)
+		else // TY_OBJ
+			_mov_rm64(b, X_RAX, X_RSP, ir.vobj_save_off + ((fi as i32) * 8))
+			_mov_ri64(b, X_RCX, core.TAG_OBJECT)
+			_alu_rr64(b, 0x09, X_RAX, X_RCX)
+			_mov_mr64(b, X_RSI, 80 + ((fi as i32) * 8), X_RAX)
+		end
 	end
 	for fi in (vo.nfields as u64) ..< 8 do
 		_mov_mr64(b, X_RSI, 80 + ((fi as i32) * 8), X_RDX)
@@ -2055,7 +3303,9 @@ function _emit_ret_vobj(b: *T2Buf, ir: *IrFunc, vo: *IrVObj)
 	_alu_rr64(b, 0x09, X_RAX, X_RSI) // or rax, rsi
 	_jmp_fix(b, T2_FIX_RET)
 
-	// Cold slow-alloc path: save canonicalized fields on stack, call _t2_alloc_fast_obj (zero deopt!)
+	if vo.has_ptr ~= 0 then return end
+
+	// Cold slow-alloc path for all-f64 VObjs: save canonicalized fields on stack, call _t2_alloc_fast_obj (zero deopt!)
 	_patch_here(b, p_s1)
 	_patch_here(b, p_s2)
 	_patch_here(b, p_s3)
@@ -2305,6 +3555,81 @@ function _t2_emit_code(b: *T2Buf, ir: *IrFunc): bool
 			_store_gpr(b, ir, i, X_RAX)
 		elseif op == IR_LABEL then
 			lbl_off[n.imm32 as u64] = b.len
+		elseif op == IR_JMP then
+			_jmp_fix(b, n.imm32)
+		elseif op == IR_DEOPT then
+			_jmp_fix(b, T2_FIX_DEOPT)
+		elseif op == IR_I32_CONST then
+			_mov_ri32(b, X_RAX, n.imm32)
+			_store_gpr(b, ir, i, X_RAX)
+		elseif op == IR_I32_TO_F64 then
+			local sr = _load_gpr(b, ir, X_RAX, n.op1)
+			local dst: u8 = 14
+			if ir.reg_of[idx] >= 0 then dst = ir.reg_of[idx] as u8 end
+			_cvtsi2sd_r32(b, dst, sr)
+			if ir.reg_of[idx] < 0 then _store_xmm(b, ir, i, dst) end
+		elseif op == IR_I32_CMP_JMP then
+			local lr = _load_gpr(b, ir, X_RAX, n.op1)
+			local rr = _load_gpr(b, ir, X_RCX, n.op2)
+			local ck = (n.imm32 & 0xFF) as u8
+			local jot = ((n.imm32 >> 8) & 0xFF) as u8
+			local lbl = n.imm32 >> 16
+			_emit_i32_cmp_jmp(b, lr, rr, ck, jot, lbl)
+		elseif op == IR_BOXED_TRUTHY_JMP then
+			local sr = _load_gpr(b, ir, X_RAX, n.op1)
+			local jot = ((n.imm32 >> 8) & 0xFF) as u8
+			local lbl = n.imm32 >> 16
+			_emit_boxed_truthy_jmp(b, sr, jot, lbl)
+		elseif op == IR_SLOT_SET then
+			local dst_ty = ir.nodes[n.op1 as u64].ty
+			if dst_ty == TY_F64 then
+				local sx = _load_xmm(b, ir, 14, n.op2)
+				_store_xmm(b, ir, n.op1, sx)
+			else
+				local sr = _load_gpr(b, ir, X_RAX, n.op2)
+				if dst_ty == TY_BOXED and ir.nodes[n.op2 as u64].ty == TY_OBJ then
+					_mov_ri64(b, X_RCX, core.TAG_OBJECT)
+					_mov_rr64(b, X_RAX, sr)
+					_alu_rr64(b, 0x09, X_RAX, X_RCX)
+					_store_gpr(b, ir, n.op1, X_RAX)
+				else
+					_store_gpr(b, ir, n.op1, sr)
+				end
+			end
+		elseif op == IR_SLOT_GET then
+			if n.ty == TY_F64 then
+				local sx = _load_xmm(b, ir, 14, n.op1)
+				_store_xmm(b, ir, i, sx)
+			else
+				local sr = _load_gpr(b, ir, X_RAX, n.op1)
+				_store_gpr(b, ir, i, sr)
+			end
+		elseif op == IR_SLOT_INC_I32 then
+			local sr = _load_gpr(b, ir, X_RAX, n.op1)
+			_alu_ri32(b, 0, sr, 1)
+			_jcc_fix(b, 0, T2_FIX_DEOPT) // CC_O (signed overflow at INT32_MAX -> deopt to f64!)
+			if ir.reg_of[n.op1 as u64] < 0 then
+				_store_gpr(b, ir, n.op1, sr)
+			end
+		elseif op == IR_ARRAY_LEN then
+			_mov_ri64(b, X_RAX, n.imm64)
+			_mov_rm32(b, X_RAX, X_RAX, OBJ_ARRAY_LENGTH)
+			_store_gpr(b, ir, i, X_RAX)
+		elseif op == IR_ARRAY_ELEMS then
+			_mov_ri64(b, X_RAX, n.imm64)
+			_mov_rm64(b, X_RAX, X_RAX, OBJ_ELEMS)
+			_store_gpr(b, ir, i, X_RAX)
+		elseif op == IR_ARRAY_GET then
+			local er = _load_gpr(b, ir, X_RAX, n.op1)
+			local ir_r = _load_gpr(b, ir, X_RCX, n.op2)
+			local lr = _load_gpr(b, ir, X_RDX, n.imm32 as u16)
+			_cmp_rr32(b, ir_r, lr)
+			_jcc_fix(b, CC_AE, T2_FIX_DEOPT)
+			_mov_rm64_idx8(b, X_RAX, er, ir_r)
+			_mov_ri64(b, X_RCX, core.VAL_HOLE)
+			_alu_rr64(b, 0x39, X_RAX, X_RCX)
+			_jcc_fix(b, CC_E, T2_FIX_DEOPT)
+			_store_gpr(b, ir, i, X_RAX)
 		elseif op == IR_RET_F64 then
 			local sx = _load_xmm(b, ir, 14, n.op1)
 			_emit_f64_box_canon(b, X_RAX, sx)
@@ -2396,7 +3721,8 @@ export function try_compile_fn_x64(vm: *core.VmState, pr: *core.JsProto): bool
 	if (pr.flags & rej) ~= 0 then return false end
 	if pr.param_count > 0 and (pr.flags & core.PROTO_FAST_PARAMS) == 0 then return false end
 	if pr.local_count > IR_MAX_LOCS or pr.param_count > 8 then return false end
-	if not _t2_is_dag_bytecode(pr) then return false end
+	local li: T2LoopInfo
+	if not _t2_analyze_cfg(pr, &li) then return false end
 
 	// Obtain live lexical env from active call frame if available
 	local root_env: *core.JsEnv = 0 as *core.JsEnv
@@ -2423,15 +3749,20 @@ export function try_compile_fn_x64(vm: *core.VmState, pr: *core.JsProto): bool
 		st.loc[pi].node = pnid
 		st.init_mask |= (1 as u32) << (pi as u32)
 	end
-	for li in (pr.param_count as u64) ..< (pr.local_count as u64) do
+	for li_s in (pr.param_count as u64) ..< (pr.local_count as u64) do
 		local unid = _ir_emit64(&ir, IR_BOXED_CONST, TY_BOXED, core.VAL_UNDEFINED)
-		st.loc[li].ty = TY_BOXED
-		st.loc[li].node = unid
-		st.init_mask |= (1 as u32) << (li as u32)
+		st.loc[li_s].ty = TY_BOXED
+		st.loc[li_s].node = unid
+		st.init_mask |= (1 as u32) << (li_s as u32)
 	end
 
-	local dummy_ret: AbsVal
-	local ok = _t2_translate_path(&ir, pr, root_env, &st, 0, &dummy_ret) and (ir.failed == 0)
+	local ok = false
+	if li.has_loop ~= 0 then
+		ok = _t2_translate_loop_fn(&ir, pr, root_env, &st, &li) and (ir.failed == 0)
+	else
+		local dummy_ret: AbsVal
+		ok = _t2_translate_path(&ir, pr, root_env, &st, 0, &dummy_ret) and (ir.failed == 0)
+	end
 	if not ok then
 		_ir_free(&ir)
 		return false

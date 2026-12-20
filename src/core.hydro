@@ -77,6 +77,12 @@ export const GC_WHITE: u8 = 0
 export const GC_GRAY:  u8 = 1
 export const GC_BLACK: u8 = 2
 export const GC_REM:   u8 = 3
+// Transient minor-GC survivor marks (never visible outside _gc_collect_minor):
+// GC_SURV_GRAY/GC_SURV_BLACK mean "alive, stay young for 1 cycle before promoting".
+export const GC_SURV_GRAY:  u8 = 4
+export const GC_SURV_BLACK: u8 = 5
+// GcHeader.flags bit 15 is unused by EVERY GcKind flag set (bits 0..13 used by OBJ_FLAG_*).
+export const GC_FLAG_AGED: u16 = 0x8000
 
 // ---- String Flags (GcHeader.flags) ----
 export const STR_FLAG_UTF16:      u16 = 1
@@ -2043,19 +2049,7 @@ struct _ReData
 end
 const assert(sizeof(_ReData) == 136)
 
-function _gc_mark_obj(vm: *VmState, hdr: *GcHeader)
-	if (hdr as u64) == 0 then
-		return
-	end
-	if hdr.mark ~= GC_WHITE then
-		return
-	end
-	hdr.mark = GC_GRAY
-	// Leaf objects don't need gray stack entries
-	if hdr.kind == GC_STRING or hdr.kind == GC_BIGINT or hdr.kind == GC_ARRAYBUF then
-		hdr.mark = GC_BLACK
-		return
-	end
+function _gc_gray_push(vm: *VmState, hdr: *GcHeader)
 	if vm.gray_len >= vm.gray_cap then
 		local new_cap: u32 = 256
 		if vm.gray_cap > 0 then
@@ -2066,7 +2060,7 @@ function _gc_mark_obj(vm: *VmState, hdr: *GcHeader)
 			vm.gray = np as **GcHeader
 			vm.gray_cap = new_cap
 		else
-			// OOM fallback: leave hdr.mark == GC_GRAY; drain loop will scan gc_objects
+			// OOM fallback: leave hdr.mark gray; drain loop will scan gc_objects
 			if (vm.timer_st as u64) ~= 0 then
 				vm.timer_st.gc_gray_overflow = 1
 			end
@@ -2077,36 +2071,73 @@ function _gc_mark_obj(vm: *VmState, hdr: *GcHeader)
 	vm.gray_len += 1
 end
 
-function _gc_mark_val(vm: *VmState, v: u64)
+// promote == true forces the object (and transitively its children) into the old generation.
+// promote == false keeps brand-new young objects (and unaged ones) young for 1 survival cycle,
+// but any object already carrying GC_FLAG_AGED is always promoted.
+function _gc_mark_obj(vm: *VmState, hdr: *GcHeader, promote: bool)
+	if (hdr as u64) == 0 then
+		return
+	end
+	local m = hdr.mark
+	if m ~= GC_WHITE and m ~= GC_SURV_GRAY and m ~= GC_SURV_BLACK then
+		return
+	end
+	if promote or (hdr.flags & GC_FLAG_AGED) ~= 0 then
+		if hdr.kind == GC_STRING or hdr.kind == GC_BIGINT or hdr.kind == GC_ARRAYBUF then
+			hdr.mark = GC_BLACK
+			return
+		end
+		if m == GC_SURV_GRAY then
+			// Already queued on the gray stack; upgrade in place so popping traces children as promote.
+			hdr.mark = GC_GRAY
+			return
+		end
+		hdr.mark = GC_GRAY
+		_gc_gray_push(vm, hdr)
+	else
+		if m ~= GC_WHITE then
+			return
+		end
+		if hdr.kind == GC_STRING or hdr.kind == GC_BIGINT or hdr.kind == GC_ARRAYBUF then
+			hdr.mark = GC_SURV_BLACK
+			return
+		end
+		hdr.mark = GC_SURV_GRAY
+		_gc_gray_push(vm, hdr)
+	end
+end
+
+function _gc_mark_val(vm: *VmState, v: u64, promote: bool)
 	if v >= TAG_STRING then
 		local h = (v & PTR_MASK) as *GcHeader
-		if (h as u64) ~= 0 and h.mark == GC_WHITE then
-			if h.kind == GC_STRING or h.kind == GC_BIGINT or h.kind == GC_ARRAYBUF then
-				h.mark = GC_BLACK
-			else
-				_gc_mark_obj(vm, h)
+		if (h as u64) ~= 0 then
+			local m = h.mark
+			if m == GC_WHITE or (promote and (m == GC_SURV_GRAY or m == GC_SURV_BLACK)) then
+				_gc_mark_obj(vm, h, promote)
 			end
 		end
 	end
 end
 
 function _gc_trace_one(vm: *VmState, hdr: *GcHeader)
-	hdr.mark = GC_BLACK
+	local prev = hdr.mark
+	local promote = prev ~= GC_SURV_GRAY
+	if promote then
+		hdr.mark = GC_BLACK
+	else
+		hdr.mark = GC_SURV_BLACK
+	end
 	local kind = hdr.kind
 	if kind == GC_OBJECT then
 		local obj = hdr as *JsObject
 		local proto = obj.proto as *GcHeader
-		if (proto as u64) ~= 0 and proto.mark == GC_WHITE then
-			_gc_mark_obj(vm, proto)
-		end
+		_gc_mark_obj(vm, proto, promote)
 		local av = obj.aux_val
 		if av >= TAG_STRING then
 			local h = (av & PTR_MASK) as *GcHeader
-			if (h as u64) ~= 0 and h.mark == GC_WHITE then
-				if h.kind == GC_STRING or h.kind == GC_BIGINT or h.kind == GC_ARRAYBUF then
-					h.mark = GC_BLACK
-				else
-					_gc_mark_obj(vm, h)
+			if (h as u64) ~= 0 then
+				if h.mark == GC_WHITE or (promote and (h.mark == GC_SURV_GRAY or h.mark == GC_SURV_BLACK)) then
+					_gc_mark_obj(vm, h, promote)
 				end
 			end
 		end
@@ -2123,11 +2154,9 @@ function _gc_trace_one(vm: *VmState, hdr: *GcHeader)
 						local v = in_vals[i]
 						if v >= TAG_STRING then
 							local h = (v & PTR_MASK) as *GcHeader
-							if (h as u64) ~= 0 and h.mark == GC_WHITE then
-								if h.kind == GC_STRING or h.kind == GC_BIGINT or h.kind == GC_ARRAYBUF then
-									h.mark = GC_BLACK
-								else
-									_gc_mark_obj(vm, h)
+							if (h as u64) ~= 0 then
+								if h.mark == GC_WHITE or (promote and (h.mark == GC_SURV_GRAY or h.mark == GC_SURV_BLACK)) then
+									_gc_mark_obj(vm, h, promote)
 								end
 							end
 						end
@@ -2144,11 +2173,11 @@ function _gc_trace_one(vm: *VmState, hdr: *GcHeader)
 						local dk = d.key
 						if dk >= TAG_STRING then
 							local h = (dk & PTR_MASK) as *GcHeader
-							if (h as u64) ~= 0 and h.mark == GC_WHITE then
-								if h.kind == GC_STRING or h.kind == GC_BIGINT or h.kind == GC_ARRAYBUF then
-									h.mark = GC_BLACK
-								else
-									_gc_mark_obj(vm, h)
+							if (h as u64) ~= 0 then
+								local hm = h.mark
+								// Shape keys are global atoms: always promote so old objects' shape chains stay valid.
+								if hm == GC_WHITE or hm == GC_SURV_GRAY or hm == GC_SURV_BLACK then
+									_gc_mark_obj(vm, h, true)
 								end
 							end
 						end
@@ -2169,22 +2198,18 @@ function _gc_trace_one(vm: *VmState, hdr: *GcHeader)
 					local pk = pe.key
 					if pk >= TAG_STRING then
 						local h = (pk & PTR_MASK) as *GcHeader
-						if (h as u64) ~= 0 and h.mark == GC_WHITE then
-							if h.kind == GC_STRING or h.kind == GC_BIGINT or h.kind == GC_ARRAYBUF then
-								h.mark = GC_BLACK
-							else
-								_gc_mark_obj(vm, h)
+						if (h as u64) ~= 0 then
+							if h.mark == GC_WHITE or (promote and (h.mark == GC_SURV_GRAY or h.mark == GC_SURV_BLACK)) then
+								_gc_mark_obj(vm, h, promote)
 							end
 						end
 					end
 					local pv = pe.val
 					if pv >= TAG_STRING then
 						local h = (pv & PTR_MASK) as *GcHeader
-						if (h as u64) ~= 0 and h.mark == GC_WHITE then
-							if h.kind == GC_STRING or h.kind == GC_BIGINT or h.kind == GC_ARRAYBUF then
-								h.mark = GC_BLACK
-							else
-								_gc_mark_obj(vm, h)
+						if (h as u64) ~= 0 then
+							if h.mark == GC_WHITE or (promote and (h.mark == GC_SURV_GRAY or h.mark == GC_SURV_BLACK)) then
+								_gc_mark_obj(vm, h, promote)
 							end
 						end
 					end
@@ -2192,11 +2217,9 @@ function _gc_trace_one(vm: *VmState, hdr: *GcHeader)
 						local ps = pe.setter
 						if ps >= TAG_STRING then
 							local h = (ps & PTR_MASK) as *GcHeader
-							if (h as u64) ~= 0 and h.mark == GC_WHITE then
-								if h.kind == GC_STRING or h.kind == GC_BIGINT or h.kind == GC_ARRAYBUF then
-									h.mark = GC_BLACK
-								else
-									_gc_mark_obj(vm, h)
+							if (h as u64) ~= 0 then
+								if h.mark == GC_WHITE or (promote and (h.mark == GC_SURV_GRAY or h.mark == GC_SURV_BLACK)) then
+									_gc_mark_obj(vm, h, promote)
 								end
 							end
 						end
@@ -2210,11 +2233,9 @@ function _gc_trace_one(vm: *VmState, hdr: *GcHeader)
 				local v = elems[i]
 				if v >= TAG_STRING then
 					local h = (v & PTR_MASK) as *GcHeader
-					if (h as u64) ~= 0 and h.mark == GC_WHITE then
-						if h.kind == GC_STRING or h.kind == GC_BIGINT or h.kind == GC_ARRAYBUF then
-							h.mark = GC_BLACK
-						else
-							_gc_mark_obj(vm, h)
+					if (h as u64) ~= 0 then
+						if h.mark == GC_WHITE or (promote and (h.mark == GC_SURV_GRAY or h.mark == GC_SURV_BLACK)) then
+							_gc_mark_obj(vm, h, promote)
 						end
 					end
 				end
@@ -2224,89 +2245,81 @@ function _gc_trace_one(vm: *VmState, hdr: *GcHeader)
 		if (obj.aux_ptr as u64) ~= 0 then
 			if cid == CLS_FUNCTION or cid == CLS_NATIVE_FN or cid == CLS_BOUND_FN or cid == CLS_WRAPPED_FN then
 				local fd = obj.aux_ptr as *JsFuncData
-				if (fd.proto as u64) ~= 0 and fd.proto.gc.mark == GC_WHITE then _gc_mark_obj(vm, fd.proto as *GcHeader) end
-				if (fd.env as u64) ~= 0 and fd.env.gc.mark == GC_WHITE then _gc_mark_obj(vm, fd.env as *GcHeader) end
-				if (fd.home_obj as u64) ~= 0 and fd.home_obj.gc.mark == GC_WHITE then _gc_mark_obj(vm, fd.home_obj as *GcHeader) end
-				if (fd.bound_fn as u64) ~= 0 and fd.bound_fn.gc.mark == GC_WHITE then _gc_mark_obj(vm, fd.bound_fn as *GcHeader) end
-				if (fd.fields_fn as u64) ~= 0 and fd.fields_fn.gc.mark == GC_WHITE then _gc_mark_obj(vm, fd.fields_fn as *GcHeader) end
-				if (fd.realm as u64) ~= 0 and fd.realm.gc.mark == GC_WHITE then _gc_mark_obj(vm, fd.realm as *GcHeader) end
+				_gc_mark_obj(vm, fd.proto as *GcHeader, promote)
+				_gc_mark_obj(vm, fd.env as *GcHeader, promote)
+				_gc_mark_obj(vm, fd.home_obj as *GcHeader, promote)
+				_gc_mark_obj(vm, fd.bound_fn as *GcHeader, promote)
+				_gc_mark_obj(vm, fd.fields_fn as *GcHeader, promote)
+				_gc_mark_obj(vm, fd.realm as *GcHeader, promote)
 				if fd.bound_this >= TAG_STRING then
-					_gc_mark_val(vm, fd.bound_this)
+					_gc_mark_val(vm, fd.bound_this, promote)
 				end
 				if (fd.bound_args as u64) ~= 0 then
 					for i in 0 ..< (fd.bound_argc as u64) do
 						local v = fd.bound_args[i]
 						if v >= TAG_STRING then
-							_gc_mark_val(vm, v)
+							_gc_mark_val(vm, v, promote)
 						end
 					end
 				end
 			elseif cid == CLS_PROMISE then
 				local pd = obj.aux_ptr as *JsPromiseData
 				if pd.result >= TAG_STRING then
-					_gc_mark_val(vm, pd.result)
+					_gc_mark_val(vm, pd.result, promote)
 				end
 				local r = pd.reactions
 				while (r as u64) ~= 0 do
-					if r.on_fulfill >= TAG_STRING then _gc_mark_val(vm, r.on_fulfill) end
-					if r.on_reject >= TAG_STRING then _gc_mark_val(vm, r.on_reject) end
-					if (r.child_prom as u64) ~= 0 and r.child_prom.gc.mark == GC_WHITE then
-						_gc_mark_obj(vm, r.child_prom as *GcHeader)
-					end
+					if r.on_fulfill >= TAG_STRING then _gc_mark_val(vm, r.on_fulfill, promote) end
+					if r.on_reject >= TAG_STRING then _gc_mark_val(vm, r.on_reject, promote) end
+					_gc_mark_obj(vm, r.child_prom as *GcHeader, promote)
 					r = r.next
 				end
 			elseif cid == CLS_PROXY then
 				local pd = obj.aux_ptr as *JsProxyData
-				_gc_mark_obj(vm, pd.target as *GcHeader)
-				_gc_mark_obj(vm, pd.handler as *GcHeader)
+				_gc_mark_obj(vm, pd.target as *GcHeader, promote)
+				_gc_mark_obj(vm, pd.handler as *GcHeader, promote)
 			elseif cid == CLS_ERROR then
 				local es = obj.aux_ptr as *u64
 				local ecnt = es[0]
-				_gc_mark_obj(vm, es[1] as *GcHeader)
-				_gc_mark_obj(vm, es[2] as *GcHeader)
+				_gc_mark_obj(vm, es[1] as *GcHeader, promote)
+				_gc_mark_obj(vm, es[2] as *GcHeader, promote)
 				for ei in (0 as u64) ..< ecnt do
-					_gc_mark_obj(vm, es[ei + 3] as *GcHeader)
+					_gc_mark_obj(vm, es[ei + 3] as *GcHeader, promote)
 				end
 			elseif cid == CLS_MAP or cid == CLS_SET then
-				_gc_mark_obj(vm, obj.aux_ptr as *GcHeader)
+				_gc_mark_obj(vm, obj.aux_ptr as *GcHeader, promote)
 			elseif cid == CLS_WEAKMAP or cid == CLS_WEAKSET or cid == CLS_WEAKREF or cid == CLS_FINREG then
-				_gc_mark_obj(vm, obj.aux_ptr as *GcHeader)
+				_gc_mark_obj(vm, obj.aux_ptr as *GcHeader, promote)
 			elseif cid == CLS_ARRAYBUF or cid == CLS_SHARED_AB or cid == CLS_REGEXP then
-				_gc_mark_obj(vm, obj.aux_ptr as *GcHeader)
+				_gc_mark_obj(vm, obj.aux_ptr as *GcHeader, promote)
 			elseif cid == CLS_GENERATOR or cid == CLS_ASYNC_GEN then
-				_gc_mark_obj(vm, obj.aux_ptr as *GcHeader)
+				_gc_mark_obj(vm, obj.aux_ptr as *GcHeader, promote)
 			elseif cid == CLS_TYPEDARRAY or cid == CLS_DATAVIEW or cid == CLS_ASYNC_FROM_SYNC then
 				// aux_ptr points directly to backing ArrayBuffer / sync iterator JsObject
-				_gc_mark_obj(vm, obj.aux_ptr as *GcHeader)
+				_gc_mark_obj(vm, obj.aux_ptr as *GcHeader, promote)
 			elseif cid == CLS_ARGUMENTS or cid == CLS_MODULE_BIND or cid == CLS_MODULE_NS or cid == CLS_MODULE_REC or cid == CLS_SHADOW_REALM then
 				// aux_ptr points to JsEnv, JsModuleData, or JsRealm
-				_gc_mark_obj(vm, obj.aux_ptr as *GcHeader)
+				_gc_mark_obj(vm, obj.aux_ptr as *GcHeader, promote)
 			elseif (cid >= CLS_INTL_LOCALE and cid <= CLS_INTL_RELTIME) or (cid >= CLS_TEMPORAL_INSTANT and cid <= CLS_TEMPORAL_ZDT) then
 				// aux_ptr points to internal slots JsObject (hidden JsArray)
-				_gc_mark_obj(vm, obj.aux_ptr as *GcHeader)
+				_gc_mark_obj(vm, obj.aux_ptr as *GcHeader, promote)
 			end
 		end
 		return
 	end
 	if kind == GC_ENV then
 		local env = hdr as *JsEnv
-		if (env.parent as u64) ~= 0 and env.parent.gc.mark == GC_WHITE then
-			_gc_mark_obj(vm, env.parent as *GcHeader)
-		end
-		if (env.with_obj as u64) ~= 0 and env.with_obj.gc.mark == GC_WHITE then
-			_gc_mark_obj(vm, env.with_obj as *GcHeader)
-		end
+		_gc_mark_obj(vm, env.parent as *GcHeader, promote)
+		_gc_mark_obj(vm, env.with_obj as *GcHeader, promote)
 		if (env.slots as u64) ~= 0 then
 			local slots = env.slots
 			for i in 0 ..< (env.slot_count as u64) do
 				local v = slots[i]
 				if v >= TAG_STRING then
 					local h = (v & PTR_MASK) as *GcHeader
-					if (h as u64) ~= 0 and h.mark == GC_WHITE then
-						if h.kind == GC_STRING or h.kind == GC_BIGINT or h.kind == GC_ARRAYBUF then
-							h.mark = GC_BLACK
-						else
-							_gc_mark_obj(vm, h)
+					if (h as u64) ~= 0 then
+						if h.mark == GC_WHITE or (promote and (h.mark == GC_SURV_GRAY or h.mark == GC_SURV_BLACK)) then
+							_gc_mark_obj(vm, h, promote)
 						end
 					end
 				end
@@ -2316,11 +2329,9 @@ function _gc_trace_one(vm: *VmState, hdr: *GcHeader)
 			local names = env.names
 			for i in 0 ..< (env.slot_count as u64) do
 				local nh = names[i] as *GcHeader
-				if (nh as u64) ~= 0 and nh.mark == GC_WHITE then
-					if nh.kind == GC_STRING then
-						nh.mark = GC_BLACK
-					else
-						_gc_mark_obj(vm, nh)
+				if (nh as u64) ~= 0 then
+					if nh.mark == GC_WHITE or (promote and (nh.mark == GC_SURV_GRAY or nh.mark == GC_SURV_BLACK)) then
+						_gc_mark_obj(vm, nh, promote)
 					end
 				end
 			end
@@ -2329,28 +2340,26 @@ function _gc_trace_one(vm: *VmState, hdr: *GcHeader)
 	end
 	if kind == GC_SYMBOL then
 		local sym = hdr as *JsSymbol
-		if (sym.desc as u64) ~= 0 and sym.desc.gc.mark == GC_WHITE then
-			sym.desc.gc.mark = GC_BLACK
+		if (sym.desc as u64) ~= 0 then
+			_gc_mark_obj(vm, sym.desc as *GcHeader, promote)
 		end
 		return
 	end
 	if kind == GC_PROTO then
 		local pr = hdr as *JsProto
-		if (pr.name as u64) ~= 0 and pr.name.gc.mark == GC_WHITE then pr.name.gc.mark = GC_BLACK end
-		if (pr.source as u64) ~= 0 and pr.source.gc.mark == GC_WHITE then pr.source.gc.mark = GC_BLACK end
-		if (pr.mod_dir as u64) ~= 0 and pr.mod_dir.gc.mark == GC_WHITE then pr.mod_dir.gc.mark = GC_BLACK end
-		if (pr.src_root as u64) ~= 0 and pr.src_root.gc.mark == GC_WHITE then pr.src_root.gc.mark = GC_BLACK end
+		_gc_mark_obj(vm, pr.name as *GcHeader, promote)
+		_gc_mark_obj(vm, pr.source as *GcHeader, promote)
+		_gc_mark_obj(vm, pr.mod_dir as *GcHeader, promote)
+		_gc_mark_obj(vm, pr.src_root as *GcHeader, promote)
 		if (pr.consts as u64) ~= 0 then
 			local consts = pr.consts
 			for i in 0 ..< (pr.const_len as u64) do
 				local v = consts[i]
 				if v >= TAG_STRING then
 					local h = (v & PTR_MASK) as *GcHeader
-					if (h as u64) ~= 0 and h.mark == GC_WHITE then
-						if h.kind == GC_STRING or h.kind == GC_BIGINT or h.kind == GC_ARRAYBUF then
-							h.mark = GC_BLACK
-						else
-							_gc_mark_obj(vm, h)
+					if (h as u64) ~= 0 then
+						if h.mark == GC_WHITE or (promote and (h.mark == GC_SURV_GRAY or h.mark == GC_SURV_BLACK)) then
+							_gc_mark_obj(vm, h, promote)
 						end
 					end
 				end
@@ -2361,11 +2370,9 @@ function _gc_trace_one(vm: *VmState, hdr: *GcHeader)
 			local nvars = (pr.local_count + pr.env_slot_count) as u64
 			for i in 0 ..< nvars do
 				local nh = vnames[i] as *GcHeader
-				if (nh as u64) ~= 0 and nh.mark == GC_WHITE then
-					if nh.kind == GC_STRING then
-						nh.mark = GC_BLACK
-					else
-						_gc_mark_obj(vm, nh)
+				if (nh as u64) ~= 0 then
+					if nh.mark == GC_WHITE or (promote and (nh.mark == GC_SURV_GRAY or nh.mark == GC_SURV_BLACK)) then
+						_gc_mark_obj(vm, nh, promote)
 					end
 				end
 			end
@@ -2376,11 +2383,9 @@ function _gc_trace_one(vm: *VmState, hdr: *GcHeader)
 				local v = ics[i].proto_val
 				if v >= TAG_STRING then
 					local h = (v & PTR_MASK) as *GcHeader
-					if (h as u64) ~= 0 and h.mark == GC_WHITE then
-						if h.kind == GC_STRING or h.kind == GC_BIGINT or h.kind == GC_ARRAYBUF then
-							h.mark = GC_BLACK
-						else
-							_gc_mark_obj(vm, h)
+					if (h as u64) ~= 0 then
+						if h.mark == GC_WHITE or (promote and (h.mark == GC_SURV_GRAY or h.mark == GC_SURV_BLACK)) then
+							_gc_mark_obj(vm, h, promote)
 						end
 					end
 				end
@@ -2390,59 +2395,59 @@ function _gc_trace_one(vm: *VmState, hdr: *GcHeader)
 	end
 	if kind == GC_PROXY then
 		local px = hdr as *JsProxyData
-		_gc_mark_obj(vm, px.target as *GcHeader)
-		_gc_mark_obj(vm, px.handler as *GcHeader)
+		_gc_mark_obj(vm, px.target as *GcHeader, promote)
+		_gc_mark_obj(vm, px.handler as *GcHeader, promote)
 		return
 	end
 	if kind == GC_MODULE then
 		local md = hdr as *JsModuleData
-		_gc_mark_obj(vm, md.realm as *GcHeader)
-		_gc_mark_obj(vm, md.path as *GcHeader)
-		_gc_mark_obj(vm, md.dir as *GcHeader)
-		_gc_mark_obj(vm, md.proto as *GcHeader)
-		_gc_mark_obj(vm, md.env as *GcHeader)
-		_gc_mark_obj(vm, md.ns_obj as *GcHeader)
-		_gc_mark_obj(vm, md.defer_ns_obj as *GcHeader)
-		_gc_mark_obj(vm, md.source_obj as *GcHeader)
-		_gc_mark_obj(vm, md.meta_obj as *GcHeader)
-		_gc_mark_val(vm, md.eval_err)
-		_gc_mark_obj(vm, md.eval_prom as *GcHeader)
-		_gc_mark_obj(vm, md.cycle_root as *GcHeader)
+		_gc_mark_obj(vm, md.realm as *GcHeader, promote)
+		_gc_mark_obj(vm, md.path as *GcHeader, promote)
+		_gc_mark_obj(vm, md.dir as *GcHeader, promote)
+		_gc_mark_obj(vm, md.proto as *GcHeader, promote)
+		_gc_mark_obj(vm, md.env as *GcHeader, promote)
+		_gc_mark_obj(vm, md.ns_obj as *GcHeader, promote)
+		_gc_mark_obj(vm, md.defer_ns_obj as *GcHeader, promote)
+		_gc_mark_obj(vm, md.source_obj as *GcHeader, promote)
+		_gc_mark_obj(vm, md.meta_obj as *GcHeader, promote)
+		_gc_mark_val(vm, md.eval_err, promote)
+		_gc_mark_obj(vm, md.eval_prom as *GcHeader, promote)
+		_gc_mark_obj(vm, md.cycle_root as *GcHeader, promote)
 		if (md.local_exps as u64) ~= 0 then
 			for i in 0 ..< (md.local_exp_len as u64) do
-				_gc_mark_obj(vm, md.local_exps[i].exp_name as *GcHeader)
-				_gc_mark_obj(vm, md.local_exps[i].loc_name as *GcHeader)
+				_gc_mark_obj(vm, md.local_exps[i].exp_name as *GcHeader, promote)
+				_gc_mark_obj(vm, md.local_exps[i].loc_name as *GcHeader, promote)
 			end
 		end
 		if (md.ind_exps as u64) ~= 0 then
 			for i in 0 ..< (md.ind_exp_len as u64) do
-				_gc_mark_obj(vm, md.ind_exps[i].exp_name as *GcHeader)
-				_gc_mark_obj(vm, md.ind_exps[i].mod_spec as *GcHeader)
-				_gc_mark_obj(vm, md.ind_exps[i].imp_name as *GcHeader)
+				_gc_mark_obj(vm, md.ind_exps[i].exp_name as *GcHeader, promote)
+				_gc_mark_obj(vm, md.ind_exps[i].mod_spec as *GcHeader, promote)
+				_gc_mark_obj(vm, md.ind_exps[i].imp_name as *GcHeader, promote)
 			end
 		end
 		if (md.star_exps as u64) ~= 0 then
 			for i in 0 ..< (md.star_exp_len as u64) do
-				_gc_mark_obj(vm, md.star_exps[i].mod_spec as *GcHeader)
+				_gc_mark_obj(vm, md.star_exps[i].mod_spec as *GcHeader, promote)
 			end
 		end
 		if (md.imports as u64) ~= 0 then
 			for i in 0 ..< (md.import_len as u64) do
-				_gc_mark_obj(vm, md.imports[i].loc_name as *GcHeader)
-				_gc_mark_obj(vm, md.imports[i].mod_spec as *GcHeader)
-				_gc_mark_obj(vm, md.imports[i].imp_name as *GcHeader)
+				_gc_mark_obj(vm, md.imports[i].loc_name as *GcHeader, promote)
+				_gc_mark_obj(vm, md.imports[i].mod_spec as *GcHeader, promote)
+				_gc_mark_obj(vm, md.imports[i].imp_name as *GcHeader, promote)
 			end
 		end
 		if (md.resolved as u64) ~= 0 then
 			for i in 0 ..< (md.resolved_len as u64) do
-				_gc_mark_obj(vm, md.resolved[i].exp_name as *GcHeader)
-				_gc_mark_obj(vm, md.resolved[i].target_mod as *GcHeader)
-				_gc_mark_obj(vm, md.resolved[i].target_loc as *GcHeader)
+				_gc_mark_obj(vm, md.resolved[i].exp_name as *GcHeader, promote)
+				_gc_mark_obj(vm, md.resolved[i].target_mod as *GcHeader, promote)
+				_gc_mark_obj(vm, md.resolved[i].target_loc as *GcHeader, promote)
 			end
 		end
 		if (md.req_mods as u64) ~= 0 then
 			for i in 0 ..< (md.req_mod_len as u64) do
-				_gc_mark_obj(vm, md.req_mods[i] as *GcHeader)
+				_gc_mark_obj(vm, md.req_mods[i] as *GcHeader, promote)
 			end
 		end
 		return
@@ -2457,22 +2462,18 @@ function _gc_trace_one(vm: *VmState, hdr: *GcHeader)
 					local mk = me.key
 					if mk >= TAG_STRING then
 						local h = (mk & PTR_MASK) as *GcHeader
-						if (h as u64) ~= 0 and h.mark == GC_WHITE then
-							if h.kind == GC_STRING or h.kind == GC_BIGINT or h.kind == GC_ARRAYBUF then
-								h.mark = GC_BLACK
-							else
-								_gc_mark_obj(vm, h)
+						if (h as u64) ~= 0 then
+							if h.mark == GC_WHITE or (promote and (h.mark == GC_SURV_GRAY or h.mark == GC_SURV_BLACK)) then
+								_gc_mark_obj(vm, h, promote)
 							end
 						end
 					end
 					local mv = me.val
 					if mv >= TAG_STRING then
 						local h = (mv & PTR_MASK) as *GcHeader
-						if (h as u64) ~= 0 and h.mark == GC_WHITE then
-							if h.kind == GC_STRING or h.kind == GC_BIGINT or h.kind == GC_ARRAYBUF then
-								h.mark = GC_BLACK
-							else
-								_gc_mark_obj(vm, h)
+						if (h as u64) ~= 0 then
+							if h.mark == GC_WHITE or (promote and (h.mark == GC_SURV_GRAY or h.mark == GC_SURV_BLACK)) then
+								_gc_mark_obj(vm, h, promote)
 							end
 						end
 					end
@@ -2483,137 +2484,137 @@ function _gc_trace_one(vm: *VmState, hdr: *GcHeader)
 	end
 	if kind == GC_REALM then
 		local rl = hdr as *JsRealm
-		_gc_mark_obj(vm, rl.global_obj as *GcHeader)
-		_gc_mark_obj(vm, rl.global_env as *GcHeader)
-		_gc_mark_obj(vm, rl.obj_proto as *GcHeader)
-		_gc_mark_obj(vm, rl.fn_proto as *GcHeader)
-		_gc_mark_obj(vm, rl.arr_proto as *GcHeader)
-		_gc_mark_obj(vm, rl.str_proto as *GcHeader)
-		_gc_mark_obj(vm, rl.num_proto as *GcHeader)
-		_gc_mark_obj(vm, rl.bool_proto as *GcHeader)
-		_gc_mark_obj(vm, rl.sym_proto as *GcHeader)
-		_gc_mark_obj(vm, rl.bigint_proto as *GcHeader)
-		_gc_mark_obj(vm, rl.err_proto as *GcHeader)
-		_gc_mark_obj(vm, rl.type_err_proto as *GcHeader)
-		_gc_mark_obj(vm, rl.ref_err_proto as *GcHeader)
-		_gc_mark_obj(vm, rl.rng_err_proto as *GcHeader)
-		_gc_mark_obj(vm, rl.syn_err_proto as *GcHeader)
-		_gc_mark_obj(vm, rl.uri_err_proto as *GcHeader)
-		_gc_mark_obj(vm, rl.eval_err_proto as *GcHeader)
-		_gc_mark_obj(vm, rl.agg_err_proto as *GcHeader)
-		_gc_mark_obj(vm, rl.regexp_proto as *GcHeader)
-		_gc_mark_obj(vm, rl.date_proto as *GcHeader)
-		_gc_mark_obj(vm, rl.prom_proto as *GcHeader)
-		_gc_mark_obj(vm, rl.map_proto as *GcHeader)
-		_gc_mark_obj(vm, rl.set_proto as *GcHeader)
-		_gc_mark_obj(vm, rl.weakmap_proto as *GcHeader)
-		_gc_mark_obj(vm, rl.weakset_proto as *GcHeader)
-		_gc_mark_obj(vm, rl.weakref_proto as *GcHeader)
-		_gc_mark_obj(vm, rl.finreg_proto as *GcHeader)
-		_gc_mark_obj(vm, rl.ab_proto as *GcHeader)
-		_gc_mark_obj(vm, rl.dv_proto as *GcHeader)
-		_gc_mark_obj(vm, rl.ta_proto as *GcHeader)
-		_gc_mark_obj(vm, rl.gen_proto as *GcHeader)
-		_gc_mark_obj(vm, rl.async_gen_proto as *GcHeader)
-		_gc_mark_obj(vm, rl.iter_proto as *GcHeader)
-		_gc_mark_obj(vm, rl.async_from_sync_proto as *GcHeader)
-		_gc_mark_obj(vm, rl.modules as *GcHeader)
-		_gc_mark_obj(vm, rl.sab_proto as *GcHeader)
-		_gc_mark_obj(vm, rl.shadow_realm_proto as *GcHeader)
-		_gc_mark_obj(vm, rl.suppressed_err_proto as *GcHeader)
-		_gc_mark_obj(vm, rl.disp_stack_proto as *GcHeader)
-		_gc_mark_obj(vm, rl.async_disp_stack_proto as *GcHeader)
+		_gc_mark_obj(vm, rl.global_obj as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.global_env as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.obj_proto as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.fn_proto as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.arr_proto as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.str_proto as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.num_proto as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.bool_proto as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.sym_proto as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.bigint_proto as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.err_proto as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.type_err_proto as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.ref_err_proto as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.rng_err_proto as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.syn_err_proto as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.uri_err_proto as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.eval_err_proto as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.agg_err_proto as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.regexp_proto as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.date_proto as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.prom_proto as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.map_proto as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.set_proto as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.weakmap_proto as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.weakset_proto as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.weakref_proto as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.finreg_proto as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.ab_proto as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.dv_proto as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.ta_proto as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.gen_proto as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.async_gen_proto as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.iter_proto as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.async_from_sync_proto as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.modules as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.sab_proto as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.shadow_realm_proto as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.suppressed_err_proto as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.disp_stack_proto as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.async_disp_stack_proto as *GcHeader, promote)
 		for i in 0 ..< 12 do
-			_gc_mark_obj(vm, rl.ta_protos[i] as *GcHeader)
+			_gc_mark_obj(vm, rl.ta_protos[i] as *GcHeader, promote)
 		end
-		_gc_mark_obj(vm, rl.re_legacy_ctor as *GcHeader)
-		_gc_mark_obj(vm, rl.re_legacy_input as *GcHeader)
-		_gc_mark_obj(vm, rl.re_legacy_src as *GcHeader)
-		_gc_mark_obj(vm, rl.re_legacy_last_match as *GcHeader)
-		_gc_mark_obj(vm, rl.re_legacy_last_paren as *GcHeader)
-		_gc_mark_obj(vm, rl.re_legacy_left_ctx as *GcHeader)
-		_gc_mark_obj(vm, rl.re_legacy_right_ctx as *GcHeader)
+		_gc_mark_obj(vm, rl.re_legacy_ctor as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.re_legacy_input as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.re_legacy_src as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.re_legacy_last_match as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.re_legacy_last_paren as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.re_legacy_left_ctx as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.re_legacy_right_ctx as *GcHeader, promote)
 		for i in 0 ..< 9 do
-			_gc_mark_obj(vm, rl.re_legacy_caps[i] as *GcHeader)
+			_gc_mark_obj(vm, rl.re_legacy_caps[i] as *GcHeader, promote)
 		end
-		_gc_mark_obj(vm, rl.intl_obj as *GcHeader)
-		_gc_mark_obj(vm, rl.intl_locale_proto as *GcHeader)
-		_gc_mark_obj(vm, rl.intl_collator_proto as *GcHeader)
-		_gc_mark_obj(vm, rl.intl_plural_proto as *GcHeader)
-		_gc_mark_obj(vm, rl.intl_segmenter_proto as *GcHeader)
-		_gc_mark_obj(vm, rl.intl_segments_proto as *GcHeader)
-		_gc_mark_obj(vm, rl.intl_seg_iter_proto as *GcHeader)
-		_gc_mark_obj(vm, rl.intl_dispnames_proto as *GcHeader)
-		_gc_mark_obj(vm, rl.intl_numfmt_proto as *GcHeader)
-		_gc_mark_obj(vm, rl.intl_dtfmt_proto as *GcHeader)
-		_gc_mark_obj(vm, rl.intl_durfmt_proto as *GcHeader)
-		_gc_mark_obj(vm, rl.intl_listfmt_proto as *GcHeader)
-		_gc_mark_obj(vm, rl.intl_reltime_proto as *GcHeader)
-		_gc_mark_obj(vm, rl.intl_fallback_sym as *GcHeader)
-		_gc_mark_obj(vm, rl.intl_collator_ctor as *GcHeader)
-		_gc_mark_obj(vm, rl.intl_numfmt_ctor as *GcHeader)
-		_gc_mark_obj(vm, rl.intl_dtfmt_ctor as *GcHeader)
-		_gc_mark_obj(vm, rl.abs_mod_src_proto as *GcHeader)
-		_gc_mark_obj(vm, rl.abs_mod_src_ctor as *GcHeader)
-		_gc_mark_obj(vm, rl.temporal_obj as *GcHeader)
-		_gc_mark_obj(vm, rl.temporal_now_obj as *GcHeader)
-		_gc_mark_obj(vm, rl.temporal_instant_proto as *GcHeader)
-		_gc_mark_obj(vm, rl.temporal_duration_proto as *GcHeader)
-		_gc_mark_obj(vm, rl.temporal_plain_date_proto as *GcHeader)
-		_gc_mark_obj(vm, rl.temporal_plain_time_proto as *GcHeader)
-		_gc_mark_obj(vm, rl.temporal_plain_dt_proto as *GcHeader)
-		_gc_mark_obj(vm, rl.temporal_plain_ym_proto as *GcHeader)
-		_gc_mark_obj(vm, rl.temporal_plain_md_proto as *GcHeader)
-		_gc_mark_obj(vm, rl.temporal_zdt_proto as *GcHeader)
+		_gc_mark_obj(vm, rl.intl_obj as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.intl_locale_proto as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.intl_collator_proto as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.intl_plural_proto as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.intl_segmenter_proto as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.intl_segments_proto as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.intl_seg_iter_proto as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.intl_dispnames_proto as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.intl_numfmt_proto as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.intl_dtfmt_proto as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.intl_durfmt_proto as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.intl_listfmt_proto as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.intl_reltime_proto as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.intl_fallback_sym as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.intl_collator_ctor as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.intl_numfmt_ctor as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.intl_dtfmt_ctor as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.abs_mod_src_proto as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.abs_mod_src_ctor as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.temporal_obj as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.temporal_now_obj as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.temporal_instant_proto as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.temporal_duration_proto as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.temporal_plain_date_proto as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.temporal_plain_time_proto as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.temporal_plain_dt_proto as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.temporal_plain_ym_proto as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.temporal_plain_md_proto as *GcHeader, promote)
+		_gc_mark_obj(vm, rl.temporal_zdt_proto as *GcHeader, promote)
 		return
 	end
 	if kind == GC_GENERATOR then
 		local gd = hdr as *JsGeneratorData
-		_gc_mark_obj(vm, gd.realm as *GcHeader)
-		_gc_mark_obj(vm, gd.frame.func as *GcHeader)
-		_gc_mark_obj(vm, gd.frame.proto as *GcHeader)
-		_gc_mark_obj(vm, gd.frame.env as *GcHeader)
-		_gc_mark_val(vm, gd.frame.this_val)
-		_gc_mark_val(vm, gd.frame.new_target)
-		_gc_mark_obj(vm, gd.frame.args_obj as *GcHeader)
-		_gc_mark_val(vm, gd.delegate_iter)
-		_gc_mark_obj(vm, gd.async_prom as *GcHeader)
+		_gc_mark_obj(vm, gd.realm as *GcHeader, promote)
+		_gc_mark_obj(vm, gd.frame.func as *GcHeader, promote)
+		_gc_mark_obj(vm, gd.frame.proto as *GcHeader, promote)
+		_gc_mark_obj(vm, gd.frame.env as *GcHeader, promote)
+		_gc_mark_val(vm, gd.frame.this_val, promote)
+		_gc_mark_val(vm, gd.frame.new_target, promote)
+		_gc_mark_obj(vm, gd.frame.args_obj as *GcHeader, promote)
+		_gc_mark_val(vm, gd.delegate_iter, promote)
+		_gc_mark_obj(vm, gd.async_prom as *GcHeader, promote)
 		if (gd.saved_stack as u64) ~= 0 then
 			for i in 0 ..< (gd.saved_sp as u64) do
-				_gc_mark_val(vm, gd.saved_stack[i])
+				_gc_mark_val(vm, gd.saved_stack[i], promote)
 			end
 		end
 		if (gd.saved_comp as u64) ~= 0 then
 			for i in 0 ..< (gd.saved_comp_n as u64) do
-				_gc_mark_val(vm, gd.saved_comp[i].val)
+				_gc_mark_val(vm, gd.saved_comp[i].val, promote)
 			end
 		end
 		local req = gd.req_head
 		while (req as u64) ~= 0 do
-			_gc_mark_obj(vm, req.prom as *GcHeader)
-			_gc_mark_val(vm, req.val)
+			_gc_mark_obj(vm, req.prom as *GcHeader, promote)
+			_gc_mark_val(vm, req.val, promote)
 			req = req.next
 		end
 		return
 	end
 	if kind == GC_REGEXP then
 		local re = hdr as *_ReData
-		_gc_mark_obj(vm, re.pattern as *GcHeader)
-		_gc_mark_obj(vm, re.flags_str as *GcHeader)
+		_gc_mark_obj(vm, re.pattern as *GcHeader, promote)
+		_gc_mark_obj(vm, re.flags_str as *GcHeader, promote)
 		if (re.group_names as u64) ~= 0 then
 			for i in 0 ..< (re.group_names_cap as u64) do
-				_gc_mark_obj(vm, re.group_names[i] as *GcHeader)
+				_gc_mark_obj(vm, re.group_names[i] as *GcHeader, promote)
 			end
 		end
 		return
 	end
 	if kind == GC_FINREG then
 		local fr = hdr as *JsFinRegData
-		_gc_mark_val(vm, fr.callback)
+		_gc_mark_val(vm, fr.callback, promote)
 		if (fr.cells as u64) ~= 0 then
 			for i in 0 ..< (fr.len as u64) do
 				if fr.cells[i].alive ~= 0 then
-					_gc_mark_val(vm, fr.cells[i].held_val)
+					_gc_mark_val(vm, fr.cells[i].held_val, promote)
 				end
 			end
 		end
@@ -2624,10 +2625,93 @@ end
 
 function _gc_drain_gray(vm: *VmState)
 	local ts = vm.timer_st
+	local descs = 0 as *ShapeDesc
+	local dcap: u32 = 0
+	if (vm.shape_tbl as u64) ~= 0 then
+		descs = vm.shape_tbl.descs
+		dcap = vm.shape_tbl.descs_cap
+	end
 	while true do
 		while vm.gray_len > 0 do
 			vm.gray_len -= 1
 			local h = vm.gray[vm.gray_len as u64]
+			// Fast path: inline-slots CLS_ORDINARY with no out-of-line storage and an
+			// already-key-marked shape — trace its inline slots without any call.
+			if h.kind == GC_OBJECT and h.aux == CLS_ORDINARY and (h.flags & OBJ_FLAG_INLINE_SLOTS) ~= 0 then
+				local o = h as *JsObject
+				if ((o.props as u64) | (o.elems as u64) | (o.aux_ptr as u64)) == 0 and o.aux_val < TAG_STRING then
+					local sid = o.shape_id
+					if sid ~= 0 and sid < dcap and (descs as u64) ~= 0 and descs[sid as u64].gc_mark ~= 0 then
+						local promote = h.mark ~= GC_SURV_GRAY
+						if promote then
+							h.mark = GC_BLACK
+						else
+							h.mark = GC_SURV_BLACK
+						end
+						local proto = o.proto as *GcHeader
+						if (proto as u64) ~= 0 then
+							local pm = proto.mark
+							if pm == GC_WHITE or (promote and (pm == GC_SURV_GRAY or pm == GC_SURV_BLACK)) then
+								_gc_mark_obj(vm, proto, promote)
+							end
+						end
+						local cnt = descs[sid as u64].prop_count
+						if cnt > 0 then
+							local in_vals = ((o as u64) + (sizeof(JsObject) as u64)) as *u64
+							for i in 0 ..< (cnt as u64) do
+								local v = in_vals[i]
+								if v >= TAG_STRING then
+									local ch = (v & PTR_MASK) as *GcHeader
+									if (ch as u64) == 0 then continue end
+									local cm = ch.mark
+									if cm == GC_WHITE then
+										if promote or (ch.flags & GC_FLAG_AGED) ~= 0 then
+											if ch.kind == GC_STRING or ch.kind == GC_BIGINT or ch.kind == GC_ARRAYBUF then
+												ch.mark = GC_BLACK
+											else
+												ch.mark = GC_GRAY
+												if vm.gray_len < vm.gray_cap then
+													vm.gray[vm.gray_len as u64] = ch
+													vm.gray_len += 1
+												else
+													_gc_gray_push(vm, ch)
+												end
+											end
+										else
+											if ch.kind == GC_STRING or ch.kind == GC_BIGINT or ch.kind == GC_ARRAYBUF then
+												ch.mark = GC_SURV_BLACK
+											else
+												ch.mark = GC_SURV_GRAY
+												if vm.gray_len < vm.gray_cap then
+													vm.gray[vm.gray_len as u64] = ch
+													vm.gray_len += 1
+												else
+													_gc_gray_push(vm, ch)
+												end
+											end
+										end
+									elseif promote and (cm == GC_SURV_GRAY or cm == GC_SURV_BLACK) then
+										if ch.kind == GC_STRING or ch.kind == GC_BIGINT or ch.kind == GC_ARRAYBUF then
+											ch.mark = GC_BLACK
+										elseif cm == GC_SURV_GRAY then
+											ch.mark = GC_GRAY
+										else
+											ch.mark = GC_GRAY
+											if vm.gray_len < vm.gray_cap then
+												vm.gray[vm.gray_len as u64] = ch
+												vm.gray_len += 1
+											else
+												_gc_gray_push(vm, ch)
+											end
+										end
+									end
+								end
+							end
+						end
+						continue
+					end
+				end
+			end
 			_gc_trace_one(vm, h)
 		end
 		if (ts as u64) ~= 0 and ts.gc_gray_overflow == 0 then
@@ -2640,7 +2724,7 @@ function _gc_drain_gray(vm: *VmState)
 		local found = false
 		local cur = vm.gc_objects
 		while (cur as u64) ~= 0 do
-			if cur.mark == GC_GRAY then
+			if cur.mark == GC_GRAY or cur.mark == GC_SURV_GRAY then
 				_gc_trace_one(vm, cur)
 				found = true
 			end
@@ -2653,9 +2737,14 @@ function _gc_drain_gray(vm: *VmState)
 end
 
 function _gc_ephemeron_mark_weakmap(vm: *VmState, cur: *GcHeader): bool
-	if cur.mark < GC_BLACK or cur.kind ~= GC_WEAKMAP then
+	if cur.kind ~= GC_WEAKMAP then
 		return false
 	end
+	local cm = cur.mark
+	if cm ~= GC_BLACK and cm ~= GC_REM and cm ~= GC_SURV_BLACK then
+		return false
+	end
+	local promote = cm ~= GC_SURV_BLACK
 	local changed = false
 	local md = cur as *JsMapData
 	if (md.entries as u64) ~= 0 then
@@ -2666,8 +2755,9 @@ function _gc_ephemeron_mark_weakmap(vm: *VmState, cur: *GcHeader): bool
 				if kh.mark ~= GC_WHITE then
 					if val_is_gc_ptr(me.val) then
 						local vh = val_as_gc(me.val)
-						if vh.mark == GC_WHITE then
-							_gc_mark_obj(vm, vh)
+						local vh_mark = vh.mark
+						if vh_mark == GC_WHITE or (promote and (vh_mark == GC_SURV_GRAY or vh_mark == GC_SURV_BLACK)) then
+							_gc_mark_obj(vm, vh, promote)
 							changed = true
 						end
 					end
@@ -2679,7 +2769,8 @@ function _gc_ephemeron_mark_weakmap(vm: *VmState, cur: *GcHeader): bool
 end
 
 function _gc_clear_weak_one(vm: *VmState, cur: *GcHeader)
-	if cur.mark < GC_BLACK then
+	local cm = cur.mark
+	if cm ~= GC_BLACK and cm ~= GC_REM and cm ~= GC_SURV_BLACK then
 		return
 	end
 	if cur.kind == GC_WEAKMAP or cur.kind == GC_WEAKSET then
@@ -2776,7 +2867,7 @@ function _gc_ephemeron_fixpoint(vm: *VmState)
 		local out: u32 = 0
 		for i in 0 ..< (ts.gc_weak_len as u64) do
 			local h = ts.gc_weaks[i]
-			if h.mark >= GC_BLACK then
+			if h.mark ~= GC_WHITE and h.mark ~= GC_GRAY then
 				_gc_clear_weak_one(vm, h)
 				ts.gc_weaks[out as u64] = h
 				out += 1
@@ -3652,68 +3743,68 @@ export function gc_verify_barriers(vm: *VmState): u32
 	return fails
 end
 
-function _gc_mark_roots(vm: *VmState)
+function _gc_mark_roots(vm: *VmState, promote: bool)
 	// 1. Mark all roots
-	_gc_mark_obj(vm, vm.cur_realm as *GcHeader)
+	_gc_mark_obj(vm, vm.cur_realm as *GcHeader, promote)
 	if (vm.cur_realm as u64) ~= 0 then
-		// Mark mutable RegExp legacy fields directly so minor GC never drops them when cur_realm is old
+		// Mark mutable RegExp legacy fields with promote=true so an old JsRealm never holds young pointers
 		local rl = vm.cur_realm
-		_gc_mark_obj(vm, rl.re_legacy_ctor as *GcHeader)
-		_gc_mark_obj(vm, rl.re_legacy_input as *GcHeader)
-		_gc_mark_obj(vm, rl.re_legacy_src as *GcHeader)
-		_gc_mark_obj(vm, rl.re_legacy_last_match as *GcHeader)
-		_gc_mark_obj(vm, rl.re_legacy_last_paren as *GcHeader)
-		_gc_mark_obj(vm, rl.re_legacy_left_ctx as *GcHeader)
-		_gc_mark_obj(vm, rl.re_legacy_right_ctx as *GcHeader)
+		_gc_mark_obj(vm, rl.re_legacy_ctor as *GcHeader, true)
+		_gc_mark_obj(vm, rl.re_legacy_input as *GcHeader, true)
+		_gc_mark_obj(vm, rl.re_legacy_src as *GcHeader, true)
+		_gc_mark_obj(vm, rl.re_legacy_last_match as *GcHeader, true)
+		_gc_mark_obj(vm, rl.re_legacy_last_paren as *GcHeader, true)
+		_gc_mark_obj(vm, rl.re_legacy_left_ctx as *GcHeader, true)
+		_gc_mark_obj(vm, rl.re_legacy_right_ctx as *GcHeader, true)
 		for i in 0 ..< 9 do
-			_gc_mark_obj(vm, rl.re_legacy_caps[i] as *GcHeader)
+			_gc_mark_obj(vm, rl.re_legacy_caps[i] as *GcHeader, true)
 		end
 	end
-	_gc_mark_obj(vm, vm.global_obj as *GcHeader)
-	_gc_mark_obj(vm, vm.global_env as *GcHeader)
-	_gc_mark_obj(vm, vm.sym_registry as *GcHeader)
-	_gc_mark_obj(vm, vm.modules as *GcHeader)
-	_gc_mark_val(vm, vm.exception)
-	_gc_mark_val(vm, vm.last_result)
+	_gc_mark_obj(vm, vm.global_obj as *GcHeader, promote)
+	_gc_mark_obj(vm, vm.global_env as *GcHeader, promote)
+	_gc_mark_obj(vm, vm.sym_registry as *GcHeader, promote)
+	_gc_mark_obj(vm, vm.modules as *GcHeader, promote)
+	_gc_mark_val(vm, vm.exception, promote)
+	_gc_mark_val(vm, vm.last_result, promote)
 
 	// Intrinsics
-	_gc_mark_obj(vm, vm.obj_proto as *GcHeader)
-	_gc_mark_obj(vm, vm.fn_proto as *GcHeader)
-	_gc_mark_obj(vm, vm.arr_proto as *GcHeader)
-	_gc_mark_obj(vm, vm.str_proto as *GcHeader)
-	_gc_mark_obj(vm, vm.num_proto as *GcHeader)
-	_gc_mark_obj(vm, vm.bool_proto as *GcHeader)
-	_gc_mark_obj(vm, vm.sym_proto as *GcHeader)
-	_gc_mark_obj(vm, vm.bigint_proto as *GcHeader)
-	_gc_mark_obj(vm, vm.err_proto as *GcHeader)
-	_gc_mark_obj(vm, vm.type_err_proto as *GcHeader)
-	_gc_mark_obj(vm, vm.ref_err_proto as *GcHeader)
-	_gc_mark_obj(vm, vm.rng_err_proto as *GcHeader)
-	_gc_mark_obj(vm, vm.syn_err_proto as *GcHeader)
-	_gc_mark_obj(vm, vm.uri_err_proto as *GcHeader)
-	_gc_mark_obj(vm, vm.eval_err_proto as *GcHeader)
-	_gc_mark_obj(vm, vm.agg_err_proto as *GcHeader)
-	_gc_mark_obj(vm, vm.regexp_proto as *GcHeader)
-	_gc_mark_obj(vm, vm.date_proto as *GcHeader)
-	_gc_mark_obj(vm, vm.prom_proto as *GcHeader)
-	_gc_mark_obj(vm, vm.map_proto as *GcHeader)
-	_gc_mark_obj(vm, vm.set_proto as *GcHeader)
-	_gc_mark_obj(vm, vm.weakmap_proto as *GcHeader)
-	_gc_mark_obj(vm, vm.weakset_proto as *GcHeader)
-	_gc_mark_obj(vm, vm.weakref_proto as *GcHeader)
-	_gc_mark_obj(vm, vm.finreg_proto as *GcHeader)
-	_gc_mark_obj(vm, vm.ab_proto as *GcHeader)
-	_gc_mark_obj(vm, vm.dv_proto as *GcHeader)
-	_gc_mark_obj(vm, vm.ta_proto as *GcHeader)
-	_gc_mark_obj(vm, vm.gen_proto as *GcHeader)
-	_gc_mark_obj(vm, vm.async_gen_proto as *GcHeader)
-	_gc_mark_obj(vm, vm.iter_proto as *GcHeader)
-	_gc_mark_obj(vm, vm.async_from_sync_proto as *GcHeader)
+	_gc_mark_obj(vm, vm.obj_proto as *GcHeader, promote)
+	_gc_mark_obj(vm, vm.fn_proto as *GcHeader, promote)
+	_gc_mark_obj(vm, vm.arr_proto as *GcHeader, promote)
+	_gc_mark_obj(vm, vm.str_proto as *GcHeader, promote)
+	_gc_mark_obj(vm, vm.num_proto as *GcHeader, promote)
+	_gc_mark_obj(vm, vm.bool_proto as *GcHeader, promote)
+	_gc_mark_obj(vm, vm.sym_proto as *GcHeader, promote)
+	_gc_mark_obj(vm, vm.bigint_proto as *GcHeader, promote)
+	_gc_mark_obj(vm, vm.err_proto as *GcHeader, promote)
+	_gc_mark_obj(vm, vm.type_err_proto as *GcHeader, promote)
+	_gc_mark_obj(vm, vm.ref_err_proto as *GcHeader, promote)
+	_gc_mark_obj(vm, vm.rng_err_proto as *GcHeader, promote)
+	_gc_mark_obj(vm, vm.syn_err_proto as *GcHeader, promote)
+	_gc_mark_obj(vm, vm.uri_err_proto as *GcHeader, promote)
+	_gc_mark_obj(vm, vm.eval_err_proto as *GcHeader, promote)
+	_gc_mark_obj(vm, vm.agg_err_proto as *GcHeader, promote)
+	_gc_mark_obj(vm, vm.regexp_proto as *GcHeader, promote)
+	_gc_mark_obj(vm, vm.date_proto as *GcHeader, promote)
+	_gc_mark_obj(vm, vm.prom_proto as *GcHeader, promote)
+	_gc_mark_obj(vm, vm.map_proto as *GcHeader, promote)
+	_gc_mark_obj(vm, vm.set_proto as *GcHeader, promote)
+	_gc_mark_obj(vm, vm.weakmap_proto as *GcHeader, promote)
+	_gc_mark_obj(vm, vm.weakset_proto as *GcHeader, promote)
+	_gc_mark_obj(vm, vm.weakref_proto as *GcHeader, promote)
+	_gc_mark_obj(vm, vm.finreg_proto as *GcHeader, promote)
+	_gc_mark_obj(vm, vm.ab_proto as *GcHeader, promote)
+	_gc_mark_obj(vm, vm.dv_proto as *GcHeader, promote)
+	_gc_mark_obj(vm, vm.ta_proto as *GcHeader, promote)
+	_gc_mark_obj(vm, vm.gen_proto as *GcHeader, promote)
+	_gc_mark_obj(vm, vm.async_gen_proto as *GcHeader, promote)
+	_gc_mark_obj(vm, vm.iter_proto as *GcHeader, promote)
+	_gc_mark_obj(vm, vm.async_from_sync_proto as *GcHeader, promote)
 
 	// Well-known symbols
 	if (vm.wks as u64) ~= 0 then
 		for i in 0 ..< (WKS_COUNT as u64) do
-			_gc_mark_obj(vm, vm.wks[i] as *GcHeader)
+			_gc_mark_obj(vm, vm.wks[i] as *GcHeader, promote)
 		end
 	end
 
@@ -3724,12 +3815,8 @@ function _gc_mark_roots(vm: *VmState)
 			local v = roots[i]
 			if v >= TAG_STRING then
 				local h = (v & PTR_MASK) as *GcHeader
-				if (h as u64) ~= 0 and h.mark == GC_WHITE then
-					if h.kind == GC_STRING or h.kind == GC_BIGINT or h.kind == GC_ARRAYBUF then
-						h.mark = GC_BLACK
-					else
-						_gc_mark_obj(vm, h)
-					end
+				if (h as u64) ~= 0 then
+					_gc_mark_obj(vm, h, promote)
 				end
 			end
 		end
@@ -3742,12 +3829,8 @@ function _gc_mark_roots(vm: *VmState)
 			local v = stack[i]
 			if v >= TAG_STRING then
 				local h = (v & PTR_MASK) as *GcHeader
-				if (h as u64) ~= 0 and h.mark == GC_WHITE then
-					if h.kind == GC_STRING or h.kind == GC_BIGINT or h.kind == GC_ARRAYBUF then
-						h.mark = GC_BLACK
-					else
-						_gc_mark_obj(vm, h)
-					end
+				if (h as u64) ~= 0 then
+					_gc_mark_obj(vm, h, promote)
 				end
 			end
 		end
@@ -3759,38 +3842,30 @@ function _gc_mark_roots(vm: *VmState)
 		for i in 0 ..< (vm.frame_top as u64) do
 			local fr = &frames[i]
 			if (fr.func as u64) ~= 0 and fr.func.gc.mark == GC_WHITE then
-				_gc_mark_obj(vm, fr.func as *GcHeader)
+				_gc_mark_obj(vm, fr.func as *GcHeader, promote)
 			end
 			if (fr.proto as u64) ~= 0 and fr.proto.gc.mark == GC_WHITE then
-				_gc_mark_obj(vm, fr.proto as *GcHeader)
+				_gc_mark_obj(vm, fr.proto as *GcHeader, promote)
 			end
 			if (fr.env as u64) ~= 0 and fr.env.gc.mark == GC_WHITE then
-				_gc_mark_obj(vm, fr.env as *GcHeader)
+				_gc_mark_obj(vm, fr.env as *GcHeader, promote)
 			end
 			local tv = fr.this_val
 			if tv >= TAG_STRING then
 				local h = (tv & PTR_MASK) as *GcHeader
-				if (h as u64) ~= 0 and h.mark == GC_WHITE then
-					if h.kind == GC_STRING or h.kind == GC_BIGINT or h.kind == GC_ARRAYBUF then
-						h.mark = GC_BLACK
-					else
-						_gc_mark_obj(vm, h)
-					end
+				if (h as u64) ~= 0 then
+					_gc_mark_obj(vm, h, promote)
 				end
 			end
 			local nt = fr.new_target
 			if nt >= TAG_STRING then
 				local h = (nt & PTR_MASK) as *GcHeader
-				if (h as u64) ~= 0 and h.mark == GC_WHITE then
-					if h.kind == GC_STRING or h.kind == GC_BIGINT or h.kind == GC_ARRAYBUF then
-						h.mark = GC_BLACK
-					else
-						_gc_mark_obj(vm, h)
-					end
+				if (h as u64) ~= 0 then
+					_gc_mark_obj(vm, h, promote)
 				end
 			end
 			if (fr.args_obj as u64) ~= 0 and fr.args_obj.gc.mark == GC_WHITE then
-				_gc_mark_obj(vm, fr.args_obj as *GcHeader)
+				_gc_mark_obj(vm, fr.args_obj as *GcHeader, promote)
 			end
 		end
 	end
@@ -3802,12 +3877,8 @@ function _gc_mark_roots(vm: *VmState)
 			local v = cstk[i].val
 			if v >= TAG_STRING then
 				local h = (v & PTR_MASK) as *GcHeader
-				if (h as u64) ~= 0 and h.mark == GC_WHITE then
-					if h.kind == GC_STRING or h.kind == GC_BIGINT or h.kind == GC_ARRAYBUF then
-						h.mark = GC_BLACK
-					else
-						_gc_mark_obj(vm, h)
-					end
+				if (h as u64) ~= 0 then
+					_gc_mark_obj(vm, h, promote)
 				end
 			end
 		end
@@ -3816,52 +3887,52 @@ function _gc_mark_roots(vm: *VmState)
 	// Pending microtask jobs
 	local job = vm.job_head
 	while (job as u64) ~= 0 do
-		_gc_mark_val(vm, job.callback)
-		_gc_mark_val(vm, job.arg0)
-		_gc_mark_val(vm, job.arg1)
-		_gc_mark_val(vm, job.this_val)
+		_gc_mark_val(vm, job.callback, promote)
+		_gc_mark_val(vm, job.arg0, promote)
+		_gc_mark_val(vm, job.arg1, promote)
+		_gc_mark_val(vm, job.this_val, promote)
 		job = job.next
 	end
 
 	// Active timers, pending Atomics.waitAsync waiters, & cached 1-char ASCII strings
 	if (vm.timer_st as u64) ~= 0 then
 		local ts = vm.timer_st
-		_gc_mark_obj(vm, ts.k_prototype as *GcHeader)
-		_gc_mark_obj(vm, ts.k_lastIndex as *GcHeader)
-		_gc_mark_obj(vm, ts.k_index as *GcHeader)
-		_gc_mark_obj(vm, ts.k_input as *GcHeader)
-		_gc_mark_obj(vm, ts.k_groups as *GcHeader)
-		_gc_mark_obj(vm, ts.k_indices as *GcHeader)
-		_gc_mark_obj(vm, ts.k_value as *GcHeader)
-		_gc_mark_obj(vm, ts.k_done as *GcHeader)
-		_gc_mark_obj(vm, ts.k_next as *GcHeader)
-		_gc_mark_obj(vm, ts.k_then as *GcHeader)
-		_gc_mark_obj(vm, ts.k_constructor as *GcHeader)
-		_gc_mark_obj(vm, ts.k_status as *GcHeader)
-		_gc_mark_obj(vm, ts.k_reason as *GcHeader)
-		_gc_mark_obj(vm, ts.k_promise as *GcHeader)
-		_gc_mark_obj(vm, ts.k_resolve as *GcHeader)
-		_gc_mark_obj(vm, ts.k_reject as *GcHeader)
-		_gc_mark_obj(vm, ts.k_get as *GcHeader)
-		_gc_mark_obj(vm, ts.k_set as *GcHeader)
-		_gc_mark_obj(vm, ts.k_has as *GcHeader)
-		_gc_mark_obj(vm, ts.k_deleteProperty as *GcHeader)
-		_gc_mark_obj(vm, ts.k_getOwnPropDesc as *GcHeader)
-		_gc_mark_obj(vm, ts.k_defineProperty as *GcHeader)
+		_gc_mark_obj(vm, ts.k_prototype as *GcHeader, promote)
+		_gc_mark_obj(vm, ts.k_lastIndex as *GcHeader, promote)
+		_gc_mark_obj(vm, ts.k_index as *GcHeader, promote)
+		_gc_mark_obj(vm, ts.k_input as *GcHeader, promote)
+		_gc_mark_obj(vm, ts.k_groups as *GcHeader, promote)
+		_gc_mark_obj(vm, ts.k_indices as *GcHeader, promote)
+		_gc_mark_obj(vm, ts.k_value as *GcHeader, promote)
+		_gc_mark_obj(vm, ts.k_done as *GcHeader, promote)
+		_gc_mark_obj(vm, ts.k_next as *GcHeader, promote)
+		_gc_mark_obj(vm, ts.k_then as *GcHeader, promote)
+		_gc_mark_obj(vm, ts.k_constructor as *GcHeader, promote)
+		_gc_mark_obj(vm, ts.k_status as *GcHeader, promote)
+		_gc_mark_obj(vm, ts.k_reason as *GcHeader, promote)
+		_gc_mark_obj(vm, ts.k_promise as *GcHeader, promote)
+		_gc_mark_obj(vm, ts.k_resolve as *GcHeader, promote)
+		_gc_mark_obj(vm, ts.k_reject as *GcHeader, promote)
+		_gc_mark_obj(vm, ts.k_get as *GcHeader, promote)
+		_gc_mark_obj(vm, ts.k_set as *GcHeader, promote)
+		_gc_mark_obj(vm, ts.k_has as *GcHeader, promote)
+		_gc_mark_obj(vm, ts.k_deleteProperty as *GcHeader, promote)
+		_gc_mark_obj(vm, ts.k_getOwnPropDesc as *GcHeader, promote)
+		_gc_mark_obj(vm, ts.k_defineProperty as *GcHeader, promote)
 		for ti in 0 ..< 8 do
-			_gc_mark_obj(vm, ts.k_typeof[ti] as *GcHeader)
+			_gc_mark_obj(vm, ts.k_typeof[ti] as *GcHeader, promote)
 		end
 		for ri in 0 ..< 8 do
-			_gc_mark_obj(vm, ts.re_cache_pat[ri] as *GcHeader)
-			_gc_mark_obj(vm, ts.re_cache_flg[ri] as *GcHeader)
-			_gc_mark_obj(vm, ts.re_cache_data[ri])
+			_gc_mark_obj(vm, ts.re_cache_pat[ri] as *GcHeader, promote)
+			_gc_mark_obj(vm, ts.re_cache_flg[ri] as *GcHeader, promote)
+			_gc_mark_obj(vm, ts.re_cache_data[ri], promote)
 		end
 		if (ts.ascii_chars as u64) ~= 0 then
 			local ac = ts.ascii_chars
 			for i in 0 ..< 128 do
 				local h = ac[i] as *GcHeader
 				if (h as u64) ~= 0 and h.mark == GC_WHITE then
-					h.mark = GC_BLACK
+					_gc_mark_obj(vm, h, promote)
 				end
 			end
 		end
@@ -3869,10 +3940,10 @@ function _gc_mark_roots(vm: *VmState)
 			for i in 0 ..< (ts.timers_len as u64) do
 				local tm = &ts.timers[i]
 				if tm.active ~= 0 then
-					_gc_mark_val(vm, tm.callback)
+					_gc_mark_val(vm, tm.callback, promote)
 					if (tm.args as u64) ~= 0 then
 						for j in 0 ..< (tm.argc as u64) do
-							_gc_mark_val(vm, tm.args[j])
+							_gc_mark_val(vm, tm.args[j], promote)
 						end
 					end
 				end
@@ -3882,8 +3953,8 @@ function _gc_mark_roots(vm: *VmState)
 			for i in 0 ..< (ts.async_waiters_len as u64) do
 				local aw = &ts.async_waiters[i]
 				if aw.active ~= 0 then
-					_gc_mark_obj(vm, aw.promise as *GcHeader)
-					_gc_mark_val(vm, aw.resolve_fn)
+					_gc_mark_obj(vm, aw.promise as *GcHeader, promote)
+					_gc_mark_val(vm, aw.resolve_fn, promote)
 				end
 			end
 		end
@@ -3950,17 +4021,22 @@ function _gc_sweep_young_and_promote(vm: *VmState)
 				_gc_free_obj(vm, cur)
 			else
 				cur.mark = GC_WHITE
+				cur.flags = cur.flags & (~GC_FLAG_AGED)
 				prev = cur
 			end
 			cur = nx
 		end
 		return
 	end
-	// Generational path: free GC_WHITE young objects, promote live GC_BLACK survivors to gc_old_objects!
+	// Generational path: free GC_WHITE dead young objects; keep GC_SURV_BLACK young survivors
+	// (mark them aged for promotion next cycle); promote GC_BLACK/GC_REM survivors to gc_old_objects.
 	vm.gc_objects = 0 as *GcHeader
+	local young_head = 0 as *GcHeader
 	local old_head = ts_sw.gc_old_objects
 	local bytes_freed: u64 = 0
 	local fb_added: u64 = 0
+	local n_fb8: u64 = 0
+	local n_fb9: u64 = 0
 	// Batch the dominant 160B (ordinary JsObject) and 176B (inline JsEnv) size classes locally
 	// and splice them onto ts_sw.fastbins once at the end (safe even if raw_free/_gc_free_obj touch them).
 	local fb8_head: u64 = 0
@@ -4006,16 +4082,14 @@ function _gc_sweep_young_and_promote(vm: *VmState)
 						fb8_tail = blk as u64
 					end
 					fb8_head = blk as u64
-					bytes_freed += 160
-					fb_added += 160
+					n_fb8 += 1
 				elseif sz == 176 then
 					(cur as *u64)[0] = fb9_head
 					if fb9_head == 0 then
 						fb9_tail = blk as u64
 					end
 					fb9_head = blk as u64
-					bytes_freed += 176
-					fb_added += 176
+					n_fb9 += 1
 				elseif sz <= 256 then
 					local idx = ((sz - 32) >> 4) as u64
 					local pnext = cur as *u64
@@ -4029,13 +4103,26 @@ function _gc_sweep_young_and_promote(vm: *VmState)
 			else
 				_gc_free_obj(vm, cur)
 			end
+		elseif cur.mark == GC_SURV_BLACK then
+			cur.mark = GC_WHITE
+			cur.flags = cur.flags | GC_FLAG_AGED
+			// A young-aged string/symbol may be a weak shape/intern table key; it can die
+			// next minor GC, so force the weak-table sweep to run then.
+			if cur.kind == GC_STRING or cur.kind == GC_SYMBOL then
+				ts_sw.gc_young_interns = 1
+			end
+			cur.next = young_head
+			young_head = cur
 		else
 			cur.mark = GC_BLACK
+			cur.flags = cur.flags & (~GC_FLAG_AGED)
 			cur.next = old_head
 			old_head = cur
 		end
 		cur = nx
 	end
+	bytes_freed += n_fb8 * 160 + n_fb9 * 176
+	fb_added += n_fb8 * 160 + n_fb9 * 176
 	if fb8_head ~= 0 then
 		((fb8_tail + 16) as *u64)[0] = ts_sw.fastbins[8]
 		ts_sw.fastbins[8] = fb8_head
@@ -4054,6 +4141,7 @@ function _gc_sweep_young_and_promote(vm: *VmState)
 			vm.bytes_used = 0
 		end
 	end
+	vm.gc_objects = young_head
 	ts_sw.gc_old_objects = old_head
 end
 
@@ -4063,11 +4151,15 @@ function _gc_minor_budget(vm: *VmState): u64
 		return 262144 // 256 KiB nursery under --gc-verify for aggressive barrier stress testing
 	end
 	local b: u64 = 1572864 // 1.5 MiB default nursery
+	local cap: u64 = 3145728
+	if vm.bytes_used >= 16777216 then
+		cap = 4194304
+	end
 	local quarter = vm.bytes_used >> 2
 	if quarter > b then
 		b = quarter
-		if b > 3145728 then
-			b = 3145728 // cap nursery at 3 MiB to keep RSS tight
+		if b > cap then
+			b = cap // cap nursery to keep RSS tight
 		end
 	end
 	return b
@@ -4084,7 +4176,8 @@ function _gc_collect_minor(vm: *VmState)
 	ts.gc_gray_overflow = 0
 
 	// 1. Mark roots (old GC_BLACK/GC_REM objects are skipped in O(1)!)
-	_gc_mark_roots(vm)
+	// Survivor mode: brand-new young objects stay young for 1 cycle; aged ones promote.
+	_gc_mark_roots(vm, false)
 
 	// 1b. Mark keys of newly created ShapeDescs since last GC so minor GC never drops them
 	if (vm.shape_tbl as u64) ~= 0 and (vm.shape_tbl.descs as u64) ~= 0 then
@@ -4094,7 +4187,7 @@ function _gc_collect_minor(vm: *VmState)
 		if ts.gc_young_shapes < dlim then
 			local descs = tbl.descs
 			for si in (ts.gc_young_shapes as u64) ..< (dlim as u64) do
-				_gc_mark_val(vm, descs[si].key)
+				_gc_mark_val(vm, descs[si].key, true)
 			end
 		end
 		ts.gc_young_shapes = dlim
@@ -4164,8 +4257,8 @@ function _gc_collect_major(vm: *VmState)
 		end
 	end
 
-	// 1. Mark all roots
-	_gc_mark_roots(vm)
+	// 1. Mark all roots (major GC always promotes everything)
+	_gc_mark_roots(vm, true)
 
 	// 2. Drain gray worklist
 	_gc_drain_gray(vm)
