@@ -51,6 +51,7 @@ import "std/math/f16.asm" as mf16
 import "std/arch/cpu.asm" as cpu
 import "std/scan.asm" as scan
 import "std/regex.asm" as stdre
+import "std/hash/xxhash.asm" as xxh
 import "espresso/rt.asm" as rt
 import "espresso/core.asm" as core
 import "espresso/str.asm" as jstr
@@ -162,7 +163,6 @@ region rodata
 	emit lex.rodata
 	emit jstr.rodata
 	emit core.rodata
-	emit rt.rodata
 	emit stdre.rodata
 	emit scan.rodata
 	emit uprops.rodata
@@ -596,8 +596,10 @@ end
 	emit mem.text
 	emit mops.text
 	align 16
+	emit xxh.rodata
 	emit codec.rodata
 	align 16
+	emit xxh.text
 	emit codec.text
 	emit uprops.text
 	emit unorm.text

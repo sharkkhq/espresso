@@ -1,3 +1,28 @@
-# Espresso Sapphire package manifest
+# Espresso Sapphire v2 Project & Package Manifest
+
+[project]
+name = "espresso"
+targets = ["sysv_x64", "aapcs64"]
+opt = "max"
+
+[check]
+profile = "fast"
+failures_only = true
+
 [packages]
 espresso = "espresso"
+
+[bin.espresso]
+entry = "cli/espresso.asm"
+out = "build/espresso_x64"
+targets = "sysv_x64"
+
+[bin.espresso_a64]
+entry = "cli/espresso.asm"
+out = "build/espresso_a64"
+targets = "aapcs64"
+
+[bin.smoke_test]
+entry = "tests/smoke_test.asm"
+out = "build/smoke_test_x64"
+targets = "sysv_x64"

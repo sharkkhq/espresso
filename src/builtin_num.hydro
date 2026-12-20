@@ -1020,7 +1020,7 @@ function _math_atan2_bits(y: u64, x: u64): u64
 	return rt.f64_atan2(y, x)
 end
 
-// ECMA-262 Math.f16round(x) using std/math_f16.asm (exact RNE without double-rounding)
+// ECMA-262 Math.f16round(x) using std/math/f16.asm (exact RNE without double-rounding)
 function _math_f16round_bits(x: u64): u64
 	if _f64_is_nan(x) or _f64_is_zero(x) or not _f64_is_finite(x) then
 		return x
