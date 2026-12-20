@@ -96,6 +96,7 @@ const X_R14: u8 = 14
 const X_R15: u8 = 15
 
 // x86-64 condition codes
+const CC_O:  u8 = 0x0
 const CC_B:  u8 = 0x2
 const CC_AE: u8 = 0x3
 const CC_E:  u8 = 0x4
@@ -178,6 +179,16 @@ const IR_SLOT_INC_I32:    u8 = 34
 const IR_ARRAY_LEN:       u8 = 35
 const IR_ARRAY_ELEMS:     u8 = 36
 const IR_ARRAY_GET:       u8 = 37
+const IR_I32_ADD:         u8 = 38
+const IR_I32_SUB:         u8 = 39
+const IR_I32_BITAND:      u8 = 40
+const IR_I32_BITOR:       u8 = 41
+const IR_I32_BITXOR:      u8 = 42
+const IR_I32_SHL:         u8 = 43
+const IR_I32_SHR:         u8 = 44
+const IR_I32_USHR:        u8 = 45
+const IR_F64_TO_I32:      u8 = 46
+const IR_SLOT_ADD_I32:    u8 = 47
 const CMP_LT:  u8 = 0
 const CMP_LE:  u8 = 1
 const CMP_GT:  u8 = 2
@@ -510,6 +521,12 @@ function _mov_rr64(b: *T2Buf, dst: u8, src: u8)
 	_b2(b, 0x89, 0xC0 | ((src & 7) << 3) | (dst & 7))
 end
 
+function _mov_rr32(b: *T2Buf, dst: u8, src: u8)
+	if dst == src then return end
+	_rex(b, 0, src, 0, dst)
+	_b2(b, 0x89, 0xC0 | ((src & 7) << 3) | (dst & 7))
+end
+
 function _mov_ri32(b: *T2Buf, dst: u8, imm: u32)
 	if imm == 0 then
 		_rex(b, 0, dst, 0, dst)
@@ -595,6 +612,11 @@ function _alu_rr64(b: *T2Buf, op: u8, dst: u8, src: u8)
 	_b2(b, op, 0xC0 | ((src & 7) << 3) | (dst & 7))
 end
 
+function _alu_rr32(b: *T2Buf, op: u8, dst: u8, src: u8)
+	_rex(b, 0, src, 0, dst)
+	_b2(b, op, 0xC0 | ((src & 7) << 3) | (dst & 7))
+end
+
 function _alu_ri64(b: *T2Buf, ext: u8, dst: u8, imm: i32)
 	_rex_w(b, 0, 0, dst)
 	if imm >= -128 and imm <= 127 then
@@ -658,6 +680,11 @@ function _shift_ri64(b: *T2Buf, ext: u8, dst: u8, imm: u8)
 	_rex_w(b, 0, 0, dst)
 	_b2(b, 0xC1, 0xC0 | ((ext & 7) << 3) | (dst & 7))
 	_b1(b, imm)
+end
+
+function _shift_r32_cl(b: *T2Buf, ext: u8, dst: u8)
+	_rex(b, 0, 0, 0, dst)
+	_b2(b, 0xD3, 0xC0 | ((ext & 7) << 3) | (dst & 7))
 end
 
 function _dec_r32(b: *T2Buf, dst: u8)
@@ -733,6 +760,13 @@ function _cvtsi2sd_r32(b: *T2Buf, xmm: u8, r32: u8)
 	_rex(b, 0, xmm, 0, r32)
 	_b2(b, 0x0F, 0x2A)
 	_b1(b, 0xC0 | ((xmm & 7) << 3) | (r32 & 7))
+end
+
+function _cvttsd2si_r32(b: *T2Buf, r32: u8, xmm: u8)
+	_b1(b, 0xF2)
+	_rex(b, 0, r32, 0, xmm)
+	_b2(b, 0x0F, 0x2C)
+	_b1(b, 0xC0 | ((r32 & 7) << 3) | (xmm & 7))
 end
 
 function _movsd_rm(b: *T2Buf, xmm: u8, base: u8, disp: i32)
@@ -951,6 +985,26 @@ function _ir_as_f64(ir: *IrFunc, v: *AbsVal): u16
 		local nid = _ir_emit(ir, IR_UNBOX_F64, TY_F64, v.node, 0, 0)
 		_ir_cse_put(ir, CSE_UNBOX, v.node, 0, 0, nid)
 		return nid
+	end
+	ir.failed = 1
+	return 0
+end
+
+function _ir_as_i32(ir: *IrFunc, v: *AbsVal): u16
+	if v.ty == TY_I32 then
+		return v.node
+	end
+	if v.ty == TY_F64 then
+		return _ir_emit(ir, IR_F64_TO_I32, TY_I32, v.node, 0, 0)
+	end
+	if v.ty == TY_BOXED then
+		local src_n = &ir.nodes[v.node as u64]
+		if src_n.op == IR_BOXED_CONST and (src_n.imm64 & core.TAG_MASK) == core.TAG_INT32 then
+			return _ir_emit(ir, IR_I32_CONST, TY_I32, 0, 0, (src_n.imm64 & 0xFFFFFFFF) as u32)
+		end
+		local fnid = _ir_as_f64(ir, v)
+		if ir.failed ~= 0 then return 0 end
+		return _ir_emit(ir, IR_F64_TO_I32, TY_I32, fnid, 0, 0)
 	end
 	ir.failed = 1
 	return 0
@@ -1178,7 +1232,73 @@ function _t2_resolve_varic(ir: *IrFunc, cur_pr: *core.JsProto, cur_env: *core.Js
 	local key_str = key_val & core.PTR_MASK
 	local ic = &cur_pr.ic_slots[ic_idx as u64]
 	local s1 = ic.slots[1]
-	if s1 == 0xFFFF then return false end
+	if s1 == 0xFFFF then
+		// Fallback for unexecuted OP_GET_VAR sites (e.g. cold branch during Tier-1 warmup):
+		// resolve directly from live cur_env / vm.global_obj and emit the exact same hoisted guard.
+		if (cur_env as u64) == 0 then return false end
+		local snap_epoch = vm.timer_st.eval_var_epoch
+		local env = cur_env
+		for depth in 0 ..< 5 do
+			if (env as u64) == 0 then return false end
+			local is_global = (env == vm.global_env)
+			if (not is_global) and (env.with_obj as u64) ~= 0 then return false end
+			// Always check lexical env slots FIRST (including vm.global_env for top-level let/const/class!)
+			if (env.names as u64) ~= 0 and (env.slots as u64) ~= 0 then
+				for slot in 0 ..< (env.slot_count as u64) do
+					if (env.names[slot] as u64) == key_str then
+						if (env.slot_flags as u64) ~= 0 and (env.slot_flags[slot] & comp.BIND_INDIRECT) ~= 0 then
+							return false
+						end
+						local v = env.slots[slot]
+						if v == core.VAL_UNINIT or not core.val_is_obj(v) then return false end
+						if not _t2_proto_root_val(vm, ir.root_pr, v) then return false end
+						local g: IrGuard
+						smem.zero(&g as *u8, sizeof(IrGuard))
+						g.kind = GUARD_VAR_ENV
+						g.depth = depth as u8
+						g.is_inlined = is_inlined
+						g.slot = slot as u32
+						g.epoch = snap_epoch
+						g.obj_ptr = cur_env as u64
+						g.key_val = key_str
+						g.expected_val = v
+						if not _ir_add_guard(ir, &g) then return false end
+						out_val[0] = v
+						return true
+					end
+				end
+			end
+			if is_global then
+				local gobj = vm.global_obj
+				if (gobj as u64) == 0 or (gobj.props as u64) == 0 then return false end
+				for gslot in 0 ..< (gobj.prop_len as u64) do
+					local pe = &gobj.props[gslot]
+					if pe.key == key_val then
+						if (pe.attrs & (ATTR_GET_REJECT as u32)) ~= 0 then return false end
+						local v = pe.val
+						if not core.val_is_obj(v) then return false end
+						if not _t2_proto_root_val(vm, ir.root_pr, v) then return false end
+						local g: IrGuard
+						smem.zero(&g as *u8, sizeof(IrGuard))
+						g.kind = GUARD_VAR_GLOBAL
+						g.depth = depth as u8
+						g.is_inlined = is_inlined
+						g.slot = gslot as u32
+						g.epoch = snap_epoch
+						g.obj_ptr = cur_env as u64
+						g.key_val = key_val
+						g.expected_val = v
+						if not _ir_add_guard(ir, &g) then return false end
+						out_val[0] = v
+						return true
+					end
+				end
+				return false
+			end
+			env = env.parent
+		end
+		return false
+	end
 	local snap_epoch = ic.shapes[1]
 	if snap_epoch ~= vm.timer_st.eval_var_epoch then return false end
 
@@ -1649,6 +1769,7 @@ function _t2_handle_obj_def_prop_ic(ir: *IrFunc, cur_pr: *core.JsProto, kc: u32,
 	if ir.vobj_len >= IR_MAX_VOBJS then return false end
 	local old_vo = &ir.vobjs[ir.nodes[obj_v.node as u64].imm32 as u64]
 	local cur_shape = old_vo.shape_id
+	local key_val = cur_pr.consts[kc as u64]
 	local ic = &cur_pr.ic_slots[ic_idx as u64]
 	local matched_sl: u16 = 0xFFFF
 	for w in 0 ..< 4 do
@@ -1657,13 +1778,28 @@ function _t2_handle_obj_def_prop_ic(ir: *IrFunc, cur_pr: *core.JsProto, kc: u32,
 			break
 		end
 	end
-	if matched_sl < 0x8000 or matched_sl > 0x8007 then return false end
-	local fslot = (matched_sl & 7) as u32
-	if fslot ~= (old_vo.nfields as u32) or fslot >= 4 then return false end
-	local next_shape = ic.proto_val as u32
+	local fslot: u32 = 0
+	local next_shape: u32 = 0
+	if matched_sl >= 0x8000 and matched_sl <= 0x8007 then
+		fslot = (matched_sl & 7) as u32
+		if fslot ~= (old_vo.nfields as u32) or fslot >= 4 then return false end
+		next_shape = ic.proto_val as u32
+	elseif ic.shapes[0] == 0 and (old_vo.nfields as u32) < 4 then
+		// Cold (unexecuted) object-literal property site: compute inline shape transition directly
+		if not core.val_is_str(key_val) then return false end
+		local ks = core.val_as_str(key_val)
+		if (ks.gc.flags & core.STR_FLAG_INTERNED) == 0 or ks.len == 0 or (ks.data as u64) == 0 then return false end
+		local c0 = ks.data[0]
+		if c0 >= 48 and c0 <= 57 then return false end
+		if core.shape_find_slot(ir.vm, cur_shape, key_val) >= 0 then return false end
+		fslot = old_vo.nfields as u32
+		next_shape = core.shape_transition(ir.vm, cur_shape, key_val, core.ATTR_WEC)
+	else
+		return false
+	end
 	if next_shape == 0 or next_shape >= stbl.descs_cap then return false end
 	local sd = &stbl.descs[next_shape as u64]
-	if sd.is_inline == 0 or sd.parent_shape ~= cur_shape or (sd.slot as u32) ~= fslot or sd.key ~= cur_pr.consts[kc as u64] then
+	if sd.is_inline == 0 or sd.parent_shape ~= cur_shape or (sd.slot as u32) ~= fslot or sd.key ~= key_val then
 		return false
 	end
 
@@ -1883,9 +2019,10 @@ function _t2_translate_path(ir: *IrFunc, cur_pr: *core.JsProto, cur_env: *core.J
 				_ir_f64_const(ir, cv, &fv)
 				if not _ts_push(st, &fv) then return false end
 			elseif (cv & core.TAG_MASK) == core.TAG_INT32 then
-				local fv: AbsVal
-				_ir_f64_const(ir, _i32_to_f64_bits((cv & 0xFFFFFFFF) as i32), &fv)
-				if not _ts_push(st, &fv) then return false end
+				local nid = _ir_emit(ir, IR_I32_CONST, TY_I32, 0, 0, (cv & 0xFFFFFFFF) as u32)
+				local iv: AbsVal
+				iv.ty = TY_I32; iv._pad = 0; iv.node = nid; iv.shape = 0; iv.obj_ptr = 0
+				if not _ts_push(st, &iv) then return false end
 			else
 				local nid = _ir_emit64(ir, IR_BOXED_CONST, TY_BOXED, cv)
 				local bv: AbsVal
@@ -1923,30 +2060,87 @@ function _t2_translate_path(ir: *IrFunc, cur_pr: *core.JsProto, cur_env: *core.J
 			local rhs: AbsVal
 			local lhs: AbsVal
 			if not _ts_pop(st, &rhs) or not _ts_pop(st, &lhs) then return false end
-			local ln = _ir_as_f64(ir, &lhs)
-			local rn = _ir_as_f64(ir, &rhs)
+			if (op == comp.OP_ADD or op == comp.OP_SUB) and lhs.ty == TY_I32 and rhs.ty == TY_I32 then
+				local iop: u8 = IR_I32_ADD
+				if op == comp.OP_SUB then iop = IR_I32_SUB end
+				local nid = _ir_emit(ir, iop, TY_I32, lhs.node, rhs.node, 0)
+				local rv: AbsVal
+				rv.ty = TY_I32; rv._pad = 0; rv.node = nid; rv.shape = 0; rv.obj_ptr = 0
+				if not _ts_push(st, &rv) then return false end
+			else
+				local ln = _ir_as_f64(ir, &lhs)
+				local rn = _ir_as_f64(ir, &rhs)
+				if ir.failed ~= 0 then return false end
+				local iop: u8 = IR_F64_ADD
+				if op == comp.OP_SUB then iop = IR_F64_SUB
+				elseif op == comp.OP_MUL then iop = IR_F64_MUL
+				elseif op == comp.OP_DIV then iop = IR_F64_DIV end
+				local nid = _ir_emit(ir, iop, TY_F64, ln, rn, 0)
+				local rv: AbsVal
+				rv.ty = TY_F64; rv._pad = 0; rv.node = nid; rv.shape = 0; rv.obj_ptr = 0
+				if not _ts_push(st, &rv) then return false end
+			end
+			pc += 1
+		elseif op == comp.OP_BITAND or op == comp.OP_BITOR or op == comp.OP_BITXOR or op == comp.OP_SHL or op == comp.OP_SHR or op == comp.OP_USHR then
+			local rhs: AbsVal
+			local lhs: AbsVal
+			if not _ts_pop(st, &rhs) or not _ts_pop(st, &lhs) then return false end
+			local ln = _ir_as_i32(ir, &lhs)
+			local rn = _ir_as_i32(ir, &rhs)
 			if ir.failed ~= 0 then return false end
-			local iop: u8 = IR_F64_ADD
-			if op == comp.OP_SUB then iop = IR_F64_SUB
-			elseif op == comp.OP_MUL then iop = IR_F64_MUL
-			elseif op == comp.OP_DIV then iop = IR_F64_DIV end
-			local nid = _ir_emit(ir, iop, TY_F64, ln, rn, 0)
+			local iop: u8 = IR_I32_BITAND
+			if op == comp.OP_BITOR then iop = IR_I32_BITOR
+			elseif op == comp.OP_BITXOR then iop = IR_I32_BITXOR
+			elseif op == comp.OP_SHL then iop = IR_I32_SHL
+			elseif op == comp.OP_SHR then iop = IR_I32_SHR
+			elseif op == comp.OP_USHR then iop = IR_I32_USHR end
+			local nid = _ir_emit(ir, iop, TY_I32, ln, rn, 0)
 			local rv: AbsVal
-			rv.ty = TY_F64; rv._pad = 0; rv.node = nid; rv.shape = 0; rv.obj_ptr = 0
+			rv.ty = TY_I32; rv._pad = 0; rv.node = nid; rv.shape = 0; rv.obj_ptr = 0
 			if not _ts_push(st, &rv) then return false end
 			pc += 1
+		elseif op == comp.OP_INC_LOCAL or op == comp.OP_DEC_LOCAL then
+			local slot = _rd_u32(code, pc + 1)
+			if slot >= st.nloc or (st.init_mask & ((1 as u32) << slot)) == 0 then return false end
+			local delta: i32 = 1
+			if op == comp.OP_DEC_LOCAL then delta = -1 end
+			local lv = &st.loc[slot as u64]
+			if lv.ty == TY_I32 then
+				local cn = _ir_emit(ir, IR_I32_CONST, TY_I32, 0, 0, delta as u32)
+				local nid = _ir_emit(ir, IR_I32_ADD, TY_I32, lv.node, cn, 0)
+				if ir.failed ~= 0 then return false end
+				lv.node = nid
+			else
+				local ln = _ir_as_f64(ir, lv)
+				local cv: AbsVal
+				_ir_f64_const(ir, _i32_to_f64_bits(delta), &cv)
+				if ir.failed ~= 0 then return false end
+				local nid = _ir_emit(ir, IR_F64_ADD, TY_F64, ln, cv.node, 0)
+				lv.ty = TY_F64; lv._pad = 0; lv.node = nid; lv.shape = 0; lv.obj_ptr = 0
+			end
+			pc += 5
 		elseif op == comp.OP_ADD_LOCAL_I32 then
 			local slot = _rd_u32(code, pc + 1)
 			local imm = _rd_u32(code, pc + 5) as i32
 			if slot >= st.nloc or (st.init_mask & ((1 as u32) << slot)) == 0 then return false end
-			local ln = _ir_as_f64(ir, &st.loc[slot as u64])
-			local cv: AbsVal
-			_ir_f64_const(ir, _i32_to_f64_bits(imm), &cv)
-			if ir.failed ~= 0 then return false end
-			local nid = _ir_emit(ir, IR_F64_ADD, TY_F64, ln, cv.node, 0)
-			local rv: AbsVal
-			rv.ty = TY_F64; rv._pad = 0; rv.node = nid; rv.shape = 0; rv.obj_ptr = 0
-			if not _ts_push(st, &rv) then return false end
+			local lv = &st.loc[slot as u64]
+			if lv.ty == TY_I32 then
+				local cn = _ir_emit(ir, IR_I32_CONST, TY_I32, 0, 0, imm as u32)
+				local nid = _ir_emit(ir, IR_I32_ADD, TY_I32, lv.node, cn, 0)
+				if ir.failed ~= 0 then return false end
+				local rv: AbsVal
+				rv.ty = TY_I32; rv._pad = 0; rv.node = nid; rv.shape = 0; rv.obj_ptr = 0
+				if not _ts_push(st, &rv) then return false end
+			else
+				local ln = _ir_as_f64(ir, lv)
+				local cv: AbsVal
+				_ir_f64_const(ir, _i32_to_f64_bits(imm), &cv)
+				if ir.failed ~= 0 then return false end
+				local nid = _ir_emit(ir, IR_F64_ADD, TY_F64, ln, cv.node, 0)
+				local rv: AbsVal
+				rv.ty = TY_F64; rv._pad = 0; rv.node = nid; rv.shape = 0; rv.obj_ptr = 0
+				if not _ts_push(st, &rv) then return false end
+			end
 			pc += 9
 		elseif op == comp.OP_NEG then
 			local a: AbsVal
@@ -2405,6 +2599,12 @@ function _t2_translate_loop_body(ir: *IrFunc, cur_pr: *core.JsProto, cur_env: *c
 			_ir_emit(ir, IR_SLOT_INC_I32, TY_VOID, lc.slot_of_loc[slot as u64], 0, 0)
 			lc.cur_nid[slot as u64] = 0xFFFF
 			pc += 5
+		elseif op == comp.OP_DEC_LOCAL then
+			local slot = _rd_u32(code, pc + 1)
+			if slot >= st.nloc or (carried_mask & ((1 as u32) << slot)) == 0 or lc.slot_ty[slot as u64] ~= TY_I32 then return false end
+			_ir_emit(ir, IR_SLOT_ADD_I32, TY_VOID, lc.slot_of_loc[slot as u64], 0, (-1 as i32) as u32)
+			lc.cur_nid[slot as u64] = 0xFFFF
+			pc += 5
 		elseif op == comp.OP_THIS then
 			if not _ts_push(st, &st.this_val) then return false end
 			pc += 1
@@ -2465,18 +2665,76 @@ function _t2_translate_loop_body(ir: *IrFunc, cur_pr: *core.JsProto, cur_env: *c
 			local rhs: AbsVal
 			local lhs: AbsVal
 			if not _ts_pop(st, &rhs) or not _ts_pop(st, &lhs) then return false end
-			local ln = _ir_as_f64(ir, &lhs)
-			local rn = _ir_as_f64(ir, &rhs)
+			if (op == comp.OP_ADD or op == comp.OP_SUB) and lhs.ty == TY_I32 and rhs.ty == TY_I32 then
+				local iop: u8 = IR_I32_ADD
+				if op == comp.OP_SUB then iop = IR_I32_SUB end
+				local nid = _ir_emit(ir, iop, TY_I32, lhs.node, rhs.node, 0)
+				local rv: AbsVal
+				rv.ty = TY_I32; rv._pad = 0; rv.node = nid; rv.shape = 0; rv.obj_ptr = 0
+				if not _ts_push(st, &rv) then return false end
+			else
+				local ln = _ir_as_f64(ir, &lhs)
+				local rn = _ir_as_f64(ir, &rhs)
+				if ir.failed ~= 0 then return false end
+				local iop: u8 = IR_F64_ADD
+				if op == comp.OP_SUB then iop = IR_F64_SUB
+				elseif op == comp.OP_MUL then iop = IR_F64_MUL
+				elseif op == comp.OP_DIV then iop = IR_F64_DIV end
+				local nid = _ir_emit(ir, iop, TY_F64, ln, rn, 0)
+				local rv: AbsVal
+				rv.ty = TY_F64; rv._pad = 0; rv.node = nid; rv.shape = 0; rv.obj_ptr = 0
+				if not _ts_push(st, &rv) then return false end
+			end
+			pc += 1
+		elseif op == comp.OP_BITAND or op == comp.OP_BITOR or op == comp.OP_BITXOR or op == comp.OP_SHL or op == comp.OP_SHR or op == comp.OP_USHR then
+			local rhs: AbsVal
+			local lhs: AbsVal
+			if not _ts_pop(st, &rhs) or not _ts_pop(st, &lhs) then return false end
+			local ln = _ir_as_i32(ir, &lhs)
+			local rn = _ir_as_i32(ir, &rhs)
 			if ir.failed ~= 0 then return false end
-			local iop: u8 = IR_F64_ADD
-			if op == comp.OP_SUB then iop = IR_F64_SUB
-			elseif op == comp.OP_MUL then iop = IR_F64_MUL
-			elseif op == comp.OP_DIV then iop = IR_F64_DIV end
-			local nid = _ir_emit(ir, iop, TY_F64, ln, rn, 0)
+			local iop: u8 = IR_I32_BITAND
+			if op == comp.OP_BITOR then iop = IR_I32_BITOR
+			elseif op == comp.OP_BITXOR then iop = IR_I32_BITXOR
+			elseif op == comp.OP_SHL then iop = IR_I32_SHL
+			elseif op == comp.OP_SHR then iop = IR_I32_SHR
+			elseif op == comp.OP_USHR then iop = IR_I32_USHR end
+			local nid = _ir_emit(ir, iop, TY_I32, ln, rn, 0)
 			local rv: AbsVal
-			rv.ty = TY_F64; rv._pad = 0; rv.node = nid; rv.shape = 0; rv.obj_ptr = 0
+			rv.ty = TY_I32; rv._pad = 0; rv.node = nid; rv.shape = 0; rv.obj_ptr = 0
 			if not _ts_push(st, &rv) then return false end
 			pc += 1
+		elseif op == comp.OP_ADD_LOCAL_I32 then
+			local slot = _rd_u32(code, pc + 1)
+			local imm = _rd_u32(code, pc + 5) as i32
+			if slot >= st.nloc or (st.init_mask & ((1 as u32) << slot)) == 0 then return false end
+			local lv: AbsVal
+			if (carried_mask & ((1 as u32) << slot)) ~= 0 then
+				if lc.cur_nid[slot as u64] == 0xFFFF then
+					lc.cur_nid[slot as u64] = _ir_emit(ir, IR_SLOT_GET, lc.slot_ty[slot as u64], lc.slot_of_loc[slot as u64], 0, 0)
+				end
+				lv.ty = lc.slot_ty[slot as u64]; lv._pad = 0; lv.node = lc.cur_nid[slot as u64]; lv.shape = 0; lv.obj_ptr = 0
+			else
+				lv = st.loc[slot as u64]
+			end
+			if lv.ty == TY_I32 then
+				local cn = _ir_emit(ir, IR_I32_CONST, TY_I32, 0, 0, imm as u32)
+				local nid = _ir_emit(ir, IR_I32_ADD, TY_I32, lv.node, cn, 0)
+				if ir.failed ~= 0 then return false end
+				local rv: AbsVal
+				rv.ty = TY_I32; rv._pad = 0; rv.node = nid; rv.shape = 0; rv.obj_ptr = 0
+				if not _ts_push(st, &rv) then return false end
+			else
+				local ln = _ir_as_f64(ir, &lv)
+				local cv: AbsVal
+				_ir_f64_const(ir, _i32_to_f64_bits(imm), &cv)
+				if ir.failed ~= 0 then return false end
+				local nid = _ir_emit(ir, IR_F64_ADD, TY_F64, ln, cv.node, 0)
+				local rv: AbsVal
+				rv.ty = TY_F64; rv._pad = 0; rv.node = nid; rv.shape = 0; rv.obj_ptr = 0
+				if not _ts_push(st, &rv) then return false end
+			end
+			pc += 9
 		elseif op == comp.OP_NEG then
 			local a: AbsVal
 			if not _ts_pop(st, &a) then return false end
@@ -2702,9 +2960,9 @@ function _t2_licm(ir: *IrFunc, loop_hdr_idx: u32, loop_latch_idx: u32)
 	for k in 0 ..< (nlen as u64) do
 		local n = &tmp[k]
 		local op = n.op
-		if op == IR_GUARD_SHAPE or op == IR_LOAD_FIELD_RAW or op == IR_LOAD_FIELD_F64 or op == IR_UNBOX_F64 or op == IR_F64_NEG or op == IR_F64_SQRT or op == IR_F64_ABS or op == IR_RET_F64 or op == IR_RET_VOBJ or op == IR_RET_BOXED or op == IR_I32_TO_F64 or op == IR_BOXED_TRUTHY_JMP or op == IR_SLOT_GET or op == IR_SLOT_INC_I32 then
+		if op == IR_GUARD_SHAPE or op == IR_LOAD_FIELD_RAW or op == IR_LOAD_FIELD_F64 or op == IR_UNBOX_F64 or op == IR_F64_NEG or op == IR_F64_SQRT or op == IR_F64_ABS or op == IR_RET_F64 or op == IR_RET_VOBJ or op == IR_RET_BOXED or op == IR_I32_TO_F64 or op == IR_F64_TO_I32 or op == IR_BOXED_TRUTHY_JMP or op == IR_SLOT_GET or op == IR_SLOT_INC_I32 or op == IR_SLOT_ADD_I32 then
 			n.op1 = old_to_new[n.op1 as u64]
-		elseif op == IR_F64_ADD or op == IR_F64_SUB or op == IR_F64_MUL or op == IR_F64_DIV or op == IR_F64_MIN or op == IR_F64_MAX or op == IR_F64_CMP_JMP or op == IR_F64_CMP_BOOL or op == IR_I32_CMP_JMP or op == IR_SLOT_SET then
+		elseif op == IR_F64_ADD or op == IR_F64_SUB or op == IR_F64_MUL or op == IR_F64_DIV or op == IR_F64_MIN or op == IR_F64_MAX or op == IR_F64_CMP_JMP or op == IR_F64_CMP_BOOL or op == IR_I32_CMP_JMP or op == IR_SLOT_SET or (op >= IR_I32_ADD and op <= IR_I32_USHR) then
 			n.op1 = old_to_new[n.op1 as u64]
 			n.op2 = old_to_new[n.op2 as u64]
 		elseif op == IR_ARRAY_GET then
@@ -2799,9 +3057,9 @@ function _t2_mark_live(ir: *IrFunc, id: u16)
 	if (n.flags & 1) ~= 0 then return end
 	n.flags |= 1
 	local op = n.op
-	if op == IR_GUARD_SHAPE or op == IR_LOAD_FIELD_RAW or op == IR_LOAD_FIELD_F64 or op == IR_UNBOX_F64 or op == IR_F64_NEG or op == IR_F64_SQRT or op == IR_F64_ABS or op == IR_RET_F64 or op == IR_RET_BOXED or op == IR_I32_TO_F64 or op == IR_BOXED_TRUTHY_JMP or op == IR_SLOT_GET or op == IR_SLOT_INC_I32 then
+	if op == IR_GUARD_SHAPE or op == IR_LOAD_FIELD_RAW or op == IR_LOAD_FIELD_F64 or op == IR_UNBOX_F64 or op == IR_F64_NEG or op == IR_F64_SQRT or op == IR_F64_ABS or op == IR_RET_F64 or op == IR_RET_BOXED or op == IR_I32_TO_F64 or op == IR_F64_TO_I32 or op == IR_BOXED_TRUTHY_JMP or op == IR_SLOT_GET or op == IR_SLOT_INC_I32 or op == IR_SLOT_ADD_I32 then
 		_t2_mark_live(ir, n.op1)
-	elseif op == IR_F64_ADD or op == IR_F64_SUB or op == IR_F64_MUL or op == IR_F64_DIV or op == IR_F64_MIN or op == IR_F64_MAX or op == IR_F64_CMP_JMP or op == IR_F64_CMP_BOOL or op == IR_I32_CMP_JMP or op == IR_SLOT_SET then
+	elseif op == IR_F64_ADD or op == IR_F64_SUB or op == IR_F64_MUL or op == IR_F64_DIV or op == IR_F64_MIN or op == IR_F64_MAX or op == IR_F64_CMP_JMP or op == IR_F64_CMP_BOOL or op == IR_I32_CMP_JMP or op == IR_SLOT_SET or (op >= IR_I32_ADD and op <= IR_I32_USHR) then
 		_t2_mark_live(ir, n.op1)
 		_t2_mark_live(ir, n.op2)
 	elseif op == IR_ARRAY_GET then
@@ -2829,7 +3087,7 @@ function _t2_regalloc(ir: *IrFunc)
 	// 1. DCE: mark roots (side-effecting guards, control flow, slot writes, returns)
 	for i in 0 ..< (nlen as u64) do
 		local op = ir.nodes[i].op
-		if op == IR_GUARD_SHAPE or op == IR_UNBOX_F64 or op == IR_LOAD_FIELD_F64 or op == IR_F64_CMP_JMP or op == IR_I32_CMP_JMP or op == IR_BOXED_TRUTHY_JMP or op == IR_LABEL or op == IR_JMP or op == IR_DEOPT or op == IR_SLOT_SET or op == IR_SLOT_INC_I32 or op == IR_ARRAY_GET or op == IR_RET_F64 or op == IR_RET_VOBJ or op == IR_RET_BOXED then
+		if op == IR_GUARD_SHAPE or op == IR_UNBOX_F64 or op == IR_LOAD_FIELD_F64 or op == IR_F64_CMP_JMP or op == IR_I32_CMP_JMP or op == IR_BOXED_TRUTHY_JMP or op == IR_LABEL or op == IR_JMP or op == IR_DEOPT or op == IR_SLOT_SET or op == IR_SLOT_INC_I32 or op == IR_SLOT_ADD_I32 or op == IR_I32_ADD or op == IR_I32_SUB or op == IR_I32_USHR or op == IR_F64_TO_I32 or op == IR_ARRAY_GET or op == IR_RET_F64 or op == IR_RET_VOBJ or op == IR_RET_BOXED then
 			_t2_mark_live(ir, i as u16)
 		end
 	end
@@ -2844,9 +3102,9 @@ function _t2_regalloc(ir: *IrFunc)
 		local op = n.op
 		if op == IR_LABEL and n.imm32 < 64 then
 			lbl_def[n.imm32 as u64] = i as u32
-		elseif op == IR_GUARD_SHAPE or op == IR_LOAD_FIELD_RAW or op == IR_LOAD_FIELD_F64 or op == IR_UNBOX_F64 or op == IR_F64_NEG or op == IR_F64_SQRT or op == IR_F64_ABS or op == IR_RET_F64 or op == IR_RET_BOXED or op == IR_I32_TO_F64 or op == IR_BOXED_TRUTHY_JMP or op == IR_SLOT_GET or op == IR_SLOT_INC_I32 then
+		elseif op == IR_GUARD_SHAPE or op == IR_LOAD_FIELD_RAW or op == IR_LOAD_FIELD_F64 or op == IR_UNBOX_F64 or op == IR_F64_NEG or op == IR_F64_SQRT or op == IR_F64_ABS or op == IR_RET_F64 or op == IR_RET_BOXED or op == IR_I32_TO_F64 or op == IR_F64_TO_I32 or op == IR_BOXED_TRUTHY_JMP or op == IR_SLOT_GET or op == IR_SLOT_INC_I32 or op == IR_SLOT_ADD_I32 then
 			if idx > ir.last_use[n.op1 as u64] then ir.last_use[n.op1 as u64] = idx end
-		elseif op == IR_F64_ADD or op == IR_F64_SUB or op == IR_F64_MUL or op == IR_F64_DIV or op == IR_F64_MIN or op == IR_F64_MAX or op == IR_F64_CMP_JMP or op == IR_F64_CMP_BOOL or op == IR_I32_CMP_JMP or op == IR_SLOT_SET then
+		elseif op == IR_F64_ADD or op == IR_F64_SUB or op == IR_F64_MUL or op == IR_F64_DIV or op == IR_F64_MIN or op == IR_F64_MAX or op == IR_F64_CMP_JMP or op == IR_F64_CMP_BOOL or op == IR_I32_CMP_JMP or op == IR_SLOT_SET or (op >= IR_I32_ADD and op <= IR_I32_USHR) then
 			if idx > ir.last_use[n.op1 as u64] then ir.last_use[n.op1 as u64] = idx end
 			if idx > ir.last_use[n.op2 as u64] then ir.last_use[n.op2 as u64] = idx end
 		elseif op == IR_ARRAY_GET then
@@ -2926,10 +3184,18 @@ function _t2_regalloc(ir: *IrFunc)
 			end
 		elseif n.ty == TY_OBJ or n.ty == TY_BOXED or n.ty == TY_I32 then
 			local chosen: i32 = -1
-			for r in 0 ..< 6 do
-				if gpr_owner[r] < 0 then
-					chosen = r as i32
-					break
+			if n.op >= IR_I32_ADD and n.op <= IR_I32_USHR and n.op1 ~= n.op2 then
+				local r1 = ir.reg_of[n.op1 as u64]
+				if r1 >= 0 and ir.last_use[n.op1 as u64] == cur then
+					chosen = r1 as i32
+				end
+			end
+			if chosen < 0 then
+				for r in 0 ..< 6 do
+					if gpr_owner[r] < 0 then
+						chosen = r as i32
+						break
+					end
 				end
 			end
 			if chosen >= 0 then
@@ -3056,6 +3322,8 @@ function _emit_hoisted_guards(b: *T2Buf, ir: *IrFunc)
 			_jcc_fix(b, CC_NE, T2_FIX_DEOPT)
 		elseif g.kind == GUARD_VAR_ENV or g.kind == GUARD_VAR_GLOBAL then
 			_mov_rm64(b, X_RDX, X_RBX, VM_TIMER_ST)
+			_test_rr64(b, X_RDX, X_RDX)
+			_jcc_fix(b, CC_E, T2_FIX_DEOPT)
 			_cmp_mi32(b, X_RDX, TS_EVAL_VAR_EPOCH, g.epoch as i32)
 			_jcc_fix(b, CC_NE, T2_FIX_DEOPT)
 			if g.is_inlined ~= 0 then
@@ -3415,6 +3683,58 @@ function _emit_f64_binop(b: *T2Buf, ir: *IrFunc, i: u16, n: *IrNode)
 	end
 end
 
+function _emit_i32_binop(b: *T2Buf, ir: *IrFunc, i: u16, n: *IrNode)
+	local lr = _load_gpr(b, ir, X_RAX, n.op1)
+	local rr = _load_gpr(b, ir, X_RDX, n.op2)
+	local dr = ir.reg_of[i as u64]
+	local dst: u8 = X_RAX
+	if dr >= 0 then dst = _gpr_phys(dr) end
+	local op = n.op
+	if op == IR_I32_SHL or op == IR_I32_SHR or op == IR_I32_USHR then
+		_mov_rr32(b, X_RCX, rr)
+		_mov_rr32(b, dst, lr)
+		local ext: u8 = 4 // SHL
+		if op == IR_I32_SHR then ext = 7 // SAR
+		elseif op == IR_I32_USHR then ext = 5 end // SHR
+		_shift_r32_cl(b, ext, dst)
+		if op == IR_I32_USHR then
+			_test_rr32(b, dst, dst)
+			_jcc_fix(b, CC_S, T2_FIX_DEOPT)
+		end
+	elseif op == IR_I32_SUB then
+		if dst == lr then
+			_alu_rr32(b, 0x29, dst, rr)
+		elseif dst == rr then
+			_mov_rr32(b, X_RCX, rr)
+			_mov_rr32(b, dst, lr)
+			_alu_rr32(b, 0x29, dst, X_RCX)
+		else
+			_mov_rr32(b, dst, lr)
+			_alu_rr32(b, 0x29, dst, rr)
+		end
+		_jcc_fix(b, CC_O, T2_FIX_DEOPT)
+	else
+		local alu_op: u8 = 0x01 // ADD
+		if op == IR_I32_BITAND then alu_op = 0x21
+		elseif op == IR_I32_BITOR then alu_op = 0x09
+		elseif op == IR_I32_BITXOR then alu_op = 0x31 end
+		if dst == lr then
+			_alu_rr32(b, alu_op, dst, rr)
+		elseif dst == rr then
+			_alu_rr32(b, alu_op, dst, lr)
+		else
+			_mov_rr32(b, dst, lr)
+			_alu_rr32(b, alu_op, dst, rr)
+		end
+		if op == IR_I32_ADD then
+			_jcc_fix(b, CC_O, T2_FIX_DEOPT)
+		end
+	end
+	if dr < 0 then
+		_store_gpr(b, ir, i, dst)
+	end
+end
+
 function _t2_emit_code(b: *T2Buf, ir: *IrFunc): bool
 	local lbl_off: [64]u32
 	for li in 0 ..< 64 do lbl_off[li] = 0xFFFFFFFF end
@@ -3568,6 +3888,14 @@ function _t2_emit_code(b: *T2Buf, ir: *IrFunc): bool
 			if ir.reg_of[idx] >= 0 then dst = ir.reg_of[idx] as u8 end
 			_cvtsi2sd_r32(b, dst, sr)
 			if ir.reg_of[idx] < 0 then _store_xmm(b, ir, i, dst) end
+		elseif op == IR_F64_TO_I32 then
+			local sx = _load_xmm(b, ir, 14, n.op1)
+			_cvttsd2si_r32(b, X_RAX, sx)
+			_alu_ri32(b, 7, X_RAX, -2147483648)
+			_jcc_fix(b, CC_E, T2_FIX_DEOPT)
+			_store_gpr(b, ir, i, X_RAX)
+		elseif op >= IR_I32_ADD and op <= IR_I32_USHR then
+			_emit_i32_binop(b, ir, i, n)
 		elseif op == IR_I32_CMP_JMP then
 			local lr = _load_gpr(b, ir, X_RAX, n.op1)
 			local rr = _load_gpr(b, ir, X_RCX, n.op2)
@@ -3607,7 +3935,14 @@ function _t2_emit_code(b: *T2Buf, ir: *IrFunc): bool
 		elseif op == IR_SLOT_INC_I32 then
 			local sr = _load_gpr(b, ir, X_RAX, n.op1)
 			_alu_ri32(b, 0, sr, 1)
-			_jcc_fix(b, 0, T2_FIX_DEOPT) // CC_O (signed overflow at INT32_MAX -> deopt to f64!)
+			_jcc_fix(b, CC_O, T2_FIX_DEOPT) // CC_O (signed overflow at INT32_MAX -> deopt to f64!)
+			if ir.reg_of[n.op1 as u64] < 0 then
+				_store_gpr(b, ir, n.op1, sr)
+			end
+		elseif op == IR_SLOT_ADD_I32 then
+			local sr = _load_gpr(b, ir, X_RAX, n.op1)
+			_alu_ri32(b, 0, sr, n.imm32 as i32)
+			_jcc_fix(b, CC_O, T2_FIX_DEOPT)
 			if ir.reg_of[n.op1 as u64] < 0 then
 				_store_gpr(b, ir, n.op1, sr)
 			end
