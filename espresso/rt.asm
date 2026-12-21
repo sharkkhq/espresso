@@ -7,6 +7,7 @@
 module_version 1, 0, 0
 
 import "std/math/f64_bits.asm" as f64b
+import "std/atomic.asm" as atm
 
 // hydro: function call1(fn_ptr: u64, a: u64): u64
 // hydro: function call2(fn_ptr: u64, a: u64, b: u64): u64
@@ -233,126 +234,29 @@ alias f64_tanh         = f64b.tanh
 alias f64_cbrt         = f64b.cbrt
 alias f64_hypot        = f64b.hypot
 
-contract atomic_load_u8
-	inputs    abi.arg0
-	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
-	stack_net 0
-end
-contract atomic_load_u16
-	inputs    abi.arg0
-	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
-	stack_net 0
-end
-contract atomic_load_u32
-	inputs    abi.arg0
-	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
-	stack_net 0
-end
-contract atomic_load_u64
-	inputs    abi.arg0
-	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
-	stack_net 0
-end
-contract atomic_store_u8
-	inputs    abi.arg0, abi.arg1
-	outputs   none
-	clobbers  abi.volatile_gp, flags
-	stack_net 0
-end
-contract atomic_store_u16
-	inputs    abi.arg0, abi.arg1
-	outputs   none
-	clobbers  abi.volatile_gp, flags
-	stack_net 0
-end
-contract atomic_store_u32
-	inputs    abi.arg0, abi.arg1
-	outputs   none
-	clobbers  abi.volatile_gp, flags
-	stack_net 0
-end
-contract atomic_store_u64
-	inputs    abi.arg0, abi.arg1
-	outputs   none
-	clobbers  abi.volatile_gp, flags
-	stack_net 0
-end
-contract atomic_xchg_u8
-	inputs    abi.arg0, abi.arg1
-	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
-	stack_net 0
-end
-contract atomic_xchg_u16
-	inputs    abi.arg0, abi.arg1
-	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
-	stack_net 0
-end
-contract atomic_xchg_u32
-	inputs    abi.arg0, abi.arg1
-	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
-	stack_net 0
-end
-contract atomic_xchg_u64
-	inputs    abi.arg0, abi.arg1
-	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
-	stack_net 0
-end
-contract atomic_cas_u8
-	inputs    abi.arg0, abi.arg1, abi.arg2
-	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
-	stack_net 0
-end
-contract atomic_cas_u16
-	inputs    abi.arg0, abi.arg1, abi.arg2
-	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
-	stack_net 0
-end
-contract atomic_cas_u32
-	inputs    abi.arg0, abi.arg1, abi.arg2
-	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
-	stack_net 0
-end
-contract atomic_cas_u64
-	inputs    abi.arg0, abi.arg1, abi.arg2
-	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
-	stack_net 0
-end
-contract atomic_add_u8
-	inputs    abi.arg0, abi.arg1
-	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
-	stack_net 0
-end
-contract atomic_add_u16
-	inputs    abi.arg0, abi.arg1
-	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
-	stack_net 0
-end
-contract atomic_add_u32
-	inputs    abi.arg0, abi.arg1
-	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
-	stack_net 0
-end
-contract atomic_add_u64
-	inputs    abi.arg0, abi.arg1
-	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
-	stack_net 0
-end
+// Zero-byte aliases to Sapphire std/atomic.asm (Layer 1 6-ABI seq-cst atomics)
+alias atomic_load_u8   = atm.load_seq_cst_u8
+alias atomic_load_u16  = atm.load_seq_cst_u16
+alias atomic_load_u32  = atm.load_seq_cst_u32
+alias atomic_load_u64  = atm.load_seq_cst_u64
+alias atomic_store_u8  = atm.store_seq_cst_u8
+alias atomic_store_u16 = atm.store_seq_cst_u16
+alias atomic_store_u32 = atm.store_seq_cst_u32
+alias atomic_store_u64 = atm.store_seq_cst_u64
+alias atomic_xchg_u8   = atm.exchange_u8
+alias atomic_xchg_u16  = atm.exchange_u16
+alias atomic_xchg_u32  = atm.exchange_u32
+alias atomic_xchg_u64  = atm.exchange_u64
+alias atomic_cas_u8    = atm.compare_exchange_u8
+alias atomic_cas_u16   = atm.compare_exchange_u16
+alias atomic_cas_u32   = atm.compare_exchange_u32
+alias atomic_cas_u64   = atm.compare_exchange_u64
+alias atomic_add_u8    = atm.fetch_add_u8
+alias atomic_add_u16   = atm.fetch_add_u16
+alias atomic_add_u32   = atm.fetch_add_u32
+alias atomic_add_u64   = atm.fetch_add_u64
+alias atomic_pause     = atm.spin_hint
+
 contract atomic_rmw_u8
 	inputs    abi.arg0, abi.arg1, abi.arg2
 	outputs   abi.ret0
@@ -374,12 +278,6 @@ end
 contract atomic_rmw_u64
 	inputs    abi.arg0, abi.arg1, abi.arg2
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
-	stack_net 0
-end
-contract atomic_pause
-	inputs    none
-	outputs   none
 	clobbers  abi.volatile_gp, flags
 	stack_net 0
 end
@@ -593,582 +491,66 @@ call_simd_eq:
 		ret
 	end
 
-// ---- Dual-Arch Freestanding Seq-Cst Hardware Atomics ----
-
-align 4
-atomic_load_u8:
-	do
-		let p @ abi.arg0
-		if_arch x86
-			movzx eax, byte [@p]
-		elseif_arch aarch64
-			ldarb w0, [x0]
-		end
-		ret
-	end
-
-align 4
-atomic_load_u16:
-	do
-		let p @ abi.arg0
-		if_arch x86
-			movzx eax, word [@p]
-		elseif_arch aarch64
-			ldarh w0, [x0]
-		end
-		ret
-	end
-
-align 4
-atomic_load_u32:
-	do
-		let p @ abi.arg0
-		if_arch x86
-			mov eax, dword [@p]
-		elseif_arch aarch64
-			ldar w0, [x0]
-		end
-		ret
-	end
-
-align 4
-atomic_load_u64:
-	do
-		let p @ abi.arg0
-		if_arch x86
-			mov rax, qword [@p]
-		elseif_arch aarch64
-			ldar x0, [x0]
-		end
-		ret
-	end
-
-align 4
-atomic_store_u8:
-	do
-		let p @ abi.arg0, v @ abi.arg1
-		if_arch x86
-			mov rax, @v
-			xchg byte [@p], al
-		elseif_arch aarch64
-			stlrb w1, [x0]
-		end
-		ret
-	end
-
-align 4
-atomic_store_u16:
-	do
-		let p @ abi.arg0, v @ abi.arg1
-		if_arch x86
-			mov rax, @v
-			xchg word [@p], ax
-		elseif_arch aarch64
-			stlrh w1, [x0]
-		end
-		ret
-	end
-
-align 4
-atomic_store_u32:
-	do
-		let p @ abi.arg0, v @ abi.arg1
-		if_arch x86
-			mov rax, @v
-			xchg dword [@p], eax
-		elseif_arch aarch64
-			stlr w1, [x0]
-		end
-		ret
-	end
-
-align 4
-atomic_store_u64:
-	do
-		let p @ abi.arg0, v @ abi.arg1
-		if_arch x86
-			mov rax, @v
-			xchg qword [@p], rax
-		elseif_arch aarch64
-			stlr x1, [x0]
-		end
-		ret
-	end
-
-align 4
-atomic_xchg_u8:
-	do
-		let p @ abi.arg0, v @ abi.arg1
-		if_arch x86
-			mov rax, @v
-			xchg byte [@p], al
-			movzx eax, al
-		elseif_arch aarch64
-		.xchg8:
-			ldaxrb w9, [x0]
-			stlxrb w10, w1, [x0]
-			cbnz w10, .xchg8
-			mov w0, w9
-		end
-		ret
-	end
-
-align 4
-atomic_xchg_u16:
-	do
-		let p @ abi.arg0, v @ abi.arg1
-		if_arch x86
-			mov rax, @v
-			xchg word [@p], ax
-			movzx eax, ax
-		elseif_arch aarch64
-		.xchg16:
-			ldaxrh w9, [x0]
-			stlxrh w10, w1, [x0]
-			cbnz w10, .xchg16
-			mov w0, w9
-		end
-		ret
-	end
-
-align 4
-atomic_xchg_u32:
-	do
-		let p @ abi.arg0, v @ abi.arg1
-		if_arch x86
-			mov rax, @v
-			xchg dword [@p], eax
-		elseif_arch aarch64
-		.xchg32:
-			ldaxr w9, [x0]
-			stlxr w10, w1, [x0]
-			cbnz w10, .xchg32
-			mov w0, w9
-		end
-		ret
-	end
-
-align 4
-atomic_xchg_u64:
-	do
-		let p @ abi.arg0, v @ abi.arg1
-		if_arch x86
-			mov rax, @v
-			xchg qword [@p], rax
-		elseif_arch aarch64
-		.xchg64:
-			ldaxr x9, [x0]
-			stlxr w10, x1, [x0]
-			cbnz w10, .xchg64
-			mov x0, x9
-		end
-		ret
-	end
-
-align 4
-atomic_cas_u8:
-	do
-		let p @ abi.arg0, exp @ abi.arg1, des @ abi.arg2
-		if_arch x86
-			mov rax, @exp
-			mov r10, @des
-			lock cmpxchg byte [@p], r10b
-			movzx eax, al
-		elseif_arch aarch64
-			and w1, w1, #0xFF
-		.cas8:
-			ldaxrb w9, [x0]
-			cmp w9, w1
-			b.ne .cas8_fail
-			stlxrb w10, w2, [x0]
-			cbnz w10, .cas8
-			mov w0, w9
-			ret
-		.cas8_fail:
-			clrex
-			mov w0, w9
-		end
-		ret
-	end
-
-align 4
-atomic_cas_u16:
-	do
-		let p @ abi.arg0, exp @ abi.arg1, des @ abi.arg2
-		if_arch x86
-			mov rax, @exp
-			mov r10, @des
-			lock cmpxchg word [@p], r10w
-			movzx eax, ax
-		elseif_arch aarch64
-			and w1, w1, #0xFFFF
-		.cas16:
-			ldaxrh w9, [x0]
-			cmp w9, w1
-			b.ne .cas16_fail
-			stlxrh w10, w2, [x0]
-			cbnz w10, .cas16
-			mov w0, w9
-			ret
-		.cas16_fail:
-			clrex
-			mov w0, w9
-		end
-		ret
-	end
-
-align 4
-atomic_cas_u32:
-	do
-		let p @ abi.arg0, exp @ abi.arg1, des @ abi.arg2, t0 @ abi.t0
-		if_arch x86
-			mov eax, @exp:32
-			mov @t0:32, @des:32
-			lock cmpxchg dword [@p], @t0:32
-		elseif_arch aarch64
-		.cas32:
-			ldaxr w9, [x0]
-			cmp w9, w1
-			b.ne .cas32_fail
-			stlxr w10, w2, [x0]
-			cbnz w10, .cas32
-			mov w0, w9
-			ret
-		.cas32_fail:
-			clrex
-			mov w0, w9
-		end
-		ret
-	end
-
-align 4
-atomic_cas_u64:
-	do
-		let p @ abi.arg0, exp @ abi.arg1, des @ abi.arg2, t0 @ abi.t0
-		if_arch x86
-			mov rax, @exp
-			mov @t0, @des
-			lock cmpxchg qword [@p], @t0
-		elseif_arch aarch64
-		.cas64:
-			ldaxr x9, [x0]
-			cmp x9, x1
-			b.ne .cas64_fail
-			stlxr w10, x2, [x0]
-			cbnz w10, .cas64
-			mov x0, x9
-			ret
-		.cas64_fail:
-			clrex
-			mov x0, x9
-		end
-		ret
-	end
-
-align 4
-atomic_add_u8:
-	do
-		let p @ abi.arg0, v @ abi.arg1
-		if_arch x86
-			mov rax, @v
-			lock xadd byte [@p], al
-			movzx eax, al
-		elseif_arch aarch64
-		.add8:
-			ldaxrb w9, [x0]
-			add w11, w9, w1
-			stlxrb w10, w11, [x0]
-			cbnz w10, .add8
-			mov w0, w9
-		end
-		ret
-	end
-
-align 4
-atomic_add_u16:
-	do
-		let p @ abi.arg0, v @ abi.arg1
-		if_arch x86
-			mov rax, @v
-			lock xadd word [@p], ax
-			movzx eax, ax
-		elseif_arch aarch64
-		.add16:
-			ldaxrh w9, [x0]
-			add w11, w9, w1
-			stlxrh w10, w11, [x0]
-			cbnz w10, .add16
-			mov w0, w9
-		end
-		ret
-	end
-
-align 4
-atomic_add_u32:
-	do
-		let p @ abi.arg0, v @ abi.arg1
-		if_arch x86
-			mov eax, @v:32
-			lock xadd dword [@p], eax
-		elseif_arch aarch64
-		.add32:
-			ldaxr w9, [x0]
-			add w11, w9, w1
-			stlxr w10, w11, [x0]
-			cbnz w10, .add32
-			mov w0, w9
-		end
-		ret
-	end
-
-align 4
-atomic_add_u64:
-	do
-		let p @ abi.arg0, v @ abi.arg1
-		if_arch x86
-			mov rax, @v
-			lock xadd qword [@p], rax
-		elseif_arch aarch64
-		.add64:
-			ldaxr x9, [x0]
-			add x11, x9, x1
-			stlxr w10, x11, [x0]
-			cbnz w10, .add64
-			mov x0, x9
-		end
-		ret
-	end
-
+// ---- Portable Atomic RMW Dispatchers -> std/atomic.asm ----
 // op: 0=sub, 1=and, 2=or, 3=xor
+
 align 4
 atomic_rmw_u8:
 	do
-		let p @ abi.arg0, v @ abi.arg1, op @ abi.arg2
-		if_arch x86
-			movzx eax, byte [@p]
-		.rmw8:
-			mov r10, rax
-			cmp @op, 0
-			je .rmw8_sub
-			cmp @op, 1
-			je .rmw8_and
-			cmp @op, 2
-			je .rmw8_or
-			xor r10, @v
-			jmp .rmw8_cas
-		.rmw8_sub:
-			sub r10, @v
-			jmp .rmw8_cas
-		.rmw8_and:
-			and r10, @v
-			jmp .rmw8_cas
-		.rmw8_or:
-			or r10, @v
-		.rmw8_cas:
-			lock cmpxchg byte [@p], r10b
-			jne .rmw8
-			movzx eax, al
-		elseif_arch aarch64
-		.rmw8:
-			ldaxrb w9, [x0]
-			cmp x2, 0
-			b.eq .rmw8_sub
-			cmp x2, 1
-			b.eq .rmw8_and
-			cmp x2, 2
-			b.eq .rmw8_or
-			eor w11, w9, w1
-			b .rmw8_st
-		.rmw8_sub:
-			sub w11, w9, w1
-			b .rmw8_st
-		.rmw8_and:
-			and w11, w9, w1
-			b .rmw8_st
-		.rmw8_or:
-			orr w11, w9, w1
-		.rmw8_st:
-			stlxrb w10, w11, [x0]
-			cbnz w10, .rmw8
-			mov w0, w9
+		let op @ abi.arg2
+		if op == 0 then
+			tail_invoke atm.fetch_sub_u8
+		elseif op == 1 then
+			tail_invoke atm.fetch_and_u8
+		elseif op == 2 then
+			tail_invoke atm.fetch_or_u8
 		end
-		ret
+		tail_invoke atm.fetch_xor_u8
 	end
 
 align 4
 atomic_rmw_u16:
 	do
-		let p @ abi.arg0, v @ abi.arg1, op @ abi.arg2
-		if_arch x86
-			movzx eax, word [@p]
-		.rmw16:
-			mov r10, rax
-			cmp @op, 0
-			je .rmw16_sub
-			cmp @op, 1
-			je .rmw16_and
-			cmp @op, 2
-			je .rmw16_or
-			xor r10, @v
-			jmp .rmw16_cas
-		.rmw16_sub:
-			sub r10, @v
-			jmp .rmw16_cas
-		.rmw16_and:
-			and r10, @v
-			jmp .rmw16_cas
-		.rmw16_or:
-			or r10, @v
-		.rmw16_cas:
-			lock cmpxchg word [@p], r10w
-			jne .rmw16
-			movzx eax, ax
-		elseif_arch aarch64
-		.rmw16:
-			ldaxrh w9, [x0]
-			cmp x2, 0
-			b.eq .rmw16_sub
-			cmp x2, 1
-			b.eq .rmw16_and
-			cmp x2, 2
-			b.eq .rmw16_or
-			eor w11, w9, w1
-			b .rmw16_st
-		.rmw16_sub:
-			sub w11, w9, w1
-			b .rmw16_st
-		.rmw16_and:
-			and w11, w9, w1
-			b .rmw16_st
-		.rmw16_or:
-			orr w11, w9, w1
-		.rmw16_st:
-			stlxrh w10, w11, [x0]
-			cbnz w10, .rmw16
-			mov w0, w9
+		let op @ abi.arg2
+		if op == 0 then
+			tail_invoke atm.fetch_sub_u16
+		elseif op == 1 then
+			tail_invoke atm.fetch_and_u16
+		elseif op == 2 then
+			tail_invoke atm.fetch_or_u16
 		end
-		ret
+		tail_invoke atm.fetch_xor_u16
 	end
 
 align 4
 atomic_rmw_u32:
 	do
-		let p @ abi.arg0, v @ abi.arg1, op @ abi.arg2, t0 @ abi.t0
-		if_arch x86
-			mov eax, dword [@p]
-		.rmw32:
-			mov @t0:32, eax
-			cmp @op, 0
-			je .rmw32_sub
-			cmp @op, 1
-			je .rmw32_and
-			cmp @op, 2
-			je .rmw32_or
-			xor @t0:32, @v:32
-			jmp .rmw32_cas
-		.rmw32_sub:
-			sub @t0:32, @v:32
-			jmp .rmw32_cas
-		.rmw32_and:
-			and @t0:32, @v:32
-			jmp .rmw32_cas
-		.rmw32_or:
-			or @t0:32, @v:32
-		.rmw32_cas:
-			lock cmpxchg dword [@p], @t0:32
-			jne .rmw32
-		elseif_arch aarch64
-		.rmw32:
-			ldaxr w9, [x0]
-			cmp x2, 0
-			b.eq .rmw32_sub
-			cmp x2, 1
-			b.eq .rmw32_and
-			cmp x2, 2
-			b.eq .rmw32_or
-			eor w11, w9, w1
-			b .rmw32_st
-		.rmw32_sub:
-			sub w11, w9, w1
-			b .rmw32_st
-		.rmw32_and:
-			and w11, w9, w1
-			b .rmw32_st
-		.rmw32_or:
-			orr w11, w9, w1
-		.rmw32_st:
-			stlxr w10, w11, [x0]
-			cbnz w10, .rmw32
-			mov w0, w9
+		let op @ abi.arg2
+		if op == 0 then
+			tail_invoke atm.fetch_sub_u32
+		elseif op == 1 then
+			tail_invoke atm.fetch_and_u32
+		elseif op == 2 then
+			tail_invoke atm.fetch_or_u32
 		end
-		ret
+		tail_invoke atm.fetch_xor_u32
 	end
 
 align 4
 atomic_rmw_u64:
 	do
-		let p @ abi.arg0, v @ abi.arg1, op @ abi.arg2, t0 @ abi.t0
-		if_arch x86
-			mov rax, qword [@p]
-		.rmw64:
-			mov @t0, rax
-			cmp @op, 0
-			je .rmw64_sub
-			cmp @op, 1
-			je .rmw64_and
-			cmp @op, 2
-			je .rmw64_or
-			xor @t0, @v
-			jmp .rmw64_cas
-		.rmw64_sub:
-			sub @t0, @v
-			jmp .rmw64_cas
-		.rmw64_and:
-			and @t0, @v
-			jmp .rmw64_cas
-		.rmw64_or:
-			or @t0, @v
-		.rmw64_cas:
-			lock cmpxchg qword [@p], @t0
-			jne .rmw64
-		elseif_arch aarch64
-		.rmw64:
-			ldaxr x9, [x0]
-			cmp x2, 0
-			b.eq .rmw64_sub
-			cmp x2, 1
-			b.eq .rmw64_and
-			cmp x2, 2
-			b.eq .rmw64_or
-			eor x11, x9, x1
-			b .rmw64_st
-		.rmw64_sub:
-			sub x11, x9, x1
-			b .rmw64_st
-		.rmw64_and:
-			and x11, x9, x1
-			b .rmw64_st
-		.rmw64_or:
-			orr x11, x9, x1
-		.rmw64_st:
-			stlxr w10, x11, [x0]
-			cbnz w10, .rmw64
-			mov x0, x9
+		let op @ abi.arg2
+		if op == 0 then
+			tail_invoke atm.fetch_sub_u64
+		elseif op == 1 then
+			tail_invoke atm.fetch_and_u64
+		elseif op == 2 then
+			tail_invoke atm.fetch_or_u64
 		end
-		ret
+		tail_invoke atm.fetch_xor_u64
 	end
 
-align 4
-atomic_pause:
-	do
-		if_arch x86
-			pause
-		elseif_arch aarch64
-			yield
-		end
-		ret
-	end
-
+emit atm.text
 emit f64b.text
 
 end

@@ -1,7 +1,7 @@
 # Espresso — Cross-Platform, OS-Agnostic ECMAScript Runtime in Sapphire & Hydro
 
-SAPPHIRE     ?= $(HOME)/Projects/sapphire/sapphire
-HYDRO        ?= $(HOME)/Projects/sapphire/hydro
+SAPPHIRE     ?= $(HOME)/Sharkk/sapphire/sapphire
+HYDRO        ?= $(HOME)/Sharkk/sapphire/hydro
 SAPPHIRE_OPT ?= --opt max --prune
 BUILD_DIR    ?= build
 QEMU_A64     ?= qemu-aarch64
@@ -49,7 +49,7 @@ ESPRESSO_ASM := \
 	espresso/jit_t2.asm \
 	espresso/jit.asm
 
-ESPRESSO_DEPS := espresso/lib.asm espresso/rt.asm espresso/vm_fast.asm espresso/jit_tramp.asm espresso/uprops.asm espresso/unorm.asm espresso/intl_data.asm $(ESPRESSO_ASM)
+ESPRESSO_DEPS := espresso/lib.asm espresso/rt.asm espresso/vm_fast.asm espresso/jit_tramp.asm espresso/intl_data.asm $(ESPRESSO_ASM)
 
 .PHONY: all hydro cli check test test-m0 test-m0-arm64 test-conformance test-conformance-arm64 bench bench-ecosystem bench-ecosystem-arm64 exe clean
 
@@ -63,7 +63,7 @@ hydro: $(ESPRESSO_ASM) tests/m0_core_test.asm cli/agent_host.asm
 espresso/core.asm: src/core.hydro espresso/rt.asm $(HYDRO)
 	$(HYDRO) compile -t portable $< -o $@
 
-espresso/str.asm: src/str.hydro espresso/core.asm espresso/unorm.asm $(HYDRO)
+espresso/str.asm: src/str.hydro espresso/core.asm $(HYDRO)
 	$(HYDRO) compile -t portable $< -o $@
 
 espresso/bigint.asm: src/bigint.hydro espresso/core.asm $(HYDRO)
@@ -75,7 +75,7 @@ espresso/lexer.asm: src/lexer.hydro espresso/core.asm espresso/str.asm $(HYDRO)
 espresso/parser.asm: src/parser.hydro espresso/core.asm espresso/lexer.asm $(HYDRO)
 	$(HYDRO) compile -t portable $< -o $@
 
-espresso/regex.asm: src/regex.hydro espresso/core.asm espresso/str.asm espresso/uprops.asm $(HYDRO)
+espresso/regex.asm: src/regex.hydro espresso/core.asm espresso/str.asm $(HYDRO)
 	$(HYDRO) compile -t portable $< -o $@
 
 espresso/date.asm: src/date.hydro espresso/core.asm espresso/str.asm $(HYDRO)

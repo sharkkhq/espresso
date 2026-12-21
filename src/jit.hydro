@@ -9530,7 +9530,7 @@ function _compile_nat_stub_x64(vm: *core.VmState, argc: u32): (u64, u64)
 	if (jb.cold_patches as u64) ~= 0 then core.raw_free(vm, jb.cold_patches as *u8) end
 	local rx_u64, map_sz = rt.call3_ret2(jt.publish_jit_fn, jt.jit_ctx, jb.code as u64, jb.len as u64)
 	core.raw_free(vm, jb.code)
-	if rx_u64 == 0 or map_sz == 0 then return 0, 0 end
+	if rx_u64 == 0 then return 0, 0 end
 	return rx_u64, map_sz
 end
 
@@ -9542,7 +9542,7 @@ function _get_or_compile_nat_stub_x64(vm: *core.VmState, argc: u32): u64
 	local existing = jt.nat_stubs[idx]
 	if (existing as u64) ~= 0 then return existing as u64 end
 	local rx_u64, map_sz = _compile_nat_stub_x64(vm, argc)
-	if rx_u64 == 0 or map_sz == 0 then return 0 end
+	if rx_u64 == 0 then return 0 end
 	jt.nat_stubs[idx] = rx_u64 as *u8
 	jt.nat_stub_sz[idx] = map_sz
 	return rx_u64
@@ -13036,7 +13036,7 @@ function _try_compile_pure_self_x64(vm: *core.VmState, pr: *core.JsProto): bool
 	local jt = vm.jit as *JitState
 	local rx_u64, map_sz = rt.call3_ret2(jt.publish_jit_fn, jt.jit_ctx, jb.code as u64, jb.len as u64)
 	core.raw_free(vm, jb.code)
-	if rx_u64 == 0 or map_sz == 0 then
+	if rx_u64 == 0 then
 		return false
 	end
 
@@ -21567,7 +21567,7 @@ export function jit_compile_x64(vm: *core.VmState, pr: *core.JsProto): bool
 	// Publish RW code buffer -> Strict-W^X RX mapping via host callback!
 	local rx_u64, map_sz = rt.call3_ret2(jt.publish_jit_fn, jt.jit_ctx, jb.code as u64, jb.len as u64)
 	core.raw_free(vm, jb.code)
-	if rx_u64 == 0 or map_sz == 0 then
+	if rx_u64 == 0 then
 		core.raw_free(vm, osr_tbl as *u8)
 		return false
 	end
@@ -29445,7 +29445,7 @@ function _try_compile_pure_self_a64(vm: *core.VmState, pr: *core.JsProto): bool
 	local jt = vm.jit as *JitState
 	local rx_u64, map_sz = rt.call3_ret2(jt.publish_jit_fn, jt.jit_ctx, jb.code as u64, jb.len as u64)
 	core.raw_free(vm, jb.code)
-	if rx_u64 == 0 or map_sz == 0 then
+	if rx_u64 == 0 then
 		return false
 	end
 
@@ -31588,7 +31588,7 @@ export function jit_compile_a64(vm: *core.VmState, pr: *core.JsProto): bool
 	// Publish RW code buffer -> Strict-W^X RX mapping via host callback!
 	local rx_u64, map_sz = rt.call3_ret2(jt.publish_jit_fn, jt.jit_ctx, jb.code as u64, jb.len as u64)
 	core.raw_free(vm, jb.code)
-	if rx_u64 == 0 or map_sz == 0 then
+	if rx_u64 == 0 then
 		core.raw_free(vm, osr_tbl as *u8)
 		return false
 	end

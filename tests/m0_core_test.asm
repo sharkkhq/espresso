@@ -25,21 +25,21 @@ region text
 // @hydro-local run_m0_tests extra_seg *u8 m0_core_test.hydro 14 0 0 8 8 3
 // @hydro-local run_m0_tests extra_size u64 m0_core_test.hydro 14 0 0 16 8 3
 // @hydro-local run_m0_tests alloc_cb u64 m0_core_test.hydro 14 1 4 0 8 7
-// @hydro-local run_m0_tests rc i32 m0_core_test.hydro 16 0 0 24 4 2
+// @hydro-local run_m0_tests rc i32 m0_core_test.hydro 16 1 1 0 4 6
 // @hydro-local run_m0_tests bad1 u64 m0_core_test.hydro 23 1 1 0 8 6
 // @hydro-local run_m0_tests bad2 u64 m0_core_test.hydro 27 1 1 0 8 6
 // @hydro-local run_m0_tests bad3 u64 m0_core_test.hydro 31 1 1 0 8 6
 // @hydro-local run_m0_tests nz u64 m0_core_test.hydro 36 1 1 0 8 6
 // @hydro-local run_m0_tests pz u64 m0_core_test.hydro 40 1 1 0 8 6
 // @hydro-local run_m0_tests smi u64 m0_core_test.hydro 45 1 1 0 8 6
-// @hydro-local run_m0_tests mark u32 m0_core_test.hydro 58 0 0 32 4 2
+// @hydro-local run_m0_tests mark u32 m0_core_test.hydro 58 0 0 24 4 2
 // @hydro-local run_m0_tests s1 *core.JsString m0_core_test.hydro 59 1 3 0 8 6
 // @hydro-local run_m0_tests s2 *core.JsString m0_core_test.hydro 60 1 1 0 8 6
-// @hydro-local run_m0_tests utf8_e [2]u8 m0_core_test.hydro 67 0 0 40 2 2
+// @hydro-local run_m0_tests utf8_e [2]u8 m0_core_test.hydro 67 0 0 32 2 2
 // @hydro-local run_m0_tests se *core.JsString m0_core_test.hydro 70 1 1 0 8 6
-// @hydro-local run_m0_tests utf8_em [4]u8 m0_core_test.hydro 79 0 0 48 4 2
+// @hydro-local run_m0_tests utf8_em [4]u8 m0_core_test.hydro 79 0 0 40 4 2
 // @hydro-local run_m0_tests sem *core.JsString m0_core_test.hydro 84 1 1 0 8 6
-// @hydro-local run_m0_tests before_used u64 m0_core_test.hydro 93 0 0 56 8 2
+// @hydro-local run_m0_tests before_used u64 m0_core_test.hydro 93 0 0 48 8 2
 // @hydro-local run_m0_tests i u64 m0_core_test.hydro 94 1 1 0 8 4
 // @hydro-local run_m0_tests tmp *core.JsString m0_core_test.hydro 95 1 2 0 8 6
 // @hydro-local run_m0_tests s3 *core.JsString m0_core_test.hydro 105 1 1 0 8 6
@@ -61,7 +61,7 @@ run_m0_tests:
 		elseif_arch aarch64
 			mov @t0, x4
 		end
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, l2: u64, l3: u64, l5: u64, l12: u64, l15: u64, l17: u64, l19: u64), align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, l2: u64, l3: u64, l12: u64, l15: u64, l17: u64, l19: u64), align 16
 			r_s4 := t0
 			r_s0 := a0
 			r_s1 := a1
@@ -74,9 +74,9 @@ run_m0_tests:
 			invoke core.core_init
 			t0 := r0
 			t0 = sext32(t0)
-			mem64[stack + frame.l5] = t0
+			r_s1 := t0
 			// @loc m0_core_test.hydro:17
-			if t0 ~= 0 then
+			if r_s1 ~= 0 then
 				// @loc m0_core_test.hydro:18
 				r0 = 1
 				goto .L0
@@ -610,20 +610,21 @@ _hstr_388:
 	byte "hello", 0
 end
 // @hydro-provenance v1
-// @hydro-tool ver=0.1.0 commit=dev blake3=e704382df72e62efd6e573efeba5455a8dc8b244fb94ae854d05b5a91a1e6a95 target=portable
-// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=8dd11ec540f0b6d9c95329f24bd31f2ebecc14f6cd374495880a442773c9c17b
-// @hydro-input kind=asm path=espresso/rt.asm ver=1.0.0 blake3=4cb2daf54910da1d82d51051be60308a6ecb4d26b35881802cbb6eb1b49e1abb
+// @hydro-tool ver=0.1.0 commit=dev blake3=3a58ef24e544f816dcc339a577226d3e2e6fd3e21d197f2b8363e88d816966e7 target=portable
+// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=8ff56b4f3fa9fa2d09ba8ad08daf737de8baddc80b12e8ef7f51b454b983bf69
+// @hydro-input kind=asm path=espresso/rt.asm ver=1.0.0 blake3=691d24b4b5d4fde237258e71c6d78f69272a2b9c79c1d9018561f97dc9ecf671
 // @hydro-input kind=hydro path=m0_core_test.hydro ver=1.0.0 blake3=22d933c76db485de2d4f14aa95bc25ff64b5f45e4382b0eab3a04f6489c96287
-// @hydro-input kind=asm path=std/arch/cpu.asm ver=1.0.0 blake3=e2f96b74f91092632d74929a7c6d37362a1155814cb44423aa49f5048cf792e6
+// @hydro-input kind=asm path=std/arch/cpu.asm ver=1.0.0 blake3=711d68858fc723053fc0b9b9aebff073a81d779bde75819981264e9e84dc57d7
 // @hydro-input kind=asm path=std/arch/dispatch.asm ver=1.0.0 blake3=5e52c40841a74fa719575362e7a5bc8205b16be1238c0efce8a1d330a09fdf62
+// @hydro-input kind=asm path=std/atomic.asm ver=1.0.0 blake3=32230b72f648b0296a7d48170198cae5680eb94bb2bbd0ad0035318f22ec920d
 // @hydro-input kind=asm path=std/hash/xxhash.asm ver=1.0.0 blake3=11f48fdc91dac6d193e7054631e299fb627aca1e9dfc3ec5518f49bb3ac1a315
-// @hydro-input kind=asm path=std/math/f64_bits.asm ver=1.0.0 blake3=68906101a9837d13835a955c0d5c460b5a3500f70147502cb0dc6879bec129ad
-// @hydro-input kind=asm path=std/math/float64.asm ver=1.0.0 blake3=49fa3d7bd6488ed9df8b2ce6c99968c867ccd0e7420eacc17045f9cabb08ba54
+// @hydro-input kind=asm path=std/math/f64_bits.asm ver=1.0.0 blake3=075415dd388caa00f0dc0f200b48f6faa99294a3422b8007877319cef464099d
+// @hydro-input kind=asm path=std/math/float64.asm ver=1.0.0 blake3=157362031564c263410e824d49d6a0f003ee96688811a618846200cf83c8debf
 // @hydro-input kind=asm path=std/mem.asm ver=1.0.0 blake3=fd1f6813a4ebc53f61a3d3b344443c6f9a4699fafd712cd1757ffbb641b735e3
-// @hydro-input kind=asm path=std/mem_simd.asm ver=1.0.0 blake3=5a82bf84b14c900aecec743e46b8a9cf58a0318cb3b6fdd513a0432d87a2f337
+// @hydro-input kind=asm path=std/mem_simd.asm ver=1.0.0 blake3=2106466fe1f81f4e590e7d8aef63834a4ce2239f931fb3f0ee6bd8d456ae5976
 // @hydro-input kind=asm path=std/regex.asm ver=1.0.0 blake3=bcfbbb23012f1802b65fa3a9d975bea9787c0b59ae1338b73d6e30eb6ac46fb5
 // @hydro-input kind=asm path=std/regex/compile.asm ver=1.0.0 blake3=eb613e62f11cd2051781dc0fd2807a5b610c04981a6cb8c988a3b7d1c8f6afb3
 // @hydro-input kind=asm path=std/regex/exec.asm ver=1.0.0 blake3=317e4d0684e1a86ed48adcd79cfbf625b57425a67ce48d2b0b687d80fb2337f3
 // @hydro-input kind=asm path=std/regex/types.asm ver=1.0.0 blake3=d6045fdf649b9569ea6f1241a94c81b5b508e318a9a3d6c3841afba7e558bf75
-// @hydro-input kind=asm path=std/scan.asm ver=1.0.0 blake3=d0f8a949371ca8801df1ef57c83b6909804bb6a20af8ff8fbd45a0f0cc568267
+// @hydro-input kind=asm path=std/scan.asm ver=1.0.0 blake3=d0e5036b765aad2a6d67d99221813a36ceb1e6c11c07b70ca31f8ef6f4810624
 // @hydro-provenance-end

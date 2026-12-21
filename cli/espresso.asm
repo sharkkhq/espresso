@@ -13,6 +13,7 @@ import "std/os/io.asm" as osio
 import "std/os/time.asm" as ostime
 import "std/os/fs.asm" as osfs
 import "std/os/vm.asm" as osvm
+import "std/alloc/jit_slab.asm" as jslab
 import "std/atomic.asm" as atom
 import "std/os/sync.asm" as sync
 import "std/os/thread.asm" as thread
@@ -25,11 +26,7 @@ STDIN_FD        = 0
 STDOUT_FD       = 1
 STDERR_FD       = 2
 INIT_HEAP_BYTES = 1048576  // 1 MiB initial arena (grows dynamically via osvm.alloc_rw!)
-JIT_SLAB_SIZE   = 65536    // 64 KiB shared RX JIT slab
-JIT_SLAB_LIMIT  = 32768    // pack functions <= 32 KiB into slabs
 JIT_SLAB_MAX    = 128      // static slab table entries (covers 8 MiB of packed code)
-JIT_SLAB_ENTRY  = 24       // { base: u64, used: u64, live_cnt: u64 }
-JIT_SLAB_BYTES  = 3072     // JIT_SLAB_MAX * JIT_SLAB_ENTRY
 
 org host.ORG_BASE
 
@@ -44,20 +41,6 @@ contract host_alloc_pages
 end
 
 contract host_free_pages
-	inputs    abi.arg0, abi.arg1, abi.arg2
-	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
-	stack_net 0
-end
-
-contract host_publish_jit
-	inputs    abi.arg0, abi.arg1, abi.arg2
-	outputs   abi.ret0, abi.ret1
-	clobbers  abi.volatile_gp, flags
-	stack_net 0
-end
-
-contract host_free_jit
 	inputs    abi.arg0, abi.arg1, abi.arg2
 	outputs   abi.ret0
 	clobbers  abi.volatile_gp, flags
@@ -179,263 +162,6 @@ host_free_pages:
 			a0 := a1
 			a1 := a2
 			invoke osvm.free
-		end
-		ret
-	end
-
-// Strict-W^X JIT publish hook: (ctx, src, len) -> (rx_ptr, mapped_sz)
-align 4
-if_abi linux
-host_publish_jit:
-	do
-		let src @ abi.s0, len @ abi.s1, alen @ abi.s2
-		let slot @ abi.s3, dst @ abi.s4
-		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2
-		let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(msz: u64), align 16
-			src := a1
-			len := a2
-			if src == 0 then
-				r0 = 0
-				r1 = 0
-				goto .done
-			end
-			if len == 0 then
-				r0 = 0
-				r1 = 0
-				goto .done
-			end
-			movi @t0, JIT_SLAB_LIMIT
-			if len >u t0 then
-				goto .standalone
-			end
-			alen := len
-			alen += 15
-			alen &= -16
-			// Fast path: bump-allocate from active slab if it fits
-			addr @t0, g_jit_cur_slot
-			slot = mem64[t0]
-			if slot == 0 then
-				goto .find_slot
-			end
-			t0 = mem64[slot]
-			if t0 == 0 then
-				goto .find_slot
-			end
-			t1 = mem64[slot + 8]
-			t1 += alen
-			movi @t0, JIT_SLAB_SIZE
-			if t1 >u t0 then
-				goto .find_slot
-			end
-			goto .use_slot
-		.find_slot:
-			addr @t0, g_jit_slabs
-			slot = t0
-			movi @t1, JIT_SLAB_BYTES
-			t1 += t0
-		.scan_slots:
-			if slot >=u t1 then
-				goto .standalone
-			end
-			t0 = mem64[slot]
-			if t0 == 0 then
-				goto .alloc_slab
-			end
-			slot += JIT_SLAB_ENTRY
-			goto .scan_slots
-		.alloc_slab:
-			movi @a0, JIT_SLAB_SIZE
-			invoke osvm.jit_alloc
-			t0 := r0
-			if t0 == 0 then
-				goto .standalone
-			end
-			mem64[slot] = t0
-			t0 = 0
-			mem64[slot + 8] = t0
-			mem64[slot + 16] = t0
-			addr @t0, g_jit_cur_slot
-			mem64[t0] = slot
-		.use_slot:
-			dst = mem64[slot]
-			t0 = mem64[slot + 8]
-			dst += t0
-			a0 = mem64[slot]
-			movi @a1, JIT_SLAB_SIZE
-			a2 = 0
-			invoke osvm.jit_write_begin
-			if r0 <s 0 then
-				goto .slab_fail
-			end
-			a0 := dst
-			a1 := src
-			a2 := len
-			invoke mem.copy
-			a0 = mem64[slot]
-			movi @a1, JIT_SLAB_SIZE
-			a2 = 0
-			invoke osvm.jit_seal
-			if r0 <s 0 then
-				goto .slab_fail
-			end
-			t0 = mem64[slot + 8]
-			t0 += alen
-			mem64[slot + 8] = t0
-			t0 = mem64[slot + 16]
-			t0 += 1
-			mem64[slot + 16] = t0
-			r0 := dst
-			r1 := alen
-			goto .done
-		.slab_fail:
-			t0 = mem64[slot + 16]
-			if t0 ~= 0 then
-				a0 = mem64[slot]
-				movi @a1, JIT_SLAB_SIZE
-				a2 = 0
-				invoke osvm.jit_seal
-				r0 = 0
-				r1 = 0
-				goto .done
-			end
-			a0 = mem64[slot]
-			movi @a1, JIT_SLAB_SIZE
-			invoke osvm.jit_free
-			t0 = 0
-			mem64[slot] = t0
-			mem64[slot + 8] = t0
-			mem64[slot + 16] = t0
-			addr @t0, g_jit_cur_slot
-			t1 = mem64[t0]
-			if t1 == slot then
-				t1 = 0
-				mem64[t0] = t1
-			end
-			r0 = 0
-			r1 = 0
-			goto .done
-		.standalone:
-			t0 := len
-			t0 += 4095
-			t0 &= -4096
-			mem64[stack + frame.msz] = t0
-			a0 := t0
-			invoke osvm.jit_alloc
-			dst := r0
-			if dst == 0 then
-				r0 = 0
-				r1 = 0
-				goto .done
-			end
-			a0 := dst
-			a1 = mem64[stack + frame.msz]
-			a2 = 0
-			invoke osvm.jit_write_begin
-			if r0 <s 0 then
-				goto .standalone_fail
-			end
-			a0 := dst
-			a1 := src
-			a2 := len
-			invoke mem.copy
-			a0 := dst
-			a1 = mem64[stack + frame.msz]
-			a2 = 0
-			invoke osvm.jit_seal
-			if r0 <s 0 then
-				goto .standalone_fail
-			end
-			r0 := dst
-			r1 = mem64[stack + frame.msz]
-			goto .done
-		.standalone_fail:
-			a0 := dst
-			a1 = mem64[stack + frame.msz]
-			invoke osvm.jit_free
-			r0 = 0
-			r1 = 0
-		.done:
-		end
-		ret
-	end
-else
-host_publish_jit:
-	do
-		let r0 @ abi.ret0, r1 @ abi.ret1
-		r0 = 0
-		r1 = 0
-		ret
-	end
-end
-
-align 4
-host_free_jit:
-	do
-		let rx @ abi.s0, msz @ abi.s1, slot @ abi.s2, endp @ abi.s3
-		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2
-		let r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, align 16
-			rx := a1
-			msz := a2
-			if rx == 0 then
-				r0 = 0
-				goto .done
-			end
-			if msz == 0 then
-				r0 = 0
-				goto .done
-			end
-			addr @t0, g_jit_slabs
-			slot = t0
-			movi @t1, JIT_SLAB_BYTES
-			t1 += t0
-			endp = t1
-		.scan_slabs:
-			if slot >=u endp then
-				goto .standalone_free
-			end
-			t0 = mem64[slot]
-			if t0 ~= 0 then
-				t1 = rx
-				t1 -= t0
-				movi @a0, JIT_SLAB_SIZE
-				if t1 <u a0 then
-					t0 = mem64[slot + 16]
-					if t0 == 0 then
-						r0 = 0
-						goto .done
-					end
-					t0 -= 1
-					mem64[slot + 16] = t0
-					if t0 ~= 0 then
-						r0 = 0
-						goto .done
-					end
-					a0 = mem64[slot]
-					movi @a1, JIT_SLAB_SIZE
-					invoke osvm.jit_free
-					t0 = 0
-					mem64[slot] = t0
-					mem64[slot + 8] = t0
-					mem64[slot + 16] = t0
-					addr @t0, g_jit_cur_slot
-					t1 = mem64[t0]
-					if t1 == slot then
-						t1 = 0
-						mem64[t0] = t1
-					end
-					r0 = 0
-					goto .done
-				end
-			end
-			slot += JIT_SLAB_ENTRY
-			goto .scan_slabs
-		.standalone_free:
-			a0 := rx
-			a1 := msz
-			invoke osvm.jit_free
-		.done:
 		end
 		ret
 	end
@@ -1098,10 +824,15 @@ main:
 
 			t0 = mem64[stack + frame.no_jit]
 			if t0 == 0 then
-				addr @a0, cli_vm
-				addr @a1, host_publish_jit
-				addr @a2, host_free_jit
+				addr @a0, g_jit_pool
+				addr @a1, g_jit_slabs
+				movi @a2, JIT_SLAB_MAX
 				a3 = 0
+				invoke jslab.init
+				addr @a0, cli_vm
+				addr @a1, jslab.publish
+				addr @a2, jslab.free
+				addr @a3, g_jit_pool
 				invoke espresso.espresso_enable_jit
 			end
 
@@ -1274,11 +1005,11 @@ emit osio.text
 emit osfs.text
 emit osvm.text
 emit osvm.text_jit
+emit jslab.text
 emit ostime.text
 emit osrand.text
 emit sync.text
 emit thread.text
-emit atom.text
 
 align 8
 s_flag_ver:    byte "--version", 0
@@ -1310,8 +1041,8 @@ emit host.footer
 
 region bss, nobits
 	align 16
-	g_jit_slabs:    reserve u8[JIT_SLAB_BYTES]
-	g_jit_cur_slot: reserve u64
+	g_jit_pool:   reserve u8[jslab.JitSlabPool.SIZE]
+	g_jit_slabs:  reserve u8[jslab.JitSlab.SIZE * JIT_SLAB_MAX]
 	cli_vm:       reserve u8[espresso.ESPRESSO_VM_SIZE]
 	cli_host_fns: reserve u8[aghost.CliHostFns.SIZE]
 	err_buf:      reserve u8[512]

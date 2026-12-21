@@ -6113,7 +6113,7 @@ export function core_get_re_cfg(vm: *VmState): *u8
 end
 
 export function core_register_jit_regex(vm: *VmState, rx_ptr: u64, map_sz: u64)
-	if rx_ptr == 0 or map_sz == 0 then return end
+	if rx_ptr == 0 then return end
 	local ts = vm.timer_st
 	if (ts as u64) == 0 then return end
 	if ts.jit_regex_len >= ts.jit_regex_cap then
@@ -6158,7 +6158,7 @@ export function core_inc_shared_ab(vm: *VmState)
 end
 
 export function core_retire_jit_code(vm: *VmState, rx_ptr: *u8, map_sz: u64)
-	if (rx_ptr as u64) == 0 or map_sz == 0 then return end
+	if (rx_ptr as u64) == 0 then return end
 	local ts = vm.timer_st
 	if (ts as u64) == 0 then return end
 	if ts.jit_retired_len >= ts.jit_retired_cap then
@@ -6189,7 +6189,7 @@ export function core_sweep_retired_jit(vm: *VmState)
 		for i in 0 ..< (ts.jit_retired_len as u64) do
 			local rx = ts.jit_retired[i * 2]
 			local sz = ts.jit_retired[i * 2 + 1]
-			if rx ~= 0 and sz ~= 0 then
+			if rx ~= 0 then
 				local _ = rt.call3(free_fn, jctx, rx, sz)
 			end
 		end
@@ -6241,7 +6241,7 @@ export function core_destroy(vm: *VmState)
 				for ri in 0 ..< (ts.jit_regex_len as u64) do
 					local rx = ts.jit_regexes[ri * 2]
 					local sz = ts.jit_regexes[ri * 2 + 1]
-					if rx ~= 0 and sz ~= 0 then
+					if rx ~= 0 then
 						local _ = rt.call3(free_fn, jctx, rx, sz)
 					end
 				end

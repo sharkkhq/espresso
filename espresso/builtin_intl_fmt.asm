@@ -1766,7 +1766,6 @@ _str_to_ascii_buf:
 				end
 				// @loc builtin_intl_fmt.hydro:245
 				t0 := r_s7
-				t0 = zext8(t0)
 				mem8[r_s6 + r_s8] = t0
 				.L19:
 				r_s8 += 1
@@ -2232,7 +2231,6 @@ _append_u64:
 				r0 *= t1
 				t0 -= r0
 				t0 += 48
-				t0 = zext8(t0)
 				t1 = mem64[stack + frame.e0]
 				mem8[t1] = t0
 				// @loc builtin_intl_fmt.hydro:320
@@ -2819,10 +2817,10 @@ _u32_le:
 	end
 
 // @hydro-local _numsys_zero_cp ns *core.JsString builtin_intl_fmt.hydro 400 1 0 0 8 7
-// @hydro-local _numsys_zero_cp nb [32]u8 builtin_intl_fmt.hydro 402 0 0 48 32 2
+// @hydro-local _numsys_zero_cp nb [32]u8 builtin_intl_fmt.hydro 402 0 0 40 32 2
 // @hydro-local _numsys_zero_cp nl u32 builtin_intl_fmt.hydro 403 1 0 0 4 6
 // @hydro-local _numsys_zero_cp ok bool builtin_intl_fmt.hydro 403 1 1 0 1 6
-// @hydro-local _numsys_zero_cp idx i32 builtin_intl_fmt.hydro 405 0 0 40 4 2
+// @hydro-local _numsys_zero_cp idx i32 builtin_intl_fmt.hydro 405 1 0 0 4 6
 // @hydro-local _numsys_zero_cp cp_base const*u8 builtin_intl_fmt.hydro 407 1 1 0 8 6
 // @hydro-local _numsys_zero_cp cp_len u32 builtin_intl_fmt.hydro 407 1 2 0 4 6
 // @hydro-local _numsys_zero_cp off u64 builtin_intl_fmt.hydro 408 1 0 0 8 6
@@ -2834,7 +2832,7 @@ _numsys_zero_cp:
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, locals(e0: u64, e1: u64, e2: u64, e3: u64, e4: u64, l4: u64, l1: u8[32]), align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, locals(e0: u64, e1: u64, e2: u64, e3: u64, e4: u64, l1: u8[32]), align 16
 			r_s0 := a0
 			// @loc builtin_intl_fmt.hydro:401
 			t0 := r_s0
@@ -2886,9 +2884,9 @@ _numsys_zero_cp:
 			invoke bintl.intl_tbl_list_find
 			t0 := r0
 			t0 = sext32(t0)
-			mem64[stack + frame.l4] = t0
+			r_s0 := t0
 			// @loc builtin_intl_fmt.hydro:406
-			if t0 <s 0 then
+			if r_s0 <s 0 then
 				r0 = 48
 				goto .L65
 			end
@@ -2899,7 +2897,7 @@ _numsys_zero_cp:
 			t0:32 := r1:32
 			r_s2 := t0
 			// @loc builtin_intl_fmt.hydro:408
-			t0 = mem64[stack + frame.l4]
+			t0 := r_s0
 			t0 <<= 2
 			r_s0 := t0
 			// @loc builtin_intl_fmt.hydro:409
@@ -2975,13 +2973,9 @@ _utf8_encode_cp:
 				// @loc builtin_intl_fmt.hydro:415
 				if r_s6 <u r_s7 then
 					t0 := r_s6
-					t1 := r_s5
-					t0 += t1
-					mem64[stack + frame.e0] = t0
+					t1 := t0
 					t0 := r_s8
-					t0 = zext8(t0)
-					t1 = mem64[stack + frame.e0]
-					mem8[t1] = t0
+					mem8[r_s5 + t1] = t0
 					t0 := r_s6
 					t0:32 += 1
 					r0 := t0
@@ -3005,7 +2999,6 @@ _utf8_encode_cp:
 						t0 >>= 6
 						t1 = 192
 						t0:32 |= t1:32
-						t0 = zext8(t0)
 						t1 = mem64[stack + frame.e0]
 						mem8[t1] = t0
 						// @loc builtin_intl_fmt.hydro:420
@@ -3018,7 +3011,6 @@ _utf8_encode_cp:
 						t0:32 &= 63
 						t1 = 128
 						t0:32 |= t1:32
-						t0 = zext8(t0)
 						t1 = mem64[stack + frame.e0]
 						mem8[t1] = t0
 						// @loc builtin_intl_fmt.hydro:421
@@ -3046,7 +3038,6 @@ _utf8_encode_cp:
 							t0 >>= 12
 							t1 = 224
 							t0:32 |= t1:32
-							t0 = zext8(t0)
 							t1 = mem64[stack + frame.e0]
 							mem8[t1] = t0
 							// @loc builtin_intl_fmt.hydro:427
@@ -3060,7 +3051,6 @@ _utf8_encode_cp:
 							t0:32 &= 63
 							t1 = 128
 							t0:32 |= t1:32
-							t0 = zext8(t0)
 							t1 = mem64[stack + frame.e0]
 							mem8[t1] = t0
 							// @loc builtin_intl_fmt.hydro:428
@@ -3073,7 +3063,6 @@ _utf8_encode_cp:
 							t0:32 &= 63
 							t1 = 128
 							t0:32 |= t1:32
-							t0 = zext8(t0)
 							t1 = mem64[stack + frame.e0]
 							mem8[t1] = t0
 							// @loc builtin_intl_fmt.hydro:429
@@ -3098,7 +3087,6 @@ _utf8_encode_cp:
 							t0 >>= 18
 							t1 = 240
 							t0:32 |= t1:32
-							t0 = zext8(t0)
 							t1 = mem64[stack + frame.e0]
 							mem8[t1] = t0
 							// @loc builtin_intl_fmt.hydro:435
@@ -3112,7 +3100,6 @@ _utf8_encode_cp:
 							t0:32 &= 63
 							t1 = 128
 							t0:32 |= t1:32
-							t0 = zext8(t0)
 							t1 = mem64[stack + frame.e0]
 							mem8[t1] = t0
 							// @loc builtin_intl_fmt.hydro:436
@@ -3126,7 +3113,6 @@ _utf8_encode_cp:
 							t0:32 &= 63
 							t1 = 128
 							t0:32 |= t1:32
-							t0 = zext8(t0)
 							t1 = mem64[stack + frame.e0]
 							mem8[t1] = t0
 							// @loc builtin_intl_fmt.hydro:437
@@ -3139,7 +3125,6 @@ _utf8_encode_cp:
 							t0:32 &= 63
 							t1 = 128
 							t0:32 |= t1:32
-							t0 = zext8(t0)
 							t1 = mem64[stack + frame.e0]
 							mem8[t1] = t0
 							// @loc builtin_intl_fmt.hydro:438
@@ -4629,9 +4614,9 @@ _dec_trim_trailing_zeros:
 // @hydro-local _dec_parse_str_bytes c u8 builtin_intl_fmt.hydro 698 1 4 0 1 6
 // @hydro-local _dec_parse_str_bytes dv u8 builtin_intl_fmt.hydro 701 0 0 56 1 2
 // @hydro-local _dec_parse_str_bytes eneg bool builtin_intl_fmt.hydro 752 0 0 64 1 2
-// @hydro-local _dec_parse_str_bytes ev i64 builtin_intl_fmt.hydro 756 0 0 72 8 2
-// @hydro-local _dec_parse_str_bytes c u8 builtin_intl_fmt.hydro 758 1 4 0 1 6
-// @hydro-local _dec_parse_str_bytes ne i64 builtin_intl_fmt.hydro 767 0 0 80 8 2
+// @hydro-local _dec_parse_str_bytes ev i64 builtin_intl_fmt.hydro 756 1 4 0 8 6
+// @hydro-local _dec_parse_str_bytes c u8 builtin_intl_fmt.hydro 758 0 0 72 1 2
+// @hydro-local _dec_parse_str_bytes ne i64 builtin_intl_fmt.hydro 767 1 0 0 8 6
 // @loc builtin_intl_fmt.hydro:650
 align 4
 _dec_parse_str_bytes:
@@ -4640,7 +4625,7 @@ _dec_parse_str_bytes:
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, l5: u64, l7: u64, l8: u64, l9: u64, l10: u64, l11: u64, l14: u64, l15: u64, l16: u64, l18: u64), align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, l5: u64, l7: u64, l8: u64, l9: u64, l10: u64, l11: u64, l14: u64, l15: u64, l17: u64), align 16
 			r_s0 := a0
 			r_s3:32 := a1:32
 			r_s2 := a2
@@ -5174,8 +5159,7 @@ _dec_parse_str_bytes:
 					goto .L107
 				end
 				// @loc builtin_intl_fmt.hydro:756
-				t0 = 0
-				mem64[stack + frame.l16] = t0
+				r_s4 = 0
 				// @loc builtin_intl_fmt.hydro:757
 				.L141:
 				if r_s1 >=u r_s3 then
@@ -5184,12 +5168,13 @@ _dec_parse_str_bytes:
 				// @loc builtin_intl_fmt.hydro:758
 				t0 := r_s1
 				t0 = mem8[r_s0 + t0]
-				r_s4 := t0
+				mem64[stack + frame.l17] = t0
 				// @loc builtin_intl_fmt.hydro:759
-				if r_s4 <u 48 then
+				if t0 <u 48 then
 					goto .L145
 				end
-				if r_s4 >u 57 then
+				t0 = mem64[stack + frame.l17]
+				if t0 >u 57 then
 					goto .L145
 				end
 				t0 = 1
@@ -5213,21 +5198,20 @@ _dec_parse_str_bytes:
 				goto .L107
 				.L143:
 				// @loc builtin_intl_fmt.hydro:760
-				t0 = mem64[stack + frame.l16]
-				movi @t1, 100000000
-				if t0 <s t1 then
+				movi @t0, 100000000
+				if r_s4 <s t0 then
 					// @loc builtin_intl_fmt.hydro:761
-					t0 = mem64[stack + frame.l16]
+					t0 := r_s4
 					t1 = 10
 					t0 *= t1
 					mem64[stack + frame.e0] = t0
-					t0 := r_s4
+					t0 = mem64[stack + frame.l17]
 					t0 -= 48
 					t0 = zext8(t0)
 					t1 := t0
 					t0 = mem64[stack + frame.e0]
 					t0 += t1
-					mem64[stack + frame.l16] = t0
+					r_s4 := t0
 				end
 				// @loc builtin_intl_fmt.hydro:763
 				r_s1:32 += 1
@@ -5236,21 +5220,20 @@ _dec_parse_str_bytes:
 				// @loc builtin_intl_fmt.hydro:765
 				t0 = mem64[stack + frame.l15]
 				if t0 ~= 0 then
-					t0 = mem64[stack + frame.l16]
+					t0 := r_s4
 					t0 = -t0
-					mem64[stack + frame.l16] = t0
+					r_s4 := t0
 				end
 				// @loc builtin_intl_fmt.hydro:766
 				t0 = mem64[stack + frame.l9]
 				if t0 ~= 0 then
 					// @loc builtin_intl_fmt.hydro:767
 					t0 = smem32[r_s2 + 12]
-					t1 = mem64[stack + frame.l16]
-					t0 += t1
-					mem64[stack + frame.l18] = t0
+					t0 += r_s4
+					r_s0 := t0
 					// @loc builtin_intl_fmt.hydro:768
-					movi @t1, 100000000
-					if t0 >s t1 then
+					movi @t0, 100000000
+					if r_s0 >s t0 then
 						a0 := r_s2
 						a1 = mem64[stack + frame.l5]
 						invoke _dec_set_inf
@@ -5258,9 +5241,8 @@ _dec_parse_str_bytes:
 						goto .L107
 					end
 					// @loc builtin_intl_fmt.hydro:769
-					t0 = mem64[stack + frame.l18]
-					movi @t1, 18446744073609551616
-					if t0 <s t1 then
+					movi @t0, 18446744073609551616
+					if r_s0 <s t0 then
 						a0 := r_s2
 						a1 = mem64[stack + frame.l5]
 						invoke _dec_set_zero
@@ -5268,8 +5250,7 @@ _dec_parse_str_bytes:
 						goto .L107
 					end
 					// @loc builtin_intl_fmt.hydro:770
-					t0 = mem64[stack + frame.l18]
-					t0 = sext32(t0)
+					t0 := r_s0
 					mem32[r_s2 + 12] = t0
 				end
 			end
@@ -5620,8 +5601,8 @@ _val_to_decnum:
 
 // @hydro-local _dec_cmp a *DecNum builtin_intl_fmt.hydro 843 2 0 0 8 7
 // @hydro-local _dec_cmp b *DecNum builtin_intl_fmt.hydro 843 2 1 0 8 7
-// @hydro-local _dec_cmp mag_cmp i32 builtin_intl_fmt.hydro 870 0 0 16 4 2
-// @hydro-local _dec_cmp mn u32 builtin_intl_fmt.hydro 874 1 1 0 4 6
+// @hydro-local _dec_cmp mag_cmp i32 builtin_intl_fmt.hydro 870 1 1 0 4 6
+// @hydro-local _dec_cmp mn u32 builtin_intl_fmt.hydro 874 1 2 0 4 6
 // @hydro-local _dec_cmp i u64 builtin_intl_fmt.hydro 876 2 3 0 8 4
 // @hydro-local _dec_cmp da u8 builtin_intl_fmt.hydro 877 2 2 0 1 6
 // @hydro-local _dec_cmp db u8 builtin_intl_fmt.hydro 878 1 0 0 1 6
@@ -5632,8 +5613,8 @@ _dec_cmp:
 		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
-		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s5 @ abi.arg0, r_s6 @ abi.arg1, r_s7 @ abi.arg2, r_s8 @ abi.arg3
-		frame save abi.s0, abi.s1, locals(e0: u64, e1: u64, l2: u64), align 16
+		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s5 @ abi.arg0, r_s6 @ abi.arg1, r_s7 @ abi.arg2, r_s8 @ abi.arg3
+		frame save abi.s0, abi.s1, abi.s2, locals(e0: u64, e1: u64), align 16
 			// @loc builtin_intl_fmt.hydro:844
 			t0 = mem32[r_s5 + 8]
 			if t0 ~= 0 then
@@ -5752,8 +5733,7 @@ _dec_cmp:
 				goto .L158
 			end
 			// @loc builtin_intl_fmt.hydro:870
-			t0 = 0
-			mem64[stack + frame.l2] = t0
+			r_s1 = 0
 			// @loc builtin_intl_fmt.hydro:871
 			t0 = smem32[r_s5 + 12]
 			t1 = smem32[r_s6 + 12]
@@ -5762,26 +5742,24 @@ _dec_cmp:
 				t0 = smem32[r_s5 + 12]
 				t1 = smem32[r_s6 + 12]
 				if t0 <s t1 then
-					movi @t0, 18446744073709551615
-					mem64[stack + frame.l2] = t0
+					movi @r_s1, 18446744073709551615
 				else
-					t0 = 1
-					mem64[stack + frame.l2] = t0
+					r_s1 = 1
 				end
 			else
 				// @loc builtin_intl_fmt.hydro:874
 				t0 = mem32[r_s5 + 8]
-				r_s1 := t0
+				r_s2 := t0
 				// @loc builtin_intl_fmt.hydro:875
 				t0 = mem32[r_s6 + 8]
-				if t0 >u r_s1 then
+				if t0 >u r_s2 then
 					t0 = mem32[r_s6 + 8]
-					r_s1 := t0
+					r_s2 := t0
 				end
 				// @loc builtin_intl_fmt.hydro:876
 				t0 = 0
 				r_s8 := t0
-				t0 := r_s1
+				t0 := r_s2
 				mem64[stack + frame.e0] = t0
 				.L163:
 				t1 = mem64[stack + frame.e0]
@@ -5822,11 +5800,9 @@ _dec_cmp:
 				if r_s7 ~= r_s0 then
 					// @loc builtin_intl_fmt.hydro:882
 					if r_s7 <u r_s0 then
-						movi @t0, 18446744073709551615
-						mem64[stack + frame.l2] = t0
+						movi @r_s1, 18446744073709551615
 					else
-						t0 = 1
-						mem64[stack + frame.l2] = t0
+						r_s1 = 1
 					end
 					// @loc builtin_intl_fmt.hydro:883
 					goto .L165
@@ -5839,15 +5815,14 @@ _dec_cmp:
 			// @loc builtin_intl_fmt.hydro:887
 			t0 = mem32[r_s5]
 			if t0 ~= 0 then
-				t0 = mem64[stack + frame.l2]
+				t0 := r_s1
 				t0 = -t0
 				t0 = sext32(t0)
 				r0 := t0
 				goto .L158
 			end
 			// @loc builtin_intl_fmt.hydro:888
-			t0 = mem64[stack + frame.l2]
-			r0 := t0
+			r0 := r_s1
 			.L158:
 		end
 		ret
@@ -5953,7 +5928,7 @@ _parse_rounding_mode:
 
 // @hydro-local _should_round_up rm u32 builtin_intl_fmt.hydro 905 2 0 0 4 7
 // @hydro-local _should_round_up neg u32 builtin_intl_fmt.hydro 905 2 1 0 4 7
-// @hydro-local _should_round_up cmp_half i32 builtin_intl_fmt.hydro 905 0 0 0 4 3
+// @hydro-local _should_round_up cmp_half i32 builtin_intl_fmt.hydro 905 2 2 0 4 7
 // @hydro-local _should_round_up any_rem bool builtin_intl_fmt.hydro 905 2 3 0 1 7
 // @hydro-local _should_round_up is_even bool builtin_intl_fmt.hydro 905 1 0 0 1 7
 // @loc builtin_intl_fmt.hydro:905
@@ -5963,7 +5938,7 @@ _should_round_up:
 		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
-		let r_s0 @ abi.s0, r_s5 @ abi.arg0, r_s6 @ abi.arg1, r_s8 @ abi.arg3
+		let r_s0 @ abi.s0, r_s5 @ abi.arg0, r_s6 @ abi.arg1, r_s7 @ abi.arg2, r_s8 @ abi.arg3
 		if_abi win64_x64
 			mov @t0, [rsp + 40]
 		elseif_arch x86_64
@@ -5971,13 +5946,11 @@ _should_round_up:
 		elseif_arch aarch64
 			mov @t0, x4
 		end
-		frame save abi.s0, locals(l2: u64), align 16
+		frame save abi.s0, align 16
 			r_s0 := t0
 			r_s5:32 := a0:32
 			r_s6:32 := a1:32
-			t0 := a2
-			t0 = sext32(t0)
-			mem64[stack + frame.l2] = t0
+			r_s7 = sext32(r_s7)
 			// @loc builtin_intl_fmt.hydro:906
 			if r_s8 ~= 0 then
 				goto .L168
@@ -6026,14 +5999,12 @@ _should_round_up:
 				goto .L167
 			end
 			// @loc builtin_intl_fmt.hydro:911
-			t0 = mem64[stack + frame.l2]
-			if t0 >s 0 then
+			if r_s7 >s 0 then
 				r0 = 1
 				goto .L167
 			end
 			// @loc builtin_intl_fmt.hydro:912
-			t0 = mem64[stack + frame.l2]
-			if t0 <s 0 then
+			if r_s7 <s 0 then
 				r0 = 0
 				goto .L167
 			end
@@ -6094,21 +6065,21 @@ _should_round_up:
 	end
 
 // @hydro-local _dec_round_sig d *DecNum builtin_intl_fmt.hydro 924 1 0 0 8 7
-// @hydro-local _dec_round_sig keep i32 builtin_intl_fmt.hydro 924 0 0 16 4 3
-// @hydro-local _dec_round_sig rm u32 builtin_intl_fmt.hydro 924 1 4 0 4 7
-// @hydro-local _dec_round_sig any_rem bool builtin_intl_fmt.hydro 928 1 2 0 1 6
-// @hydro-local _dec_round_sig cmp_half i32 builtin_intl_fmt.hydro 929 0 0 24 4 2
+// @hydro-local _dec_round_sig keep i32 builtin_intl_fmt.hydro 924 1 3 0 4 7
+// @hydro-local _dec_round_sig rm u32 builtin_intl_fmt.hydro 924 0 0 16 4 3
+// @hydro-local _dec_round_sig any_rem bool builtin_intl_fmt.hydro 928 1 4 0 1 6
+// @hydro-local _dec_round_sig cmp_half i32 builtin_intl_fmt.hydro 929 1 2 0 4 6
 // @hydro-local _dec_round_sig i u64 builtin_intl_fmt.hydro 934 1 1 0 8 4
-// @hydro-local _dec_round_sig k u32 builtin_intl_fmt.hydro 949 1 2 0 4 6
-// @hydro-local _dec_round_sig any_rem bool builtin_intl_fmt.hydro 952 1 3 0 1 6
+// @hydro-local _dec_round_sig k u32 builtin_intl_fmt.hydro 949 1 3 0 4 6
+// @hydro-local _dec_round_sig any_rem bool builtin_intl_fmt.hydro 952 1 4 0 1 6
 // @hydro-local _dec_round_sig i u64 builtin_intl_fmt.hydro 953 1 1 0 8 4
-// @hydro-local _dec_round_sig cmp_half i32 builtin_intl_fmt.hydro 956 0 0 32 4 2
+// @hydro-local _dec_round_sig cmp_half i32 builtin_intl_fmt.hydro 956 1 2 0 4 6
 // @hydro-local _dec_round_sig i u64 builtin_intl_fmt.hydro 961 1 1 0 8 4
 // @hydro-local _dec_round_sig is_even bool builtin_intl_fmt.hydro 965 1 1 0 1 6
 // @hydro-local _dec_round_sig up bool builtin_intl_fmt.hydro 966 1 1 0 1 6
-// @hydro-local _dec_round_sig carry u32 builtin_intl_fmt.hydro 969 1 1 0 4 6
-// @hydro-local _dec_round_sig idx i32 builtin_intl_fmt.hydro 970 0 0 40 4 2
-// @hydro-local _dec_round_sig v u32 builtin_intl_fmt.hydro 972 1 2 0 4 6
+// @hydro-local _dec_round_sig carry u32 builtin_intl_fmt.hydro 969 1 2 0 4 6
+// @hydro-local _dec_round_sig idx i32 builtin_intl_fmt.hydro 970 1 1 0 4 6
+// @hydro-local _dec_round_sig v u32 builtin_intl_fmt.hydro 972 1 3 0 4 6
 // @hydro-local _dec_round_sig nl u32 builtin_intl_fmt.hydro 984 1 2 0 4 6
 // @hydro-local _dec_round_sig j u32 builtin_intl_fmt.hydro 986 1 1 0 4 6
 // @loc builtin_intl_fmt.hydro:924
@@ -6119,12 +6090,12 @@ _dec_round_sig:
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, l1: u64, l4: u64, l9: u64, l14: u64), outargs 48, align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, l2: u64), outargs 48, align 16
 			r_s0 := a0
-			t0 := a1
-			t0 = sext32(t0)
-			mem64[stack + frame.l1] = t0
-			r_s4:32 := a2:32
+			r_s3 := a1
+			r_s3 = sext32(r_s3)
+			t0:32 := a2:32
+			mem64[stack + frame.l2] = t0
 			// @loc builtin_intl_fmt.hydro:925
 			t0 = mem32[r_s0 + 4]
 			if t0 ~= 0 then
@@ -6138,23 +6109,19 @@ _dec_round_sig:
 			goto .L169
 			.L170:
 			// @loc builtin_intl_fmt.hydro:926
-			t0 = mem64[stack + frame.l1]
-			if t0 <=s 0 then
+			if r_s3 <=s 0 then
 				// @loc builtin_intl_fmt.hydro:928
-				r_s2 = 1
+				r_s4 = 1
 				// @loc builtin_intl_fmt.hydro:929
-				movi @t0, 18446744073709551615
-				mem64[stack + frame.l4] = t0
+				movi @r_s2, 18446744073709551615
 				// @loc builtin_intl_fmt.hydro:930
-				t0 = mem64[stack + frame.l1]
-				if t0 == 0 then
+				if r_s3 == 0 then
 					// @loc builtin_intl_fmt.hydro:931
 					t0 := r_s0
 					t0 += 16
 					t0 = mem8[t0]
 					if t0 >u 5 then
-						t0 = 1
-						mem64[stack + frame.l4] = t0
+						r_s2 = 1
 					else
 						// @loc builtin_intl_fmt.hydro:932
 						t0 := r_s0
@@ -6162,8 +6129,7 @@ _dec_round_sig:
 						t0 = mem8[t0]
 						if t0 == 5 then
 							// @loc builtin_intl_fmt.hydro:933
-							t0 = 0
-							mem64[stack + frame.l4] = t0
+							r_s2 = 0
 							// @loc builtin_intl_fmt.hydro:934
 							t0 = 1
 							r_s1 := t0
@@ -6183,8 +6149,7 @@ _dec_round_sig:
 							t0 += t1
 							t0 = mem8[t0]
 							if t0 ~= 0 then
-								t0 = 1
-								mem64[stack + frame.l4] = t0
+								r_s2 = 1
 								goto .L174
 							end
 							.L173:
@@ -6195,11 +6160,11 @@ _dec_round_sig:
 					end
 				end
 				// @loc builtin_intl_fmt.hydro:939
-				a0 := r_s4
+				a0 = mem64[stack + frame.l2]
 				t0 = mem32[r_s0]
 				a1 := t0
-				a2 = mem64[stack + frame.l4]
-				a3 := r_s2
+				a2 := r_s2
+				a3 := r_s4
 				t0 = 1
 				if_abi win64_x64
 					mov [rsp + 32], @t0
@@ -6228,8 +6193,7 @@ _dec_round_sig:
 					t0 = smem32[r_s0 + 12]
 					mem64[stack + frame.e0] = t0
 					t0 = 1
-					t1 = mem64[stack + frame.l1]
-					t0 -= t1
+					t0 -= r_s3
 					t0 = sext32(t0)
 					t1 := t0
 					t0 = mem64[stack + frame.e0]
@@ -6248,18 +6212,17 @@ _dec_round_sig:
 				goto .L169
 			end
 			// @loc builtin_intl_fmt.hydro:949
-			t0 = mem64[stack + frame.l1]
-			t0:32 := t0:32
-			r_s2 := t0
+			t0:32 := r_s3:32
+			r_s3 := t0
 			// @loc builtin_intl_fmt.hydro:950
 			t0 = mem32[r_s0 + 8]
-			if r_s2 >=u t0 then
+			if r_s3 >=u t0 then
 				goto .L169
 			end
 			// @loc builtin_intl_fmt.hydro:952
-			r_s3 = 0
+			r_s4 = 0
 			// @loc builtin_intl_fmt.hydro:953
-			t0 := r_s2
+			t0 := r_s3
 			r_s1 := t0
 			t0 = mem32[r_s0 + 8]
 			mem64[stack + frame.e0] = t0
@@ -6277,7 +6240,7 @@ _dec_round_sig:
 			t0 += t1
 			t0 = mem8[t0]
 			if t0 ~= 0 then
-				r_s3 = 1
+				r_s4 = 1
 				goto .L177
 			end
 			.L176:
@@ -6285,35 +6248,32 @@ _dec_round_sig:
 			goto .L175
 			.L177:
 			// @loc builtin_intl_fmt.hydro:956
-			movi @t0, 18446744073709551615
-			mem64[stack + frame.l9] = t0
+			movi @r_s2, 18446744073709551615
 			// @loc builtin_intl_fmt.hydro:957
 			t0 := r_s0
 			t0 += 16
 			mem64[stack + frame.e0] = t0
-			t0 := r_s2
+			t0 := r_s3
 			t1 = mem64[stack + frame.e0]
 			t0 += t1
 			t0 = mem8[t0]
 			if t0 >u 5 then
 				// @loc builtin_intl_fmt.hydro:958
-				t0 = 1
-				mem64[stack + frame.l9] = t0
+				r_s2 = 1
 			else
 				// @loc builtin_intl_fmt.hydro:959
 				t0 := r_s0
 				t0 += 16
 				mem64[stack + frame.e0] = t0
-				t0 := r_s2
+				t0 := r_s3
 				t1 = mem64[stack + frame.e0]
 				t0 += t1
 				t0 = mem8[t0]
 				if t0 == 5 then
 					// @loc builtin_intl_fmt.hydro:960
-					t0 = 0
-					mem64[stack + frame.l9] = t0
+					r_s2 = 0
 					// @loc builtin_intl_fmt.hydro:961
-					t0 := r_s2
+					t0 := r_s3
 					t0:32 += 1
 					r_s1 := t0
 					t0 = mem32[r_s0 + 8]
@@ -6332,8 +6292,7 @@ _dec_round_sig:
 					t0 += t1
 					t0 = mem8[t0]
 					if t0 ~= 0 then
-						t0 = 1
-						mem64[stack + frame.l9] = t0
+						r_s2 = 1
 						goto .L180
 					end
 					.L179:
@@ -6346,7 +6305,7 @@ _dec_round_sig:
 			t0 := r_s0
 			t0 += 16
 			mem64[stack + frame.e0] = t0
-			t0 := r_s2
+			t0 := r_s3
 			t0:32 -= 1
 			t1 = mem64[stack + frame.e0]
 			t0 += t1
@@ -6364,11 +6323,11 @@ _dec_round_sig:
 			end
 			r_s1 := t0
 			// @loc builtin_intl_fmt.hydro:966
-			a0 := r_s4
+			a0 = mem64[stack + frame.l2]
 			t0 = mem32[r_s0]
 			a1 := t0
-			a2 = mem64[stack + frame.l9]
-			a3 := r_s3
+			a2 := r_s2
+			a3 := r_s4
 			t0 := r_s1
 			if_abi win64_x64
 				mov [rsp + 32], @t0
@@ -6381,79 +6340,73 @@ _dec_round_sig:
 			t0 := r0
 			r_s1 := t0
 			// @loc builtin_intl_fmt.hydro:967
-			t0 := r_s2
+			t0 := r_s3
 			mem32[r_s0 + 8] = t0
 			// @loc builtin_intl_fmt.hydro:968
 			if r_s1 ~= 0 then
 				// @loc builtin_intl_fmt.hydro:969
-				r_s1 = 1
+				r_s2 = 1
 				// @loc builtin_intl_fmt.hydro:970
-				t0 := r_s2
+				t0 := r_s3
 				t0 = sext32(t0)
 				t0 -= 1
 				t0 = sext32(t0)
-				mem64[stack + frame.l14] = t0
+				r_s1 := t0
 				// @loc builtin_intl_fmt.hydro:971
 				.L181:
-				t0 = mem64[stack + frame.l14]
-				if t0 <s 0 then
+				if r_s1 <s 0 then
 					goto .L182
 				end
-				if r_s1 == 0 then
+				if r_s2 == 0 then
 					goto .L182
 				end
 				// @loc builtin_intl_fmt.hydro:972
 				t0 := r_s0
 				t0 += 16
 				mem64[stack + frame.e0] = t0
-				t0 = mem64[stack + frame.l14]
+				t0 := r_s1
 				t1 = mem64[stack + frame.e0]
 				t0 += t1
 				t0 = mem8[t0]
-				t0:32 += r_s1:32
-				r_s2 := t0
+				t0:32 += r_s2:32
+				r_s3 := t0
 				// @loc builtin_intl_fmt.hydro:973
-				if r_s2 >=u 10 then
+				if r_s3 >=u 10 then
 					// @loc builtin_intl_fmt.hydro:974
 					t0 := r_s0
 					t0 += 16
 					mem64[stack + frame.e0] = t0
-					t0 = mem64[stack + frame.l14]
+					t0 := r_s1
 					t1 = mem64[stack + frame.e0]
 					t0 += t1
 					mem64[stack + frame.e0] = t0
-					t0 := r_s2
+					t0 := r_s3
 					t0:32 -= 10
-					t0 = zext8(t0)
 					t1 = mem64[stack + frame.e0]
 					mem8[t1] = t0
 					// @loc builtin_intl_fmt.hydro:975
-					r_s1 = 1
+					r_s2 = 1
 				else
 					// @loc builtin_intl_fmt.hydro:977
 					t0 := r_s0
 					t0 += 16
 					mem64[stack + frame.e0] = t0
-					t0 = mem64[stack + frame.l14]
+					t0 := r_s1
 					t1 = mem64[stack + frame.e0]
 					t0 += t1
-					mem64[stack + frame.e0] = t0
-					t0 := r_s2
-					t0 = zext8(t0)
-					t1 = mem64[stack + frame.e0]
+					t1 := t0
+					t0 := r_s3
 					mem8[t1] = t0
 					// @loc builtin_intl_fmt.hydro:978
-					r_s1 = 0
+					r_s2 = 0
 				end
 				// @loc builtin_intl_fmt.hydro:980
-				t0 = mem64[stack + frame.l14]
-				t0 -= 1
-				t0 = sext32(t0)
-				mem64[stack + frame.l14] = t0
+				r_s1 -= 1
+				r_s1 = sext32(r_s1)
 				goto .L181
 				.L182:
 				// @loc builtin_intl_fmt.hydro:982
-				if r_s1 ~= 0 then
+				if r_s2 ~= 0 then
 					// @loc builtin_intl_fmt.hydro:984
 					t0 = mem32[r_s0 + 8]
 					r_s2 := t0
@@ -6523,10 +6476,10 @@ _dec_round_sig:
 // @hydro-local _dec_round_frac max_frac i32 builtin_intl_fmt.hydro 1000 0 0 16 4 3
 // @hydro-local _dec_round_frac inc u32 builtin_intl_fmt.hydro 1000 1 4 0 4 7
 // @hydro-local _dec_round_frac rm u32 builtin_intl_fmt.hydro 1000 0 0 24 4 3
-// @hydro-local _dec_round_frac keep i32 builtin_intl_fmt.hydro 1003 0 0 32 4 2
-// @hydro-local _dec_round_frac total_pos i32 builtin_intl_fmt.hydro 1009 0 0 40 4 2
-// @hydro-local _dec_round_frac cmp_half i32 builtin_intl_fmt.hydro 1014 0 0 48 4 2
-// @hydro-local _dec_round_frac tmp [16]u8 builtin_intl_fmt.hydro 1021 0 0 80 16 2
+// @hydro-local _dec_round_frac keep i32 builtin_intl_fmt.hydro 1003 1 1 0 4 6
+// @hydro-local _dec_round_frac total_pos i32 builtin_intl_fmt.hydro 1009 0 0 32 4 2
+// @hydro-local _dec_round_frac cmp_half i32 builtin_intl_fmt.hydro 1014 1 1 0 4 6
+// @hydro-local _dec_round_frac tmp [16]u8 builtin_intl_fmt.hydro 1021 0 0 64 16 2
 // @hydro-local _dec_round_frac tn u32 builtin_intl_fmt.hydro 1022 1 1 0 4 6
 // @hydro-local _dec_round_frac iv u32 builtin_intl_fmt.hydro 1023 1 2 0 4 6
 // @hydro-local _dec_round_frac i u64 builtin_intl_fmt.hydro 1029 1 2 0 8 4
@@ -6534,17 +6487,17 @@ _dec_round_sig:
 // @hydro-local _dec_round_frac i u64 builtin_intl_fmt.hydro 1044 1 1 0 8 4
 // @hydro-local _dec_round_frac dv u64 builtin_intl_fmt.hydro 1045 1 2 0 8 6
 // @hydro-local _dec_round_frac has_frac bool builtin_intl_fmt.hydro 1049 1 2 0 1 6
-// @hydro-local _dec_round_frac frac_first u8 builtin_intl_fmt.hydro 1050 0 0 56 1 2
+// @hydro-local _dec_round_frac frac_first u8 builtin_intl_fmt.hydro 1050 0 0 40 1 2
 // @hydro-local _dec_round_frac i u64 builtin_intl_fmt.hydro 1053 1 1 0 8 4
-// @hydro-local _dec_round_frac q u64 builtin_intl_fmt.hydro 1057 0 0 64 8 2
+// @hydro-local _dec_round_frac q u64 builtin_intl_fmt.hydro 1057 0 0 48 8 2
 // @hydro-local _dec_round_frac rem u64 builtin_intl_fmt.hydro 1058 1 1 0 8 6
-// @hydro-local _dec_round_frac any_rem bool builtin_intl_fmt.hydro 1059 1 3 0 1 6
-// @hydro-local _dec_round_frac r2 u64 builtin_intl_fmt.hydro 1061 1 1 0 8 6
-// @hydro-local _dec_round_frac cmp_half i32 builtin_intl_fmt.hydro 1062 0 0 72 4 2
-// @hydro-local _dec_round_frac i u64 builtin_intl_fmt.hydro 1072 1 1 0 8 4
-// @hydro-local _dec_round_frac is_even bool builtin_intl_fmt.hydro 1082 1 1 0 1 6
+// @hydro-local _dec_round_frac any_rem bool builtin_intl_fmt.hydro 1059 0 0 56 1 2
+// @hydro-local _dec_round_frac r2 u64 builtin_intl_fmt.hydro 1061 1 3 0 8 6
+// @hydro-local _dec_round_frac cmp_half i32 builtin_intl_fmt.hydro 1062 1 1 0 4 6
+// @hydro-local _dec_round_frac i u64 builtin_intl_fmt.hydro 1072 1 2 0 8 4
+// @hydro-local _dec_round_frac is_even bool builtin_intl_fmt.hydro 1082 1 2 0 1 6
 // @hydro-local _dec_round_frac res_v u64 builtin_intl_fmt.hydro 1086 1 2 0 8 6
-// @hydro-local _dec_round_frac tmp [32]u8 builtin_intl_fmt.hydro 1092 0 0 96 32 2
+// @hydro-local _dec_round_frac tmp [32]u8 builtin_intl_fmt.hydro 1092 0 0 80 32 2
 // @hydro-local _dec_round_frac tn u32 builtin_intl_fmt.hydro 1093 1 1 0 4 6
 // @hydro-local _dec_round_frac i u64 builtin_intl_fmt.hydro 1099 1 2 0 8 4
 // @loc builtin_intl_fmt.hydro:1000
@@ -6555,7 +6508,7 @@ _dec_round_frac:
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, l1: u64, l3: u64, l4: u64, l5: u64, l6: u64, l15: u64, l17: u64, l21: u64, l7: u8[16], l25: u8[32]), outargs 48, align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, l1: u64, l3: u64, l5: u64, l15: u64, l17: u64, l19: u64, l7: u8[16], l25: u8[32]), outargs 48, align 16
 			r_s0 := a0
 			t0 := a1
 			t0 = sext32(t0)
@@ -6584,10 +6537,10 @@ _dec_round_frac:
 				t1 = mem64[stack + frame.l1]
 				t0 += t1
 				t0 = sext32(t0)
-				mem64[stack + frame.l4] = t0
+				r_s1 := t0
 				// @loc builtin_intl_fmt.hydro:1004
 				a0 := r_s0
-				a1 = mem64[stack + frame.l4]
+				a1 := r_s1
 				a2 = mem64[stack + frame.l3]
 				invoke _dec_round_sig
 				// @loc builtin_intl_fmt.hydro:1005
@@ -6604,8 +6557,7 @@ _dec_round_frac:
 			// @loc builtin_intl_fmt.hydro:1010
 			if t0 <=s 0 then
 				// @loc builtin_intl_fmt.hydro:1014
-				movi @t0, 18446744073709551615
-				mem64[stack + frame.l6] = t0
+				movi @r_s1, 18446744073709551615
 				// @loc builtin_intl_fmt.hydro:1015
 				t0 = mem64[stack + frame.l5]
 				if t0 ~= 0 then
@@ -6615,14 +6567,13 @@ _dec_round_frac:
 					goto .L188
 				end
 				// @loc builtin_intl_fmt.hydro:1017
-				movi @t0, 18446744073709551615
-				mem64[stack + frame.l6] = t0
+				movi @r_s1, 18446744073709551615
 				.L188:
 				// @loc builtin_intl_fmt.hydro:1019
 				a0 = mem64[stack + frame.l3]
 				t0 = mem32[r_s0]
 				a1 := t0
-				a2 = mem64[stack + frame.l6]
+				a2 := r_s1
 				a3 = 1
 				t0 = 1
 				if_abi win64_x64
@@ -6664,7 +6615,6 @@ _dec_round_frac:
 					t1 = 10
 					r0 *= t1
 					t0 -= r0
-					t0 = zext8(t0)
 					t1 = mem64[stack + frame.e0]
 					mem8[t1] = t0
 					// @loc builtin_intl_fmt.hydro:1026
@@ -6880,35 +6830,31 @@ _dec_round_frac:
 				end
 				t0 := r_s2
 				.L200:
-				r_s3 := t0
+				mem64[stack + frame.l19] = t0
 				// @loc builtin_intl_fmt.hydro:1061
 				t0 := r_s1
 				t0 <<= 1
-				r_s1 := t0
+				r_s3 := t0
 				// @loc builtin_intl_fmt.hydro:1062
-				t0 = 0
-				mem64[stack + frame.l21] = t0
+				r_s1 = 0
 				// @loc builtin_intl_fmt.hydro:1063
 				t0 := r_s4
-				if r_s1 >u t0 then
+				if r_s3 >u t0 then
 					// @loc builtin_intl_fmt.hydro:1064
-					t0 = 1
-					mem64[stack + frame.l21] = t0
+					r_s1 = 1
 				else
 					// @loc builtin_intl_fmt.hydro:1065
 					t0 := r_s4
-					if r_s1 == t0 then
+					if r_s3 == t0 then
 						// @loc builtin_intl_fmt.hydro:1066
 						if r_s2 ~= 0 then
-							t0 = 1
-							mem64[stack + frame.l21] = t0
+							r_s1 = 1
 						else
-							t0 = 0
-							mem64[stack + frame.l21] = t0
+							r_s1 = 0
 						end
 					else
 						// @loc builtin_intl_fmt.hydro:1068
-						t0 := r_s1
+						t0 := r_s3
 						t0 += 1
 						mem64[stack + frame.e0] = t0
 						t0 := r_s4
@@ -6923,55 +6869,50 @@ _dec_round_frac:
 						// @loc builtin_intl_fmt.hydro:1069
 						t0 = mem64[stack + frame.l15]
 						if t0 >u 5 then
-							t0 = 1
-							mem64[stack + frame.l21] = t0
+							r_s1 = 1
 						else
 							// @loc builtin_intl_fmt.hydro:1070
 							t0 = mem64[stack + frame.l15]
 							if t0 == 5 then
 								// @loc builtin_intl_fmt.hydro:1071
-								t0 = 0
-								mem64[stack + frame.l21] = t0
+								r_s1 = 0
 								// @loc builtin_intl_fmt.hydro:1072
 								t0 = mem64[stack + frame.l5]
 								t0 += 1
 								t0 = sext32(t0)
-								r_s1 := t0
+								r_s2 := t0
 								t0 = mem32[r_s0 + 8]
 								mem64[stack + frame.e0] = t0
 								.L202:
 								t1 = mem64[stack + frame.e0]
-								if r_s1 >=u t1 then
+								if r_s2 >=u t1 then
 									goto .L204
 								end
 								// @loc builtin_intl_fmt.hydro:1073
 								t0 := r_s0
 								t0 += 16
 								mem64[stack + frame.e1] = t0
-								t0 := r_s1
+								t0 := r_s2
 								t1 = mem64[stack + frame.e1]
 								t0 += t1
 								t0 = mem8[t0]
 								if t0 ~= 0 then
-									t0 = 1
-									mem64[stack + frame.l21] = t0
+									r_s1 = 1
 									goto .L204
 								end
 								.L203:
-								r_s1 += 1
+								r_s2 += 1
 								goto .L202
 								.L204:
 							else
 								// @loc builtin_intl_fmt.hydro:1076
-								movi @t0, 18446744073709551615
-								mem64[stack + frame.l21] = t0
+								movi @r_s1, 18446744073709551615
 							end
 						end
 						goto .L205
 						.L201:
 						// @loc builtin_intl_fmt.hydro:1079
-						movi @t0, 18446744073709551615
-						mem64[stack + frame.l21] = t0
+						movi @r_s1, 18446744073709551615
 						.L205:
 					end
 				end
@@ -6987,14 +6928,14 @@ _dec_round_frac:
 					sete r10b
 					movzx @t0:32, r10b
 				end
-				r_s1 := t0
+				r_s2 := t0
 				// @loc builtin_intl_fmt.hydro:1083
 				a0 = mem64[stack + frame.l3]
 				t0 = mem32[r_s0]
 				a1 := t0
-				a2 = mem64[stack + frame.l21]
-				a3 := r_s3
-				t0 := r_s1
+				a2 := r_s1
+				a3 = mem64[stack + frame.l19]
+				t0 := r_s2
 				if_abi win64_x64
 					mov [rsp + 32], @t0
 				elseif_arch x86_64
@@ -7059,7 +7000,6 @@ _dec_round_frac:
 				t1 = 10
 				r0 *= t1
 				t0 -= r0
-				t0 = zext8(t0)
 				t1 = mem64[stack + frame.e0]
 				mem8[t1] = t0
 				// @loc builtin_intl_fmt.hydro:1096
@@ -7139,7 +7079,7 @@ _dec_round_frac:
 		ret
 	end
 
-// @hydro-local _is_valid_rounding_inc v i32 builtin_intl_fmt.hydro 1115 0 0 0 4 3
+// @hydro-local _is_valid_rounding_inc v i32 builtin_intl_fmt.hydro 1115 2 0 0 4 7
 // @loc builtin_intl_fmt.hydro:1115
 align 4
 _is_valid_rounding_inc:
@@ -7147,88 +7087,71 @@ _is_valid_rounding_inc:
 		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
-		frame locals(l0: u64), align 16
-			t0 := a0
-			t0 = sext32(t0)
-			mem64[stack + frame.l0] = t0
-			// @loc builtin_intl_fmt.hydro:1116
-			if t0 == 1 then
-				goto .L213
-			end
-			t0 = mem64[stack + frame.l0]
-			if t0 == 2 then
-				goto .L213
-			end
-			t0 = mem64[stack + frame.l0]
-			if t0 == 5 then
-				goto .L213
-			end
-			t0 = mem64[stack + frame.l0]
-			if t0 == 10 then
-				goto .L213
-			end
-			t0 = mem64[stack + frame.l0]
-			if t0 == 20 then
-				goto .L213
-			end
-			t0 = mem64[stack + frame.l0]
-			if t0 == 25 then
-				goto .L213
-			end
-			t0 = mem64[stack + frame.l0]
-			if t0 == 50 then
-				goto .L213
-			end
-			t0 = mem64[stack + frame.l0]
-			if t0 == 100 then
-				goto .L213
-			end
-			t0 = mem64[stack + frame.l0]
-			if t0 == 200 then
-				goto .L213
-			end
-			t0 = mem64[stack + frame.l0]
-			if t0 == 250 then
-				goto .L213
-			end
-			t0 = mem64[stack + frame.l0]
-			if t0 == 500 then
-				goto .L213
-			end
-			t0 = mem64[stack + frame.l0]
-			if t0 == 1000 then
-				goto .L213
-			end
-			t0 = mem64[stack + frame.l0]
-			if t0 == 2000 then
-				goto .L213
-			end
-			t0 = mem64[stack + frame.l0]
-			if t0 == 2500 then
-				goto .L213
-			end
-			t0 = mem64[stack + frame.l0]
-			t1 = 5000
-			if t0 ~= t1 then
-				goto .L212
-			end
-			.L213:
-			// @loc builtin_intl_fmt.hydro:1117
-			r0 = 1
-			goto .L211
-			.L212:
-			// @loc builtin_intl_fmt.hydro:1119
-			r0 = 0
-			.L211:
+		let r_s5 @ abi.arg0
+		r_s5 = sext32(r_s5)
+		// @loc builtin_intl_fmt.hydro:1116
+		if r_s5 == 1 then
+			goto .L213
 		end
+		if r_s5 == 2 then
+			goto .L213
+		end
+		if r_s5 == 5 then
+			goto .L213
+		end
+		if r_s5 == 10 then
+			goto .L213
+		end
+		if r_s5 == 20 then
+			goto .L213
+		end
+		if r_s5 == 25 then
+			goto .L213
+		end
+		if r_s5 == 50 then
+			goto .L213
+		end
+		if r_s5 == 100 then
+			goto .L213
+		end
+		if r_s5 == 200 then
+			goto .L213
+		end
+		if r_s5 == 250 then
+			goto .L213
+		end
+		if r_s5 == 500 then
+			goto .L213
+		end
+		if r_s5 == 1000 then
+			goto .L213
+		end
+		if r_s5 == 2000 then
+			goto .L213
+		end
+		if r_s5 == 2500 then
+			goto .L213
+		end
+		t0 = 5000
+		if r_s5 ~= t0 then
+			goto .L212
+		end
+		.L213:
+		// @loc builtin_intl_fmt.hydro:1117
+		r0 = 1
+		goto .L211
+		.L212:
+		// @loc builtin_intl_fmt.hydro:1119
+		r0 = 0
+		.L211:
 		ret
 	end
 
 // @hydro-local _is_sanctioned_unit_or_compound p const*u8 builtin_intl_fmt.hydro 1122 1 1 0 8 7
-// @hydro-local _is_sanctioned_unit_or_compound len u32 builtin_intl_fmt.hydro 1122 1 2 0 4 7
-// @hydro-local _is_sanctioned_unit_or_compound per_pos i32 builtin_intl_fmt.hydro 1125 0 0 8 4 2
+// @hydro-local _is_sanctioned_unit_or_compound len u32 builtin_intl_fmt.hydro 1122 1 3 0 4 7
+// @hydro-local _is_sanctioned_unit_or_compound per_pos i32 builtin_intl_fmt.hydro 1125 1 2 0 4 6
 // @hydro-local _is_sanctioned_unit_or_compound i u32 builtin_intl_fmt.hydro 1126 1 0 0 4 6
-// @hydro-local _is_sanctioned_unit_or_compound u1_len u32 builtin_intl_fmt.hydro 1137 1 3 0 4 6
+// @hydro-local _is_sanctioned_unit_or_compound u1_len u32 builtin_intl_fmt.hydro 1137 1 4 0 4 6
 // @hydro-local _is_sanctioned_unit_or_compound u2_off u32 builtin_intl_fmt.hydro 1138 1 0 0 4 6
 // @hydro-local _is_sanctioned_unit_or_compound u2_len u32 builtin_intl_fmt.hydro 1140 1 2 0 4 6
 // @loc builtin_intl_fmt.hydro:1122
@@ -7238,14 +7161,14 @@ _is_sanctioned_unit_or_compound:
 		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
-		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(e0: u64, l2: u64), align 16
+		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64), align 16
 			r_s1 := a0
-			r_s2:32 := a1:32
+			r_s3:32 := a1:32
 			// @loc builtin_intl_fmt.hydro:1123
 			a0 = 7
 			a1 := r_s1
-			a2 := r_s2
+			a2 := r_s3
 			invoke bintl.intl_tbl_list_find
 			t0 := r0
 			t0 = sext32(t0)
@@ -7254,15 +7177,14 @@ _is_sanctioned_unit_or_compound:
 				goto .L214
 			end
 			// @loc builtin_intl_fmt.hydro:1125
-			movi @t0, 18446744073709551615
-			mem64[stack + frame.l2] = t0
+			movi @r_s2, 18446744073709551615
 			// @loc builtin_intl_fmt.hydro:1126
 			r_s0 = 0
 			// @loc builtin_intl_fmt.hydro:1127
 			.L215:
 			t0 := r_s0
 			t0:32 += 5
-			if t0 >u r_s2 then
+			if t0 >u r_s3 then
 				goto .L216
 			end
 			// @loc builtin_intl_fmt.hydro:1128
@@ -7296,15 +7218,14 @@ _is_sanctioned_unit_or_compound:
 				goto .L217
 			end
 			// @loc builtin_intl_fmt.hydro:1129
-			t0 = mem64[stack + frame.l2]
-			if t0 >=s 0 then
+			if r_s2 >=s 0 then
 				r0 = 0
 				goto .L214
 			end
 			// @loc builtin_intl_fmt.hydro:1130
 			t0 := r_s0
 			t0 = sext32(t0)
-			mem64[stack + frame.l2] = t0
+			r_s2 := t0
 			// @loc builtin_intl_fmt.hydro:1131
 			r_s0:32 += 5
 			goto .L218
@@ -7315,33 +7236,30 @@ _is_sanctioned_unit_or_compound:
 			goto .L215
 			.L216:
 			// @loc builtin_intl_fmt.hydro:1136
-			t0 = mem64[stack + frame.l2]
-			if t0 <=s 0 then
+			if r_s2 <=s 0 then
 				r0 = 0
 				goto .L214
 			end
 			// @loc builtin_intl_fmt.hydro:1137
-			t0 = mem64[stack + frame.l2]
-			t0:32 := t0:32
-			r_s3 := t0
+			t0:32 := r_s2:32
+			r_s4 := t0
 			// @loc builtin_intl_fmt.hydro:1138
-			t0 = mem64[stack + frame.l2]
-			t0:32 := t0:32
+			t0:32 := r_s2:32
 			t0:32 += 5
 			r_s0 := t0
 			// @loc builtin_intl_fmt.hydro:1139
-			if r_s0 >=u r_s2 then
+			if r_s0 >=u r_s3 then
 				r0 = 0
 				goto .L214
 			end
 			// @loc builtin_intl_fmt.hydro:1140
-			t0 := r_s2
+			t0 := r_s3
 			t0:32 -= r_s0:32
 			r_s2 := t0
 			// @loc builtin_intl_fmt.hydro:1141
 			a0 = 7
 			a1 := r_s1
-			a2 := r_s3
+			a2 := r_s4
 			invoke bintl.intl_tbl_list_find
 			t0 := r0
 			t0 = sext32(t0)
@@ -7377,9 +7295,9 @@ _is_sanctioned_unit_or_compound:
 // @hydro-local _currency_default_digits cb [8]u8 builtin_intl_fmt.hydro 1147 0 0 8 8 2
 // @hydro-local _currency_default_digits cl u32 builtin_intl_fmt.hydro 1148 1 0 0 4 6
 // @hydro-local _currency_default_digits ok bool builtin_intl_fmt.hydro 1148 1 1 0 1 6
-// @hydro-local _currency_default_digits idx i32 builtin_intl_fmt.hydro 1150 0 0 16 4 2
-// @hydro-local _currency_default_digits base const*u8 builtin_intl_fmt.hydro 1152 1 0 0 8 6
-// @hydro-local _currency_default_digits len u32 builtin_intl_fmt.hydro 1152 1 1 0 4 6
+// @hydro-local _currency_default_digits idx i32 builtin_intl_fmt.hydro 1150 1 0 0 4 6
+// @hydro-local _currency_default_digits base const*u8 builtin_intl_fmt.hydro 1152 1 1 0 8 6
+// @hydro-local _currency_default_digits len u32 builtin_intl_fmt.hydro 1152 1 2 0 4 6
 // @loc builtin_intl_fmt.hydro:1146
 align 4
 _currency_default_digits:
@@ -7387,8 +7305,8 @@ _currency_default_digits:
 		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
-		let r_s0 @ abi.s0, r_s1 @ abi.s1
-		frame save abi.lr, abi.s0, abi.s1, locals(e0: u64, l1: u64, l4: u64), align 16
+		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, locals(e0: u64, l1: u64), align 16
 			r_s0 := a0
 			// @loc builtin_intl_fmt.hydro:1147
 			// @loc builtin_intl_fmt.hydro:1148
@@ -7427,25 +7345,24 @@ _currency_default_digits:
 			invoke bintl.intl_tbl_list_find
 			t0 := r0
 			t0 = sext32(t0)
-			mem64[stack + frame.l4] = t0
+			r_s0 := t0
 			// @loc builtin_intl_fmt.hydro:1151
-			if t0 <s 0 then
+			if r_s0 <s 0 then
 				r0 = 2
 				goto .L219
 			end
 			// @loc builtin_intl_fmt.hydro:1152
 			a0 = 3
 			invoke idata.intl_get_table
-			r_s0 := r0
+			r_s1 := r0
 			t0:32 := r1:32
-			r_s1 := t0
+			r_s2 := t0
 			// @loc builtin_intl_fmt.hydro:1153
-			t0 = mem64[stack + frame.l4]
-			t0:32 := t0:32
-			if t0 <u r_s1 then
+			t0:32 := r_s0:32
+			if t0 <u r_s2 then
 				// @loc builtin_intl_fmt.hydro:1154
-				t0 = mem64[stack + frame.l4]
-				t0 = mem8[r_s0 + t0]
+				t0 := r_s0
+				t0 = mem8[r_s1 + t0]
 				r0 := t0
 				goto .L219
 			end
@@ -7469,14 +7386,14 @@ _currency_default_digits:
 // @hydro-local _nf_ctor opts *core.JsObject builtin_intl_fmt.hydro 1173 1 2 0 8 6
 // @hydro-local _nf_ctor _ *core.JsString builtin_intl_fmt.hydro 1178 0 0 64 8 2
 // @hydro-local _nf_ctor opt_nu *core.JsString builtin_intl_fmt.hydro 1181 0 0 72 8 2
-// @hydro-local _nf_ctor nb [64]u8 builtin_intl_fmt.hydro 1185 0 0 608 64 2
+// @hydro-local _nf_ctor nb [64]u8 builtin_intl_fmt.hydro 1185 0 0 480 64 2
 // @hydro-local _nf_ctor nl u32 builtin_intl_fmt.hydro 1186 1 3 0 4 6
 // @hydro-local _nf_ctor nok bool builtin_intl_fmt.hydro 1186 1 4 0 1 6
 // @hydro-local _nf_ctor style_s *core.JsString builtin_intl_fmt.hydro 1195 0 0 80 8 2
-// @hydro-local _nf_ctor curr_s *core.JsString builtin_intl_fmt.hydro 1199 1 3 0 8 6
-// @hydro-local _nf_ctor cb [16]u8 builtin_intl_fmt.hydro 1203 0 0 672 16 2
-// @hydro-local _nf_ctor cl u32 builtin_intl_fmt.hydro 1204 1 4 0 4 6
-// @hydro-local _nf_ctor ok bool builtin_intl_fmt.hydro 1204 0 0 88 1 2
+// @hydro-local _nf_ctor curr_s *core.JsString builtin_intl_fmt.hydro 1199 0 0 88 8 2
+// @hydro-local _nf_ctor cb [16]u8 builtin_intl_fmt.hydro 1203 0 0 544 16 2
+// @hydro-local _nf_ctor cl u32 builtin_intl_fmt.hydro 1204 1 3 0 4 6
+// @hydro-local _nf_ctor ok bool builtin_intl_fmt.hydro 1204 1 4 0 1 6
 // @hydro-local _nf_ctor cu [4]u8 builtin_intl_fmt.hydro 1210 0 0 96 4 2
 // @hydro-local _nf_ctor curr_disp_s *core.JsString builtin_intl_fmt.hydro 1218 0 0 104 8 2
 // @hydro-local _nf_ctor curr_sign_s *core.JsString builtin_intl_fmt.hydro 1222 0 0 112 8 2
@@ -7485,73 +7402,73 @@ _currency_default_digits:
 // @hydro-local _nf_ctor is_curr bool builtin_intl_fmt.hydro 1234 0 0 136 1 2
 // @hydro-local _nf_ctor is_unit bool builtin_intl_fmt.hydro 1235 0 0 144 1 2
 // @hydro-local _nf_ctor is_pct bool builtin_intl_fmt.hydro 1236 1 4 0 1 6
-// @hydro-local _nf_ctor ub [64]u8 builtin_intl_fmt.hydro 1243 0 0 688 64 2
-// @hydro-local _nf_ctor ul u32 builtin_intl_fmt.hydro 1244 0 0 152 4 2
-// @hydro-local _nf_ctor ok bool builtin_intl_fmt.hydro 1244 0 0 160 1 2
-// @hydro-local _nf_ctor notation_s *core.JsString builtin_intl_fmt.hydro 1257 0 0 168 8 2
-// @hydro-local _nf_ctor is_compact bool builtin_intl_fmt.hydro 1260 0 0 176 1 2
-// @hydro-local _nf_ctor is_standard bool builtin_intl_fmt.hydro 1261 0 0 184 1 2
-// @hydro-local _nf_ctor mnfd_def i32 builtin_intl_fmt.hydro 1264 0 0 192 4 2
-// @hydro-local _nf_ctor mxfd_def i32 builtin_intl_fmt.hydro 1265 0 0 200 4 2
-// @hydro-local _nf_ctor cd i32 builtin_intl_fmt.hydro 1267 0 0 208 4 2
-// @hydro-local _nf_ctor mnid i32 builtin_intl_fmt.hydro 1279 0 0 216 4 2
-// @hydro-local _nf_ctor mnfd_v u64 builtin_intl_fmt.hydro 1282 1 4 0 8 6
-// @hydro-local _nf_ctor mxfd_v u64 builtin_intl_fmt.hydro 1286 0 0 224 8 2
-// @hydro-local _nf_ctor mnsd_v u64 builtin_intl_fmt.hydro 1290 0 0 232 8 2
-// @hydro-local _nf_ctor mxsd_v u64 builtin_intl_fmt.hydro 1294 0 0 240 8 2
-// @hydro-local _nf_ctor round_inc i32 builtin_intl_fmt.hydro 1298 0 0 248 4 2
-// @hydro-local _nf_ctor round_mode_s *core.JsString builtin_intl_fmt.hydro 1306 0 0 256 8 2
-// @hydro-local _nf_ctor round_prio_s *core.JsString builtin_intl_fmt.hydro 1310 0 0 264 8 2
-// @hydro-local _nf_ctor trail_zero_s *core.JsString builtin_intl_fmt.hydro 1314 0 0 272 8 2
-// @hydro-local _nf_ctor has_fd bool builtin_intl_fmt.hydro 1319 0 0 280 1 2
-// @hydro-local _nf_ctor has_sd bool builtin_intl_fmt.hydro 1320 0 0 288 1 2
-// @hydro-local _nf_ctor prio_auto bool builtin_intl_fmt.hydro 1321 0 0 296 1 2
-// @hydro-local _nf_ctor need_sd bool builtin_intl_fmt.hydro 1322 0 0 304 1 2
-// @hydro-local _nf_ctor need_fd bool builtin_intl_fmt.hydro 1323 0 0 312 1 2
-// @hydro-local _nf_ctor res_mnsd i32 builtin_intl_fmt.hydro 1325 0 0 320 4 2
-// @hydro-local _nf_ctor res_mxsd i32 builtin_intl_fmt.hydro 1326 0 0 328 4 2
-// @hydro-local _nf_ctor mn_s i32 builtin_intl_fmt.hydro 1329 0 0 336 4 2
-// @hydro-local _nf_ctor f u64 builtin_intl_fmt.hydro 1331 0 0 344 8 2
-// @hydro-local _nf_ctor ok bool builtin_intl_fmt.hydro 1331 0 0 352 1 2
-// @hydro-local _nf_ctor fl u64 builtin_intl_fmt.hydro 1333 0 0 360 8 2
-// @hydro-local _nf_ctor fi i64 builtin_intl_fmt.hydro 1334 0 0 368 8 2
-// @hydro-local _nf_ctor mx_s i32 builtin_intl_fmt.hydro 1342 0 0 376 4 2
-// @hydro-local _nf_ctor f u64 builtin_intl_fmt.hydro 1344 0 0 384 8 2
-// @hydro-local _nf_ctor ok bool builtin_intl_fmt.hydro 1344 0 0 392 1 2
-// @hydro-local _nf_ctor fl u64 builtin_intl_fmt.hydro 1346 0 0 400 8 2
-// @hydro-local _nf_ctor fi i64 builtin_intl_fmt.hydro 1347 0 0 408 8 2
-// @hydro-local _nf_ctor res_mnfd i32 builtin_intl_fmt.hydro 1363 0 0 416 4 2
-// @hydro-local _nf_ctor res_mxfd i32 builtin_intl_fmt.hydro 1364 0 0 424 4 2
-// @hydro-local _nf_ctor mn_f i32 builtin_intl_fmt.hydro 1367 0 0 432 4 2
-// @hydro-local _nf_ctor mx_f i32 builtin_intl_fmt.hydro 1368 0 0 440 4 2
-// @hydro-local _nf_ctor f u64 builtin_intl_fmt.hydro 1370 1 4 0 8 6
-// @hydro-local _nf_ctor ok bool builtin_intl_fmt.hydro 1370 0 0 448 1 2
-// @hydro-local _nf_ctor fl u64 builtin_intl_fmt.hydro 1372 0 0 456 8 2
-// @hydro-local _nf_ctor fi i64 builtin_intl_fmt.hydro 1373 0 0 464 8 2
-// @hydro-local _nf_ctor f u64 builtin_intl_fmt.hydro 1382 1 4 0 8 6
-// @hydro-local _nf_ctor ok bool builtin_intl_fmt.hydro 1382 0 0 472 1 2
-// @hydro-local _nf_ctor fl u64 builtin_intl_fmt.hydro 1384 0 0 480 8 2
-// @hydro-local _nf_ctor fi i64 builtin_intl_fmt.hydro 1385 0 0 488 8 2
-// @hydro-local _nf_ctor round_type u32 builtin_intl_fmt.hydro 1414 1 4 0 4 6
-// @hydro-local _nf_ctor compact_disp_s *core.JsString builtin_intl_fmt.hydro 1439 0 0 496 8 2
-// @hydro-local _nf_ctor def_ug_val u64 builtin_intl_fmt.hydro 1444 0 0 504 8 2
-// @hydro-local _nf_ctor ug_val u64 builtin_intl_fmt.hydro 1448 0 0 512 8 2
-// @hydro-local _nf_ctor raw_ug u64 builtin_intl_fmt.hydro 1449 0 0 520 8 2
-// @hydro-local _nf_ctor ugs *core.JsString builtin_intl_fmt.hydro 1457 0 0 528 8 2
-// @hydro-local _nf_ctor sign_disp_s *core.JsString builtin_intl_fmt.hydro 1472 0 0 536 8 2
-// @hydro-local _nf_ctor base_loc *core.JsString builtin_intl_fmt.hydro 1477 0 0 544 8 2
-// @hydro-local _nf_ctor full_tag *core.JsString builtin_intl_fmt.hydro 1477 0 0 552 8 2
-// @hydro-local _nf_ctor res_nu *core.JsString builtin_intl_fmt.hydro 1481 0 0 560 8 2
-// @hydro-local _nf_ctor nb2 [64]u8 builtin_intl_fmt.hydro 1482 0 0 752 64 2
+// @hydro-local _nf_ctor ub [64]u8 builtin_intl_fmt.hydro 1243 0 0 560 64 2
+// @hydro-local _nf_ctor ul u32 builtin_intl_fmt.hydro 1244 1 3 0 4 6
+// @hydro-local _nf_ctor ok bool builtin_intl_fmt.hydro 1244 0 0 152 1 2
+// @hydro-local _nf_ctor notation_s *core.JsString builtin_intl_fmt.hydro 1257 0 0 160 8 2
+// @hydro-local _nf_ctor is_compact bool builtin_intl_fmt.hydro 1260 0 0 168 1 2
+// @hydro-local _nf_ctor is_standard bool builtin_intl_fmt.hydro 1261 1 3 0 1 6
+// @hydro-local _nf_ctor mnfd_def i32 builtin_intl_fmt.hydro 1264 0 0 176 4 2
+// @hydro-local _nf_ctor mxfd_def i32 builtin_intl_fmt.hydro 1265 0 0 184 4 2
+// @hydro-local _nf_ctor cd i32 builtin_intl_fmt.hydro 1267 1 3 0 4 6
+// @hydro-local _nf_ctor mnid i32 builtin_intl_fmt.hydro 1279 0 0 192 4 2
+// @hydro-local _nf_ctor mnfd_v u64 builtin_intl_fmt.hydro 1282 0 0 200 8 2
+// @hydro-local _nf_ctor mxfd_v u64 builtin_intl_fmt.hydro 1286 0 0 208 8 2
+// @hydro-local _nf_ctor mnsd_v u64 builtin_intl_fmt.hydro 1290 1 3 0 8 6
+// @hydro-local _nf_ctor mxsd_v u64 builtin_intl_fmt.hydro 1294 1 4 0 8 6
+// @hydro-local _nf_ctor round_inc i32 builtin_intl_fmt.hydro 1298 0 0 216 4 2
+// @hydro-local _nf_ctor round_mode_s *core.JsString builtin_intl_fmt.hydro 1306 0 0 224 8 2
+// @hydro-local _nf_ctor round_prio_s *core.JsString builtin_intl_fmt.hydro 1310 0 0 232 8 2
+// @hydro-local _nf_ctor trail_zero_s *core.JsString builtin_intl_fmt.hydro 1314 0 0 240 8 2
+// @hydro-local _nf_ctor has_fd bool builtin_intl_fmt.hydro 1319 0 0 248 1 2
+// @hydro-local _nf_ctor has_sd bool builtin_intl_fmt.hydro 1320 0 0 256 1 2
+// @hydro-local _nf_ctor prio_auto bool builtin_intl_fmt.hydro 1321 0 0 264 1 2
+// @hydro-local _nf_ctor need_sd bool builtin_intl_fmt.hydro 1322 0 0 272 1 2
+// @hydro-local _nf_ctor need_fd bool builtin_intl_fmt.hydro 1323 0 0 280 1 2
+// @hydro-local _nf_ctor res_mnsd i32 builtin_intl_fmt.hydro 1325 0 0 288 4 2
+// @hydro-local _nf_ctor res_mxsd i32 builtin_intl_fmt.hydro 1326 0 0 296 4 2
+// @hydro-local _nf_ctor mn_s i32 builtin_intl_fmt.hydro 1329 0 0 304 4 2
+// @hydro-local _nf_ctor f u64 builtin_intl_fmt.hydro 1331 0 0 312 8 2
+// @hydro-local _nf_ctor ok bool builtin_intl_fmt.hydro 1331 1 3 0 1 6
+// @hydro-local _nf_ctor fl u64 builtin_intl_fmt.hydro 1333 1 3 0 8 6
+// @hydro-local _nf_ctor fi i64 builtin_intl_fmt.hydro 1334 1 3 0 8 6
+// @hydro-local _nf_ctor mx_s i32 builtin_intl_fmt.hydro 1342 0 0 320 4 2
+// @hydro-local _nf_ctor f u64 builtin_intl_fmt.hydro 1344 1 4 0 8 6
+// @hydro-local _nf_ctor ok bool builtin_intl_fmt.hydro 1344 1 3 0 1 6
+// @hydro-local _nf_ctor fl u64 builtin_intl_fmt.hydro 1346 1 3 0 8 6
+// @hydro-local _nf_ctor fi i64 builtin_intl_fmt.hydro 1347 1 3 0 8 6
+// @hydro-local _nf_ctor res_mnfd i32 builtin_intl_fmt.hydro 1363 0 0 328 4 2
+// @hydro-local _nf_ctor res_mxfd i32 builtin_intl_fmt.hydro 1364 0 0 336 4 2
+// @hydro-local _nf_ctor mn_f i32 builtin_intl_fmt.hydro 1367 1 4 0 4 6
+// @hydro-local _nf_ctor mx_f i32 builtin_intl_fmt.hydro 1368 1 3 0 4 6
+// @hydro-local _nf_ctor f u64 builtin_intl_fmt.hydro 1370 0 0 344 8 2
+// @hydro-local _nf_ctor ok bool builtin_intl_fmt.hydro 1370 0 0 352 1 2
+// @hydro-local _nf_ctor fl u64 builtin_intl_fmt.hydro 1372 0 0 360 8 2
+// @hydro-local _nf_ctor fi i64 builtin_intl_fmt.hydro 1373 0 0 368 8 2
+// @hydro-local _nf_ctor f u64 builtin_intl_fmt.hydro 1382 0 0 376 8 2
+// @hydro-local _nf_ctor ok bool builtin_intl_fmt.hydro 1382 0 0 384 1 2
+// @hydro-local _nf_ctor fl u64 builtin_intl_fmt.hydro 1384 0 0 392 8 2
+// @hydro-local _nf_ctor fi i64 builtin_intl_fmt.hydro 1385 0 0 400 8 2
+// @hydro-local _nf_ctor round_type u32 builtin_intl_fmt.hydro 1414 1 3 0 4 6
+// @hydro-local _nf_ctor compact_disp_s *core.JsString builtin_intl_fmt.hydro 1439 0 0 408 8 2
+// @hydro-local _nf_ctor def_ug_val u64 builtin_intl_fmt.hydro 1444 0 0 416 8 2
+// @hydro-local _nf_ctor ug_val u64 builtin_intl_fmt.hydro 1448 0 0 424 8 2
+// @hydro-local _nf_ctor raw_ug u64 builtin_intl_fmt.hydro 1449 1 4 0 8 6
+// @hydro-local _nf_ctor ugs *core.JsString builtin_intl_fmt.hydro 1457 1 4 0 8 6
+// @hydro-local _nf_ctor sign_disp_s *core.JsString builtin_intl_fmt.hydro 1472 0 0 432 8 2
+// @hydro-local _nf_ctor base_loc *core.JsString builtin_intl_fmt.hydro 1477 0 0 440 8 2
+// @hydro-local _nf_ctor full_tag *core.JsString builtin_intl_fmt.hydro 1477 0 0 448 8 2
+// @hydro-local _nf_ctor res_nu *core.JsString builtin_intl_fmt.hydro 1481 0 0 456 8 2
+// @hydro-local _nf_ctor nb2 [64]u8 builtin_intl_fmt.hydro 1482 0 0 624 64 2
 // @hydro-local _nf_ctor nu_from_opt bool builtin_intl_fmt.hydro 1483 1 2 0 1 6
-// @hydro-local _nf_ctor nl2 u32 builtin_intl_fmt.hydro 1485 0 0 568 4 2
-// @hydro-local _nf_ctor tbuf [256]u8 builtin_intl_fmt.hydro 1492 0 0 816 256 2
+// @hydro-local _nf_ctor nl2 u32 builtin_intl_fmt.hydro 1485 1 4 0 4 6
+// @hydro-local _nf_ctor tbuf [256]u8 builtin_intl_fmt.hydro 1492 0 0 688 256 2
 // @hydro-local _nf_ctor tlen u32 builtin_intl_fmt.hydro 1493 1 2 0 4 6
 // @hydro-local _nf_ctor ul u32 builtin_intl_fmt.hydro 1494 1 2 0 4 6
-// @hydro-local _nf_ctor uf bool builtin_intl_fmt.hydro 1494 0 0 576 1 2
-// @hydro-local _nf_ctor np const*u8 builtin_intl_fmt.hydro 1498 0 0 584 8 2
-// @hydro-local _nf_ctor nn u32 builtin_intl_fmt.hydro 1498 0 0 592 4 2
-// @hydro-local _nf_ctor cend u32 builtin_intl_fmt.hydro 1500 0 0 600 4 2
+// @hydro-local _nf_ctor uf bool builtin_intl_fmt.hydro 1494 1 4 0 1 6
+// @hydro-local _nf_ctor np const*u8 builtin_intl_fmt.hydro 1498 1 4 0 8 6
+// @hydro-local _nf_ctor nn u32 builtin_intl_fmt.hydro 1498 0 0 464 4 2
+// @hydro-local _nf_ctor cend u32 builtin_intl_fmt.hydro 1500 0 0 472 4 2
 // @hydro-local _nf_ctor ci u64 builtin_intl_fmt.hydro 1501 1 2 0 8 4
 // @hydro-local _nf_ctor inst *core.JsObject builtin_intl_fmt.hydro 1514 1 2 0 8 6
 // @hydro-local _nf_ctor out_v u64 builtin_intl_fmt.hydro 1548 1 2 0 8 6
@@ -7570,7 +7487,7 @@ _nf_ctor:
 		elseif_arch aarch64
 			mov @t0, x4
 		end
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, e2: u64, l1: u64, l4: u64, l6: u64, l8: u64, l9: u64, l11: u64, l12: u64, l16: u64, l20: u64, l21: u64, l22: u64, l23: u64, l24: u64, l25: u64, l26: u64, l27: u64, l30: u64, l31: u64, l32: u64, l33: u64, l34: u64, l35: u64, l36: u64, l37: u64, l38: u64, l40: u64, l41: u64, l42: u64, l43: u64, l44: u64, l45: u64, l46: u64, l47: u64, l48: u64, l49: u64, l50: u64, l51: u64, l52: u64, l53: u64, l54: u64, l55: u64, l56: u64, l57: u64, l58: u64, l59: u64, l60: u64, l61: u64, l62: u64, l63: u64, l64: u64, l65: u64, l66: u64, l67: u64, l69: u64, l70: u64, l71: u64, l73: u64, l74: u64, l75: u64, l77: u64, l78: u64, l79: u64, l80: u64, l81: u64, l82: u64, l83: u64, l84: u64, l85: u64, l88: u64, l92: u64, l93: u64, l94: u64, l95: u64, l13: u8[64], l18: u8[16], l29: u8[64], l86: u8[64], l89: u8[256]), outargs 48, align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, e2: u64, l1: u64, l4: u64, l6: u64, l8: u64, l9: u64, l11: u64, l12: u64, l16: u64, l17: u64, l21: u64, l22: u64, l23: u64, l24: u64, l25: u64, l26: u64, l27: u64, l31: u64, l32: u64, l33: u64, l35: u64, l36: u64, l38: u64, l39: u64, l40: u64, l43: u64, l44: u64, l45: u64, l46: u64, l47: u64, l48: u64, l49: u64, l50: u64, l51: u64, l52: u64, l53: u64, l54: u64, l55: u64, l59: u64, l64: u64, l65: u64, l68: u64, l69: u64, l70: u64, l71: u64, l72: u64, l73: u64, l74: u64, l75: u64, l77: u64, l78: u64, l79: u64, l82: u64, l83: u64, l84: u64, l85: u64, l94: u64, l95: u64, l13: u8[64], l18: u8[16], l29: u8[64], l86: u8[64], l89: u8[256]), outargs 48, align 16
 			mem64[stack + frame.l4] = t0
 			r_s0 := a0
 			mem64[stack + frame.l1] = a1
@@ -7845,7 +7762,7 @@ _nf_ctor:
 			end
 			invoke bintl.intl_get_string_option
 			t0 := r0
-			r_s3 := t0
+			mem64[stack + frame.l17] = t0
 			// @loc builtin_intl_fmt.hydro:1200
 			t0 = mem32[r_s0 + 224]
 			if t0 ~= 0 then
@@ -7856,15 +7773,15 @@ _nf_ctor:
 				goto .L222
 			end
 			// @loc builtin_intl_fmt.hydro:1201
-			t0 := r_s3
+			t0 = mem64[stack + frame.l17]
 			if t0 ~= 0 then
 				// @loc builtin_intl_fmt.hydro:1202
 				a0 := r_s0
-				a1 := r_s3
+				a1 = mem64[stack + frame.l17]
 				invoke core.gc_root_push_str
 				// @loc builtin_intl_fmt.hydro:1203
 				// @loc builtin_intl_fmt.hydro:1204
-				a0 := r_s3
+				a0 = mem64[stack + frame.l17]
 				addr_stack @t0, frame.l18
 				mem64[stack + frame.e0] = t0
 				t0 = 0
@@ -7874,14 +7791,13 @@ _nf_ctor:
 				a2 = 16
 				invoke _str_to_ascii_buf
 				t0:32 := r0:32
-				r_s4 := t0
-				mem64[stack + frame.l20] = r1
+				r_s3 := t0
+				r_s4 := r1
 				// @loc builtin_intl_fmt.hydro:1205
-				t0 := r1
-				if t0 == 0 then
+				if r_s4 == 0 then
 					goto .L234
 				end
-				if r_s4 ~= 3 then
+				if r_s3 ~= 3 then
 					goto .L234
 				end
 				addr_stack @t0, frame.l18
@@ -8074,10 +7990,10 @@ _nf_ctor:
 				a2 = 3
 				invoke core.str_new_utf8
 				t0 := r0
-				r_s3 := t0
+				mem64[stack + frame.l17] = t0
 				// @loc builtin_intl_fmt.hydro:1215
 				a0 := r_s0
-				a1 := r_s3
+				a1 = mem64[stack + frame.l17]
 				invoke core.gc_root_push_str
 			end
 			// @loc builtin_intl_fmt.hydro:1218
@@ -8233,7 +8149,7 @@ _nf_ctor:
 			if t0 == 0 then
 				goto .L254
 			end
-			t0 := r_s3
+			t0 = mem64[stack + frame.l17]
 			if t0 ~= 0 then
 				goto .L254
 			end
@@ -8266,7 +8182,7 @@ _nf_ctor:
 				a2 = 64
 				invoke _str_to_ascii_buf
 				t0:32 := r0:32
-				mem64[stack + frame.l30] = t0
+				r_s3 := t0
 				mem64[stack + frame.l31] = r1
 				// @loc builtin_intl_fmt.hydro:1245
 				t0 := r1
@@ -8279,7 +8195,7 @@ _nf_ctor:
 				t1 = mem64[stack + frame.e0]
 				t0 += t1
 				a0 := t0
-				a1 = mem64[stack + frame.l30]
+				a1 := r_s3
 				invoke _is_sanctioned_unit_or_compound
 				t0 := r0
 				if t0 ~= 0 then
@@ -8363,7 +8279,7 @@ _nf_ctor:
 			a1 := t0
 			invoke _str_eq_cstr
 			t0 := r0
-			mem64[stack + frame.l34] = t0
+			r_s3 := t0
 			// @loc builtin_intl_fmt.hydro:1264
 			t0 = 0
 			mem64[stack + frame.l35] = t0
@@ -8375,20 +8291,20 @@ _nf_ctor:
 			if t0 == 0 then
 				goto .L257
 			end
-			t0 = mem64[stack + frame.l34]
-			if t0 == 0 then
+			if r_s3 == 0 then
 				goto .L257
 			end
 			// @loc builtin_intl_fmt.hydro:1267
-			a0 := r_s3
+			a0 = mem64[stack + frame.l17]
 			invoke _currency_default_digits
 			t0 := r0
 			t0 = sext32(t0)
-			mem64[stack + frame.l37] = t0
+			r_s3 := t0
 			// @loc builtin_intl_fmt.hydro:1268
+			t0 := r_s3
 			mem64[stack + frame.l35] = t0
 			// @loc builtin_intl_fmt.hydro:1269
-			t0 = mem64[stack + frame.l37]
+			t0 := r_s3
 			mem64[stack + frame.l36] = t0
 			goto .L258
 			.L257:
@@ -8471,7 +8387,7 @@ _nf_ctor:
 			a2 = mem64[stack + frame.e2]
 			invoke obj.obj_get
 			t0 := r0
-			r_s4 := t0
+			mem64[stack + frame.l39] = t0
 			// @loc builtin_intl_fmt.hydro:1283
 			t0 = mem32[r_s0 + 224]
 			if t0 ~= 0 then
@@ -8483,7 +8399,7 @@ _nf_ctor:
 			end
 			// @loc builtin_intl_fmt.hydro:1284
 			a0 := r_s0
-			a1 := r_s4
+			a1 = mem64[stack + frame.l39]
 			invoke core.gc_root_push
 			// @loc builtin_intl_fmt.hydro:1286
 			t0 := r_s0
@@ -8545,7 +8461,7 @@ _nf_ctor:
 			a2 = mem64[stack + frame.e2]
 			invoke obj.obj_get
 			t0 := r0
-			mem64[stack + frame.l41] = t0
+			r_s3 := t0
 			// @loc builtin_intl_fmt.hydro:1291
 			t0 = mem32[r_s0 + 224]
 			if t0 ~= 0 then
@@ -8557,7 +8473,7 @@ _nf_ctor:
 			end
 			// @loc builtin_intl_fmt.hydro:1292
 			a0 := r_s0
-			a1 = mem64[stack + frame.l41]
+			a1 := r_s3
 			invoke core.gc_root_push
 			// @loc builtin_intl_fmt.hydro:1294
 			t0 := r_s0
@@ -8582,7 +8498,7 @@ _nf_ctor:
 			a2 = mem64[stack + frame.e2]
 			invoke obj.obj_get
 			t0 := r0
-			mem64[stack + frame.l42] = t0
+			r_s4 := t0
 			// @loc builtin_intl_fmt.hydro:1295
 			t0 = mem32[r_s0 + 224]
 			if t0 ~= 0 then
@@ -8594,7 +8510,7 @@ _nf_ctor:
 			end
 			// @loc builtin_intl_fmt.hydro:1296
 			a0 := r_s0
-			a1 = mem64[stack + frame.l42]
+			a1 := r_s4
 			invoke core.gc_root_push
 			// @loc builtin_intl_fmt.hydro:1298
 			a0 := r_s0
@@ -8746,7 +8662,7 @@ _nf_ctor:
 			a1 = mem64[stack + frame.l46]
 			invoke core.gc_root_push_str
 			// @loc builtin_intl_fmt.hydro:1319
-			t0 := r_s4
+			t0 = mem64[stack + frame.l39]
 			movi @t1, 18444773748872577024
 			if_arch aarch64
 				cmp @t0, @t1
@@ -8772,7 +8688,7 @@ _nf_ctor:
 			.L260:
 			mem64[stack + frame.l47] = t0
 			// @loc builtin_intl_fmt.hydro:1320
-			t0 = mem64[stack + frame.l41]
+			t0 := r_s3
 			movi @t1, 18444773748872577024
 			if_arch aarch64
 				cmp @t0, @t1
@@ -8785,7 +8701,7 @@ _nf_ctor:
 			if t0 ~= 0 then
 				goto .L261
 			end
-			t0 = mem64[stack + frame.l42]
+			t0 := r_s4
 			movi @t1, 18444773748872577024
 			if_arch aarch64
 				cmp @t0, @t1
@@ -8865,18 +8781,16 @@ _nf_ctor:
 					t0 = 1
 					mem64[stack + frame.l54] = t0
 					// @loc builtin_intl_fmt.hydro:1330
-					t0 = mem64[stack + frame.l41]
-					movi @t1, 18444773748872577024
-					if t0 ~= t1 then
+					movi @t0, 18444773748872577024
+					if r_s3 ~= t0 then
 						// @loc builtin_intl_fmt.hydro:1331
 						a0 := r_s0
-						a1 = mem64[stack + frame.l41]
+						a1 := r_s3
 						invoke obj.val_to_number_bits
 						mem64[stack + frame.l55] = r0
-						mem64[stack + frame.l56] = r1
+						r_s3 := r1
 						// @loc builtin_intl_fmt.hydro:1332
-						t0 := r1
-						if t0 == 0 then
+						if r_s3 == 0 then
 							goto .L266
 						end
 						t0 = mem32[r_s0 + 224]
@@ -8894,12 +8808,12 @@ _nf_ctor:
 						a0 = mem64[stack + frame.l55]
 						invoke rt.f64_floor
 						t0 := r0
-						mem64[stack + frame.l57] = t0
+						r_s3 := t0
 						// @loc builtin_intl_fmt.hydro:1334
-						a0 := t0
+						a0 := r_s3
 						invoke rt.f64_to_i64
 						t0 := r0
-						mem64[stack + frame.l58] = t0
+						r_s3 := t0
 						// @loc builtin_intl_fmt.hydro:1335
 						t0 = mem64[stack + frame.l55]
 						movi @t1, 9223372036854775807
@@ -8908,12 +8822,10 @@ _nf_ctor:
 						if t0 >u t1 then
 							goto .L268
 						end
-						t0 = mem64[stack + frame.l58]
-						if t0 <s 1 then
+						if r_s3 <s 1 then
 							goto .L268
 						end
-						t0 = mem64[stack + frame.l58]
-						if t0 <=s 21 then
+						if r_s3 <=s 21 then
 							goto .L267
 						end
 						.L268:
@@ -8932,7 +8844,7 @@ _nf_ctor:
 						goto .L222
 						.L267:
 						// @loc builtin_intl_fmt.hydro:1340
-						t0 = mem64[stack + frame.l58]
+						t0 := r_s3
 						t0 = sext32(t0)
 						mem64[stack + frame.l54] = t0
 					end
@@ -8940,18 +8852,16 @@ _nf_ctor:
 					t0 = 21
 					mem64[stack + frame.l59] = t0
 					// @loc builtin_intl_fmt.hydro:1343
-					t0 = mem64[stack + frame.l42]
-					movi @t1, 18444773748872577024
-					if t0 ~= t1 then
+					movi @t0, 18444773748872577024
+					if r_s4 ~= t0 then
 						// @loc builtin_intl_fmt.hydro:1344
 						a0 := r_s0
-						a1 = mem64[stack + frame.l42]
+						a1 := r_s4
 						invoke obj.val_to_number_bits
-						mem64[stack + frame.l60] = r0
-						mem64[stack + frame.l61] = r1
+						r_s4 := r0
+						r_s3 := r1
 						// @loc builtin_intl_fmt.hydro:1345
-						t0 := r1
-						if t0 == 0 then
+						if r_s3 == 0 then
 							goto .L270
 						end
 						t0 = mem32[r_s0 + 224]
@@ -8966,17 +8876,17 @@ _nf_ctor:
 						goto .L222
 						.L269:
 						// @loc builtin_intl_fmt.hydro:1346
-						a0 = mem64[stack + frame.l60]
+						a0 := r_s4
 						invoke rt.f64_floor
 						t0 := r0
-						mem64[stack + frame.l62] = t0
+						r_s3 := t0
 						// @loc builtin_intl_fmt.hydro:1347
-						a0 := t0
+						a0 := r_s3
 						invoke rt.f64_to_i64
 						t0 := r0
-						mem64[stack + frame.l63] = t0
+						r_s3 := t0
 						// @loc builtin_intl_fmt.hydro:1348
-						t0 = mem64[stack + frame.l60]
+						t0 := r_s4
 						movi @t1, 9223372036854775807
 						t0 &= t1
 						movi @t1, 9218868437227405312
@@ -8984,13 +8894,10 @@ _nf_ctor:
 							goto .L272
 						end
 						t0 = mem64[stack + frame.l54]
-						t1 := t0
-						t0 = mem64[stack + frame.l63]
-						if t0 <s t1 then
+						if r_s3 <s t0 then
 							goto .L272
 						end
-						t0 = mem64[stack + frame.l63]
-						if t0 <=s 21 then
+						if r_s3 <=s 21 then
 							goto .L271
 						end
 						.L272:
@@ -9009,7 +8916,7 @@ _nf_ctor:
 						goto .L222
 						.L271:
 						// @loc builtin_intl_fmt.hydro:1353
-						t0 = mem64[stack + frame.l63]
+						t0 := r_s3
 						t0 = sext32(t0)
 						mem64[stack + frame.l59] = t0
 					end
@@ -9041,19 +8948,18 @@ _nf_ctor:
 				t0 = mem64[stack + frame.l47]
 				if t0 ~= 0 then
 					// @loc builtin_intl_fmt.hydro:1367
-					movi @t0, 18446744073709551615
-					mem64[stack + frame.l66] = t0
+					movi @r_s4, 18446744073709551615
 					// @loc builtin_intl_fmt.hydro:1368
-					movi @t0, 18446744073709551615
-					mem64[stack + frame.l67] = t0
+					movi @r_s3, 18446744073709551615
 					// @loc builtin_intl_fmt.hydro:1369
-					movi @t0, 18444773748872577024
-					if r_s4 ~= t0 then
+					t0 = mem64[stack + frame.l39]
+					movi @t1, 18444773748872577024
+					if t0 ~= t1 then
 						// @loc builtin_intl_fmt.hydro:1370
 						a0 := r_s0
-						a1 := r_s4
+						a1 = mem64[stack + frame.l39]
 						invoke obj.val_to_number_bits
-						r_s4 := r0
+						mem64[stack + frame.l68] = r0
 						mem64[stack + frame.l69] = r1
 						// @loc builtin_intl_fmt.hydro:1371
 						t0 := r1
@@ -9072,7 +8978,7 @@ _nf_ctor:
 						goto .L222
 						.L273:
 						// @loc builtin_intl_fmt.hydro:1372
-						a0 := r_s4
+						a0 = mem64[stack + frame.l68]
 						invoke rt.f64_floor
 						t0 := r0
 						mem64[stack + frame.l70] = t0
@@ -9082,7 +8988,7 @@ _nf_ctor:
 						t0 := r0
 						mem64[stack + frame.l71] = t0
 						// @loc builtin_intl_fmt.hydro:1374
-						t0 := r_s4
+						t0 = mem64[stack + frame.l68]
 						movi @t1, 9223372036854775807
 						t0 &= t1
 						movi @t1, 9218868437227405312
@@ -9115,7 +9021,7 @@ _nf_ctor:
 						// @loc builtin_intl_fmt.hydro:1379
 						t0 = mem64[stack + frame.l71]
 						t0 = sext32(t0)
-						mem64[stack + frame.l66] = t0
+						r_s4 := t0
 					end
 					// @loc builtin_intl_fmt.hydro:1381
 					t0 = mem64[stack + frame.l40]
@@ -9125,7 +9031,7 @@ _nf_ctor:
 						a0 := r_s0
 						a1 = mem64[stack + frame.l40]
 						invoke obj.val_to_number_bits
-						r_s4 := r0
+						mem64[stack + frame.l72] = r0
 						mem64[stack + frame.l73] = r1
 						// @loc builtin_intl_fmt.hydro:1383
 						t0 := r1
@@ -9144,7 +9050,7 @@ _nf_ctor:
 						goto .L222
 						.L277:
 						// @loc builtin_intl_fmt.hydro:1384
-						a0 := r_s4
+						a0 = mem64[stack + frame.l72]
 						invoke rt.f64_floor
 						t0 := r0
 						mem64[stack + frame.l74] = t0
@@ -9154,7 +9060,7 @@ _nf_ctor:
 						t0 := r0
 						mem64[stack + frame.l75] = t0
 						// @loc builtin_intl_fmt.hydro:1386
-						t0 := r_s4
+						t0 = mem64[stack + frame.l72]
 						movi @t1, 9223372036854775807
 						t0 &= t1
 						movi @t1, 9218868437227405312
@@ -9187,45 +9093,33 @@ _nf_ctor:
 						// @loc builtin_intl_fmt.hydro:1391
 						t0 = mem64[stack + frame.l75]
 						t0 = sext32(t0)
-						mem64[stack + frame.l67] = t0
+						r_s3 := t0
 					end
 					// @loc builtin_intl_fmt.hydro:1393
-					t0 = mem64[stack + frame.l66]
-					if t0 <s 0 then
+					if r_s4 <s 0 then
 						// @loc builtin_intl_fmt.hydro:1394
-						t0 = mem64[stack + frame.l35]
-						mem64[stack + frame.l66] = t0
+						r_s4 = mem64[stack + frame.l35]
 						// @loc builtin_intl_fmt.hydro:1395
-						t0 = mem64[stack + frame.l67]
-						if t0 <s 0 then
+						if r_s3 <s 0 then
 							goto .L281
 						end
-						t0 = mem64[stack + frame.l66]
-						t1 = mem64[stack + frame.l67]
-						if t0 <=s t1 then
+						if r_s4 <=s r_s3 then
 							goto .L281
 						end
-						t0 = mem64[stack + frame.l67]
-						mem64[stack + frame.l66] = t0
+						r_s4 := r_s3
 						.L281:
 					end
 					// @loc builtin_intl_fmt.hydro:1397
-					t0 = mem64[stack + frame.l67]
-					if t0 <s 0 then
+					if r_s3 <s 0 then
 						// @loc builtin_intl_fmt.hydro:1398
-						t0 = mem64[stack + frame.l36]
-						mem64[stack + frame.l67] = t0
+						r_s3 = mem64[stack + frame.l36]
 						// @loc builtin_intl_fmt.hydro:1399
-						t1 = mem64[stack + frame.l66]
-						if t0 <s t1 then
-							t0 = mem64[stack + frame.l66]
-							mem64[stack + frame.l67] = t0
+						if r_s3 <s r_s4 then
+							r_s3 := r_s4
 						end
 					end
 					// @loc builtin_intl_fmt.hydro:1401
-					t0 = mem64[stack + frame.l66]
-					t1 = mem64[stack + frame.l67]
-					if t0 >s t1 then
+					if r_s4 >s r_s3 then
 						// @loc builtin_intl_fmt.hydro:1402
 						a0 := r_s0
 						addr @t0, _hstr_6929
@@ -9241,10 +9135,10 @@ _nf_ctor:
 						goto .L222
 					end
 					// @loc builtin_intl_fmt.hydro:1406
-					t0 = mem64[stack + frame.l66]
+					t0 := r_s4
 					mem64[stack + frame.l64] = t0
 					// @loc builtin_intl_fmt.hydro:1407
-					t0 = mem64[stack + frame.l67]
+					t0 := r_s3
 					mem64[stack + frame.l65] = t0
 				else
 					// @loc builtin_intl_fmt.hydro:1409
@@ -9256,7 +9150,7 @@ _nf_ctor:
 				end
 			end
 			// @loc builtin_intl_fmt.hydro:1414
-			r_s4 = 0
+			r_s3 = 0
 			// @loc builtin_intl_fmt.hydro:1415
 			t0 = mem64[stack + frame.l48]
 			if t0 ~= 0 then
@@ -9275,7 +9169,7 @@ _nf_ctor:
 				goto .L282
 			end
 			// @loc builtin_intl_fmt.hydro:1416
-			r_s4 = 4
+			r_s3 = 4
 			goto .L283
 			.L282:
 			// @loc builtin_intl_fmt.hydro:1417
@@ -9290,9 +9184,9 @@ _nf_ctor:
 			invoke _str_eq_cstr
 			t0 := r0
 			if t0 ~= 0 then
-				r_s4 = 2
+				r_s3 = 2
 			else
-				r_s4 = 3
+				r_s3 = 3
 			end
 			goto .L285
 			.L284:
@@ -9300,10 +9194,10 @@ _nf_ctor:
 			t0 = mem64[stack + frame.l48]
 			if t0 ~= 0 then
 				// @loc builtin_intl_fmt.hydro:1420
-				r_s4 = 1
+				r_s3 = 1
 			else
 				// @loc builtin_intl_fmt.hydro:1422
-				r_s4 = 0
+				r_s3 = 0
 			end
 			.L285:
 			.L283:
@@ -9311,7 +9205,7 @@ _nf_ctor:
 			t0 = mem64[stack + frame.l43]
 			if t0 ~= 1 then
 				// @loc builtin_intl_fmt.hydro:1426
-				if r_s4 ~= 0 then
+				if r_s3 ~= 0 then
 					// @loc builtin_intl_fmt.hydro:1427
 					a0 := r_s0
 					addr @t0, _hstr_7010
@@ -9426,7 +9320,7 @@ _nf_ctor:
 			a2 = mem64[stack + frame.e2]
 			invoke obj.obj_get
 			t0 := r0
-			mem64[stack + frame.l80] = t0
+			r_s4 := t0
 			// @loc builtin_intl_fmt.hydro:1450
 			t0 = mem32[r_s0 + 224]
 			if t0 ~= 0 then
@@ -9437,13 +9331,11 @@ _nf_ctor:
 				goto .L222
 			end
 			// @loc builtin_intl_fmt.hydro:1451
-			t0 = mem64[stack + frame.l80]
-			movi @t1, 18444773748872577024
-			if t0 ~= t1 then
+			movi @t0, 18444773748872577024
+			if r_s4 ~= t0 then
 				// @loc builtin_intl_fmt.hydro:1452
-				t0 = mem64[stack + frame.l80]
-				movi @t1, 18444773748872577027
-				if t0 == t1 then
+				movi @t0, 18444773748872577027
+				if r_s4 == t0 then
 					// @loc builtin_intl_fmt.hydro:1453
 					a0 := r_s0
 					addr @t0, _hstr_7140
@@ -9456,7 +9348,7 @@ _nf_ctor:
 					mem64[stack + frame.l79] = t0
 				else
 					// @loc builtin_intl_fmt.hydro:1454
-					a0 = mem64[stack + frame.l80]
+					a0 := r_s4
 					invoke obj.val_to_boolean
 					t0 := r0
 					if t0 ~= 0 then
@@ -9469,16 +9361,16 @@ _nf_ctor:
 					.L286:
 					// @loc builtin_intl_fmt.hydro:1457
 					a0 := r_s0
-					a1 = mem64[stack + frame.l80]
+					a1 := r_s4
 					invoke obj.val_to_string
 					t0 := r0
-					mem64[stack + frame.l81] = t0
+					r_s4 := t0
 					// @loc builtin_intl_fmt.hydro:1458
 					t0 = mem32[r_s0 + 224]
 					if t0 ~= 0 then
 						goto .L289
 					end
-					t0 = mem64[stack + frame.l81]
+					t0 := r_s4
 					if t0 ~= 0 then
 						goto .L288
 					end
@@ -9490,7 +9382,7 @@ _nf_ctor:
 					goto .L222
 					.L288:
 					// @loc builtin_intl_fmt.hydro:1459
-					a0 = mem64[stack + frame.l81]
+					a0 := r_s4
 					addr @t0, _hstr_7184
 					a1 := t0
 					invoke _str_eq_cstr
@@ -9498,7 +9390,7 @@ _nf_ctor:
 					if t0 ~= 0 then
 						goto .L291
 					end
-					a0 = mem64[stack + frame.l81]
+					a0 := r_s4
 					addr @t0, _hstr_7188
 					a1 := t0
 					invoke _str_eq_cstr
@@ -9513,7 +9405,7 @@ _nf_ctor:
 					goto .L292
 					.L290:
 					// @loc builtin_intl_fmt.hydro:1461
-					a0 = mem64[stack + frame.l81]
+					a0 := r_s4
 					addr @t0, _hstr_7198
 					a1 := t0
 					invoke _str_eq_cstr
@@ -9521,7 +9413,7 @@ _nf_ctor:
 					if t0 ~= 0 then
 						goto .L294
 					end
-					a0 = mem64[stack + frame.l81]
+					a0 := r_s4
 					addr @t0, _hstr_7202
 					a1 := t0
 					invoke _str_eq_cstr
@@ -9529,7 +9421,7 @@ _nf_ctor:
 					if t0 ~= 0 then
 						goto .L294
 					end
-					a0 = mem64[stack + frame.l81]
+					a0 := r_s4
 					addr @t0, _hstr_7207
 					a1 := t0
 					invoke _str_eq_cstr
@@ -9539,7 +9431,7 @@ _nf_ctor:
 					end
 					.L294:
 					// @loc builtin_intl_fmt.hydro:1462
-					a0 = mem64[stack + frame.l81]
+					a0 := r_s4
 					invoke core.val_from_str
 					t0 := r0
 					mem64[stack + frame.l79] = t0
@@ -9636,7 +9528,7 @@ _nf_ctor:
 				a2 = 64
 				invoke _str_to_ascii_buf
 				t0:32 := r0:32
-				mem64[stack + frame.l88] = t0
+				r_s4 := t0
 				// @loc builtin_intl_fmt.hydro:1486
 				a0 = 4
 				addr_stack @t0, frame.l86
@@ -9645,7 +9537,7 @@ _nf_ctor:
 				t1 = mem64[stack + frame.e0]
 				t0 += t1
 				a1 := t0
-				a2 = mem64[stack + frame.l88]
+				a2 := r_s4
 				invoke bintl.intl_tbl_list_find
 				t0 := r0
 				t0 = sext32(t0)
@@ -9707,10 +9599,9 @@ _nf_ctor:
 			invoke bintl.intl_extract_uext
 			t0:32 := r0:32
 			r_s2 := t0
-			mem64[stack + frame.l92] = r1
+			r_s4 := r1
 			// @loc builtin_intl_fmt.hydro:1495
-			t0 := r1
-			if t0 == 0 then
+			if r_s4 == 0 then
 				goto .L297
 			end
 			if r_s2 <=u 0 then
@@ -9752,11 +9643,11 @@ _nf_ctor:
 			a2 := t0
 			a3 = 0
 			invoke _lookup_loc_map
-			mem64[stack + frame.l93] = r0
+			r_s4 := r0
 			t0:32 := r1:32
 			mem64[stack + frame.l94] = t0
 			// @loc builtin_intl_fmt.hydro:1499
-			t0 = mem64[stack + frame.l93]
+			t0 := r_s4
 			if t0 == 0 then
 				goto .L299
 			end
@@ -9778,8 +9669,7 @@ _nf_ctor:
 				goto .L302
 			end
 			// @loc builtin_intl_fmt.hydro:1502
-			t1 = mem64[stack + frame.l93]
-			t0 = mem8[t1 + r_s2]
+			t0 = mem8[r_s4 + r_s2]
 			if t0 == 44 then
 				t0:32 := r_s2:32
 				mem64[stack + frame.l95] = t0
@@ -9791,7 +9681,7 @@ _nf_ctor:
 			.L302:
 			// @loc builtin_intl_fmt.hydro:1504
 			a0 = 4
-			a1 = mem64[stack + frame.l93]
+			a1 := r_s4
 			a2 = mem64[stack + frame.l95]
 			invoke bintl.intl_tbl_list_find
 			t0 := r0
@@ -9799,7 +9689,7 @@ _nf_ctor:
 			if t0 >=s 0 then
 				// @loc builtin_intl_fmt.hydro:1505
 				a0 := r_s0
-				a1 = mem64[stack + frame.l93]
+				a1 := r_s4
 				t0 = mem64[stack + frame.l95]
 				a2 := t0
 				invoke core.str_new_utf8
@@ -9934,7 +9824,7 @@ _nf_ctor:
 				mem64[stack + frame.e1] = t0
 				t0 = 3
 				mem64[stack + frame.e2] = t0
-				a0 := r_s3
+				a0 = mem64[stack + frame.l17]
 				invoke core.val_from_str
 				t0 := r0
 				a3 := t0
@@ -10215,7 +10105,7 @@ _nf_ctor:
 			mem64[stack + frame.e1] = t0
 			t0 = 22
 			mem64[stack + frame.e2] = t0
-			t0 := r_s4
+			t0 := r_s3
 			t0 = sext32(t0)
 			a0 := t0
 			invoke core.val_from_i32
@@ -10857,203 +10747,203 @@ _nf_resolved_options:
 	end
 
 // @hydro-local _nf_format_dec_to_parts vm *core.VmState builtin_intl_fmt.hydro 1600 1 1 0 8 7
-// @hydro-local _nf_format_dec_to_parts nf *core.JsObject builtin_intl_fmt.hydro 1600 1 4 0 8 7
+// @hydro-local _nf_format_dec_to_parts nf *core.JsObject builtin_intl_fmt.hydro 1600 0 0 24 8 3
 // @hydro-local _nf_format_dec_to_parts d_in *DecNum builtin_intl_fmt.hydro 1600 1 0 0 8 7
-// @hydro-local _nf_format_dec_to_parts parts_arr *core.JsObject builtin_intl_fmt.hydro 1600 1 2 0 8 7
-// @hydro-local _nf_format_dec_to_parts src_cstr const*u8 builtin_intl_fmt.hydro 1600 1 3 0 8 7
-// @hydro-local _nf_format_dec_to_parts unit_tag_cstr const*u8 builtin_intl_fmt.hydro 1600 0 0 24 8 3
+// @hydro-local _nf_format_dec_to_parts parts_arr *core.JsObject builtin_intl_fmt.hydro 1600 1 3 0 8 7
+// @hydro-local _nf_format_dec_to_parts src_cstr const*u8 builtin_intl_fmt.hydro 1600 1 2 0 8 7
+// @hydro-local _nf_format_dec_to_parts unit_tag_cstr const*u8 builtin_intl_fmt.hydro 1600 1 4 0 8 7
 // @hydro-local _nf_format_dec_to_parts mark u32 builtin_intl_fmt.hydro 1601 0 0 32 4 2
-// @hydro-local _nf_format_dec_to_parts pmeta PartMeta builtin_intl_fmt.hydro 1605 0 0 904 16 2
-// @hydro-local _nf_format_dec_to_parts d DecNum builtin_intl_fmt.hydro 1610 0 0 920 144 2
+// @hydro-local _nf_format_dec_to_parts pmeta PartMeta builtin_intl_fmt.hydro 1605 0 0 856 16 2
+// @hydro-local _nf_format_dec_to_parts d DecNum builtin_intl_fmt.hydro 1610 0 0 872 144 2
 // @hydro-local _nf_format_dec_to_parts loc_s *core.JsString builtin_intl_fmt.hydro 1613 0 0 40 8 2
 // @hydro-local _nf_format_dec_to_parts nu_s *core.JsString builtin_intl_fmt.hydro 1614 1 0 0 8 6
-// @hydro-local _nf_format_dec_to_parts style_s *core.JsString builtin_intl_fmt.hydro 1615 0 0 48 8 2
-// @hydro-local _nf_format_dec_to_parts not_s *core.JsString builtin_intl_fmt.hydro 1616 0 0 56 8 2
-// @hydro-local _nf_format_dec_to_parts sign_s *core.JsString builtin_intl_fmt.hydro 1617 0 0 64 8 2
-// @hydro-local _nf_format_dec_to_parts rm_s *core.JsString builtin_intl_fmt.hydro 1618 1 3 0 8 6
-// @hydro-local _nf_format_dec_to_parts tz_s *core.JsString builtin_intl_fmt.hydro 1619 0 0 72 8 2
-// @hydro-local _nf_format_dec_to_parts rm u32 builtin_intl_fmt.hydro 1620 0 0 80 4 2
-// @hydro-local _nf_format_dec_to_parts zero_cp u32 builtin_intl_fmt.hydro 1621 0 0 88 4 2
+// @hydro-local _nf_format_dec_to_parts style_s *core.JsString builtin_intl_fmt.hydro 1615 1 4 0 8 6
+// @hydro-local _nf_format_dec_to_parts not_s *core.JsString builtin_intl_fmt.hydro 1616 0 0 48 8 2
+// @hydro-local _nf_format_dec_to_parts sign_s *core.JsString builtin_intl_fmt.hydro 1617 0 0 56 8 2
+// @hydro-local _nf_format_dec_to_parts rm_s *core.JsString builtin_intl_fmt.hydro 1618 1 2 0 8 6
+// @hydro-local _nf_format_dec_to_parts tz_s *core.JsString builtin_intl_fmt.hydro 1619 0 0 64 8 2
+// @hydro-local _nf_format_dec_to_parts rm u32 builtin_intl_fmt.hydro 1620 0 0 72 4 2
+// @hydro-local _nf_format_dec_to_parts zero_cp u32 builtin_intl_fmt.hydro 1621 0 0 80 4 2
 // @hydro-local _nf_format_dec_to_parts sym_p const*u8 builtin_intl_fmt.hydro 1624 1 0 0 8 6
-// @hydro-local _nf_format_dec_to_parts sym_n u32 builtin_intl_fmt.hydro 1624 1 3 0 4 6
-// @hydro-local _nf_format_dec_to_parts dec_p const*u8 builtin_intl_fmt.hydro 1625 0 0 96 8 2
-// @hydro-local _nf_format_dec_to_parts dec_n u32 builtin_intl_fmt.hydro 1625 0 0 104 4 2
-// @hydro-local _nf_format_dec_to_parts grp_p const*u8 builtin_intl_fmt.hydro 1626 0 0 112 8 2
-// @hydro-local _nf_format_dec_to_parts grp_n u32 builtin_intl_fmt.hydro 1626 0 0 120 4 2
-// @hydro-local _nf_format_dec_to_parts min_p const*u8 builtin_intl_fmt.hydro 1627 0 0 128 8 2
-// @hydro-local _nf_format_dec_to_parts min_n u32 builtin_intl_fmt.hydro 1627 0 0 136 4 2
-// @hydro-local _nf_format_dec_to_parts pls_p const*u8 builtin_intl_fmt.hydro 1628 0 0 144 8 2
-// @hydro-local _nf_format_dec_to_parts pls_n u32 builtin_intl_fmt.hydro 1628 0 0 152 4 2
-// @hydro-local _nf_format_dec_to_parts pct_p const*u8 builtin_intl_fmt.hydro 1629 0 0 160 8 2
-// @hydro-local _nf_format_dec_to_parts pct_n u32 builtin_intl_fmt.hydro 1629 0 0 168 4 2
-// @hydro-local _nf_format_dec_to_parts exp_p const*u8 builtin_intl_fmt.hydro 1630 0 0 176 8 2
-// @hydro-local _nf_format_dec_to_parts exp_n u32 builtin_intl_fmt.hydro 1630 0 0 184 4 2
-// @hydro-local _nf_format_dec_to_parts inf_p const*u8 builtin_intl_fmt.hydro 1631 0 0 192 8 2
-// @hydro-local _nf_format_dec_to_parts inf_n u32 builtin_intl_fmt.hydro 1631 0 0 200 4 2
-// @hydro-local _nf_format_dec_to_parts nan_p const*u8 builtin_intl_fmt.hydro 1632 0 0 208 8 2
-// @hydro-local _nf_format_dec_to_parts nan_n u32 builtin_intl_fmt.hydro 1632 0 0 216 4 2
-// @hydro-local _nf_format_dec_to_parts gp_p const*u8 builtin_intl_fmt.hydro 1633 0 0 224 8 2
-// @hydro-local _nf_format_dec_to_parts gp_n u32 builtin_intl_fmt.hydro 1633 0 0 232 4 2
-// @hydro-local _nf_format_dec_to_parts gs_p const*u8 builtin_intl_fmt.hydro 1634 0 0 240 8 2
-// @hydro-local _nf_format_dec_to_parts gs_n u32 builtin_intl_fmt.hydro 1634 0 0 248 4 2
-// @hydro-local _nf_format_dec_to_parts mg_p const*u8 builtin_intl_fmt.hydro 1635 0 0 256 8 2
-// @hydro-local _nf_format_dec_to_parts mg_n u32 builtin_intl_fmt.hydro 1635 0 0 264 4 2
-// @hydro-local _nf_format_dec_to_parts psep_p const*u8 builtin_intl_fmt.hydro 1636 0 0 272 8 2
-// @hydro-local _nf_format_dec_to_parts psep_n u32 builtin_intl_fmt.hydro 1636 0 0 280 4 2
-// @hydro-local _nf_format_dec_to_parts grp_pri u32 builtin_intl_fmt.hydro 1637 0 0 288 4 2
+// @hydro-local _nf_format_dec_to_parts sym_n u32 builtin_intl_fmt.hydro 1624 1 2 0 4 6
+// @hydro-local _nf_format_dec_to_parts dec_p const*u8 builtin_intl_fmt.hydro 1625 0 0 88 8 2
+// @hydro-local _nf_format_dec_to_parts dec_n u32 builtin_intl_fmt.hydro 1625 0 0 96 4 2
+// @hydro-local _nf_format_dec_to_parts grp_p const*u8 builtin_intl_fmt.hydro 1626 0 0 104 8 2
+// @hydro-local _nf_format_dec_to_parts grp_n u32 builtin_intl_fmt.hydro 1626 0 0 112 4 2
+// @hydro-local _nf_format_dec_to_parts min_p const*u8 builtin_intl_fmt.hydro 1627 0 0 120 8 2
+// @hydro-local _nf_format_dec_to_parts min_n u32 builtin_intl_fmt.hydro 1627 0 0 128 4 2
+// @hydro-local _nf_format_dec_to_parts pls_p const*u8 builtin_intl_fmt.hydro 1628 0 0 136 8 2
+// @hydro-local _nf_format_dec_to_parts pls_n u32 builtin_intl_fmt.hydro 1628 0 0 144 4 2
+// @hydro-local _nf_format_dec_to_parts pct_p const*u8 builtin_intl_fmt.hydro 1629 0 0 152 8 2
+// @hydro-local _nf_format_dec_to_parts pct_n u32 builtin_intl_fmt.hydro 1629 0 0 160 4 2
+// @hydro-local _nf_format_dec_to_parts exp_p const*u8 builtin_intl_fmt.hydro 1630 0 0 168 8 2
+// @hydro-local _nf_format_dec_to_parts exp_n u32 builtin_intl_fmt.hydro 1630 0 0 176 4 2
+// @hydro-local _nf_format_dec_to_parts inf_p const*u8 builtin_intl_fmt.hydro 1631 0 0 184 8 2
+// @hydro-local _nf_format_dec_to_parts inf_n u32 builtin_intl_fmt.hydro 1631 0 0 192 4 2
+// @hydro-local _nf_format_dec_to_parts nan_p const*u8 builtin_intl_fmt.hydro 1632 0 0 200 8 2
+// @hydro-local _nf_format_dec_to_parts nan_n u32 builtin_intl_fmt.hydro 1632 0 0 208 4 2
+// @hydro-local _nf_format_dec_to_parts gp_p const*u8 builtin_intl_fmt.hydro 1633 0 0 216 8 2
+// @hydro-local _nf_format_dec_to_parts gp_n u32 builtin_intl_fmt.hydro 1633 0 0 224 4 2
+// @hydro-local _nf_format_dec_to_parts gs_p const*u8 builtin_intl_fmt.hydro 1634 0 0 232 8 2
+// @hydro-local _nf_format_dec_to_parts gs_n u32 builtin_intl_fmt.hydro 1634 0 0 240 4 2
+// @hydro-local _nf_format_dec_to_parts mg_p const*u8 builtin_intl_fmt.hydro 1635 0 0 248 8 2
+// @hydro-local _nf_format_dec_to_parts mg_n u32 builtin_intl_fmt.hydro 1635 0 0 256 4 2
+// @hydro-local _nf_format_dec_to_parts psep_p const*u8 builtin_intl_fmt.hydro 1636 0 0 264 8 2
+// @hydro-local _nf_format_dec_to_parts psep_n u32 builtin_intl_fmt.hydro 1636 0 0 272 4 2
+// @hydro-local _nf_format_dec_to_parts grp_pri u32 builtin_intl_fmt.hydro 1637 0 0 280 4 2
 // @hydro-local _nf_format_dec_to_parts ok1 bool builtin_intl_fmt.hydro 1637 1 0 0 1 6
-// @hydro-local _nf_format_dec_to_parts grp_sec u32 builtin_intl_fmt.hydro 1639 0 0 296 4 2
+// @hydro-local _nf_format_dec_to_parts grp_sec u32 builtin_intl_fmt.hydro 1639 0 0 288 4 2
 // @hydro-local _nf_format_dec_to_parts ok2 bool builtin_intl_fmt.hydro 1639 1 0 0 1 6
-// @hydro-local _nf_format_dec_to_parts min_grp u32 builtin_intl_fmt.hydro 1641 0 0 304 4 2
+// @hydro-local _nf_format_dec_to_parts min_grp u32 builtin_intl_fmt.hydro 1641 0 0 296 4 2
 // @hydro-local _nf_format_dec_to_parts ok3 bool builtin_intl_fmt.hydro 1641 1 0 0 1 6
-// @hydro-local _nf_format_dec_to_parts is_pct bool builtin_intl_fmt.hydro 1644 0 0 312 1 2
-// @hydro-local _nf_format_dec_to_parts is_curr bool builtin_intl_fmt.hydro 1645 0 0 320 1 2
-// @hydro-local _nf_format_dec_to_parts is_unit bool builtin_intl_fmt.hydro 1646 0 0 328 1 2
-// @hydro-local _nf_format_dec_to_parts is_sci bool builtin_intl_fmt.hydro 1647 0 0 336 1 2
-// @hydro-local _nf_format_dec_to_parts is_eng bool builtin_intl_fmt.hydro 1648 0 0 344 1 2
-// @hydro-local _nf_format_dec_to_parts is_compact bool builtin_intl_fmt.hydro 1649 1 0 0 1 6
-// @hydro-local _nf_format_dec_to_parts strip_if_int bool builtin_intl_fmt.hydro 1650 0 0 352 1 2
-// @hydro-local _nf_format_dec_to_parts sci_exp i32 builtin_intl_fmt.hydro 1658 0 0 360 4 2
-// @hydro-local _nf_format_dec_to_parts has_sci_exp bool builtin_intl_fmt.hydro 1659 0 0 368 1 2
-// @hydro-local _nf_format_dec_to_parts compact_pat_p const*u8 builtin_intl_fmt.hydro 1660 0 0 376 8 2
-// @hydro-local _nf_format_dec_to_parts compact_pat_n u32 builtin_intl_fmt.hydro 1661 0 0 384 4 2
-// @hydro-local _nf_format_dec_to_parts compact_div_exp i32 builtin_intl_fmt.hydro 1662 0 0 392 4 2
-// @hydro-local _nf_format_dec_to_parts q i32 builtin_intl_fmt.hydro 1676 0 0 400 4 2
+// @hydro-local _nf_format_dec_to_parts is_pct bool builtin_intl_fmt.hydro 1644 0 0 304 1 2
+// @hydro-local _nf_format_dec_to_parts is_curr bool builtin_intl_fmt.hydro 1645 0 0 312 1 2
+// @hydro-local _nf_format_dec_to_parts is_unit bool builtin_intl_fmt.hydro 1646 0 0 320 1 2
+// @hydro-local _nf_format_dec_to_parts is_sci bool builtin_intl_fmt.hydro 1647 0 0 328 1 2
+// @hydro-local _nf_format_dec_to_parts is_eng bool builtin_intl_fmt.hydro 1648 0 0 336 1 2
+// @hydro-local _nf_format_dec_to_parts is_compact bool builtin_intl_fmt.hydro 1649 1 2 0 1 6
+// @hydro-local _nf_format_dec_to_parts strip_if_int bool builtin_intl_fmt.hydro 1650 0 0 344 1 2
+// @hydro-local _nf_format_dec_to_parts sci_exp i32 builtin_intl_fmt.hydro 1658 0 0 352 4 2
+// @hydro-local _nf_format_dec_to_parts has_sci_exp bool builtin_intl_fmt.hydro 1659 0 0 360 1 2
+// @hydro-local _nf_format_dec_to_parts compact_pat_p const*u8 builtin_intl_fmt.hydro 1660 0 0 368 8 2
+// @hydro-local _nf_format_dec_to_parts compact_pat_n u32 builtin_intl_fmt.hydro 1661 0 0 376 4 2
+// @hydro-local _nf_format_dec_to_parts compact_div_exp i32 builtin_intl_fmt.hydro 1662 0 0 384 4 2
+// @hydro-local _nf_format_dec_to_parts q i32 builtin_intl_fmt.hydro 1676 1 0 0 4 6
 // @hydro-local _nf_format_dec_to_parts cd_s *core.JsString builtin_intl_fmt.hydro 1684 1 0 0 8 6
-// @hydro-local _nf_format_dec_to_parts csfx [32]u8 builtin_intl_fmt.hydro 1685 0 0 1064 32 2
-// @hydro-local _nf_format_dec_to_parts clen u32 builtin_intl_fmt.hydro 1686 0 0 408 4 2
-// @hydro-local _nf_format_dec_to_parts mag i32 builtin_intl_fmt.hydro 1693 0 0 416 4 2
-// @hydro-local _nf_format_dec_to_parts cbuf [32]u8 builtin_intl_fmt.hydro 1696 0 0 1096 32 2
+// @hydro-local _nf_format_dec_to_parts csfx [32]u8 builtin_intl_fmt.hydro 1685 0 0 1016 32 2
+// @hydro-local _nf_format_dec_to_parts clen u32 builtin_intl_fmt.hydro 1686 0 0 392 4 2
+// @hydro-local _nf_format_dec_to_parts mag i32 builtin_intl_fmt.hydro 1693 0 0 400 4 2
+// @hydro-local _nf_format_dec_to_parts cbuf [32]u8 builtin_intl_fmt.hydro 1696 0 0 1048 32 2
 // @hydro-local _nf_format_dec_to_parts klen u32 builtin_intl_fmt.hydro 1697 1 0 0 4 6
-// @hydro-local _nf_format_dec_to_parts cp const*u8 builtin_intl_fmt.hydro 1699 1 3 0 8 6
-// @hydro-local _nf_format_dec_to_parts cn u32 builtin_intl_fmt.hydro 1699 0 0 424 4 2
-// @hydro-local _nf_format_dec_to_parts zeros i32 builtin_intl_fmt.hydro 1706 0 0 432 4 2
-// @hydro-local _nf_format_dec_to_parts zi u64 builtin_intl_fmt.hydro 1707 1 0 0 8 4
-// @hydro-local _nf_format_dec_to_parts rtype u32 builtin_intl_fmt.hydro 1723 1 0 0 4 6
-// @hydro-local _nf_format_dec_to_parts r_inc u32 builtin_intl_fmt.hydro 1724 0 0 440 4 2
-// @hydro-local _nf_format_dec_to_parts mnid i32 builtin_intl_fmt.hydro 1725 0 0 448 4 2
-// @hydro-local _nf_format_dec_to_parts mnfd_v u64 builtin_intl_fmt.hydro 1726 1 3 0 8 6
-// @hydro-local _nf_format_dec_to_parts mxfd_v u64 builtin_intl_fmt.hydro 1727 0 0 456 8 2
-// @hydro-local _nf_format_dec_to_parts mnsd_v u64 builtin_intl_fmt.hydro 1728 0 0 464 8 2
-// @hydro-local _nf_format_dec_to_parts mxsd_v u64 builtin_intl_fmt.hydro 1729 0 0 472 8 2
-// @hydro-local _nf_format_dec_to_parts mnfd i32 builtin_intl_fmt.hydro 1730 0 0 480 4 2
-// @hydro-local _nf_format_dec_to_parts mxfd i32 builtin_intl_fmt.hydro 1731 0 0 488 4 2
-// @hydro-local _nf_format_dec_to_parts mnsd i32 builtin_intl_fmt.hydro 1732 0 0 496 4 2
-// @hydro-local _nf_format_dec_to_parts mxsd i32 builtin_intl_fmt.hydro 1733 0 0 504 4 2
-// @hydro-local _nf_format_dec_to_parts display_frac i32 builtin_intl_fmt.hydro 1739 0 0 512 4 2
-// @hydro-local _nf_format_dec_to_parts actual_frac i32 builtin_intl_fmt.hydro 1745 0 0 520 4 2
-// @hydro-local _nf_format_dec_to_parts needed_sig i32 builtin_intl_fmt.hydro 1756 0 0 528 4 2
-// @hydro-local _nf_format_dec_to_parts af i32 builtin_intl_fmt.hydro 1769 0 0 536 4 2
-// @hydro-local _nf_format_dec_to_parts d_sd DecNum builtin_intl_fmt.hydro 1781 0 0 1128 144 2
-// @hydro-local _nf_format_dec_to_parts d_fd DecNum builtin_intl_fmt.hydro 1782 0 0 1272 144 2
-// @hydro-local _nf_format_dec_to_parts sd_pos i32 builtin_intl_fmt.hydro 1788 0 0 544 4 2
-// @hydro-local _nf_format_dec_to_parts fd_pos i32 builtin_intl_fmt.hydro 1789 0 0 552 4 2
-// @hydro-local _nf_format_dec_to_parts use_sd bool builtin_intl_fmt.hydro 1790 1 3 0 1 6
-// @hydro-local _nf_format_dec_to_parts ns2 i32 builtin_intl_fmt.hydro 1801 0 0 560 4 2
-// @hydro-local _nf_format_dec_to_parts af2 i32 builtin_intl_fmt.hydro 1812 0 0 568 4 2
-// @hydro-local _nf_format_dec_to_parts ns3 i32 builtin_intl_fmt.hydro 1828 0 0 576 4 2
-// @hydro-local _nf_format_dec_to_parts has_nz_frac bool builtin_intl_fmt.hydro 1840 1 3 0 1 6
+// @hydro-local _nf_format_dec_to_parts cp const*u8 builtin_intl_fmt.hydro 1699 1 4 0 8 6
+// @hydro-local _nf_format_dec_to_parts cn u32 builtin_intl_fmt.hydro 1699 0 0 408 4 2
+// @hydro-local _nf_format_dec_to_parts zeros i32 builtin_intl_fmt.hydro 1706 1 0 0 4 6
+// @hydro-local _nf_format_dec_to_parts zi u64 builtin_intl_fmt.hydro 1707 1 2 0 8 4
+// @hydro-local _nf_format_dec_to_parts rtype u32 builtin_intl_fmt.hydro 1723 0 0 416 4 2
+// @hydro-local _nf_format_dec_to_parts r_inc u32 builtin_intl_fmt.hydro 1724 0 0 424 4 2
+// @hydro-local _nf_format_dec_to_parts mnid i32 builtin_intl_fmt.hydro 1725 0 0 432 4 2
+// @hydro-local _nf_format_dec_to_parts mnfd_v u64 builtin_intl_fmt.hydro 1726 1 2 0 8 6
+// @hydro-local _nf_format_dec_to_parts mxfd_v u64 builtin_intl_fmt.hydro 1727 0 0 440 8 2
+// @hydro-local _nf_format_dec_to_parts mnsd_v u64 builtin_intl_fmt.hydro 1728 0 0 448 8 2
+// @hydro-local _nf_format_dec_to_parts mxsd_v u64 builtin_intl_fmt.hydro 1729 0 0 456 8 2
+// @hydro-local _nf_format_dec_to_parts mnfd i32 builtin_intl_fmt.hydro 1730 1 4 0 4 6
+// @hydro-local _nf_format_dec_to_parts mxfd i32 builtin_intl_fmt.hydro 1731 0 0 464 4 2
+// @hydro-local _nf_format_dec_to_parts mnsd i32 builtin_intl_fmt.hydro 1732 1 0 0 4 6
+// @hydro-local _nf_format_dec_to_parts mxsd i32 builtin_intl_fmt.hydro 1733 0 0 472 4 2
+// @hydro-local _nf_format_dec_to_parts display_frac i32 builtin_intl_fmt.hydro 1739 1 2 0 4 6
+// @hydro-local _nf_format_dec_to_parts actual_frac i32 builtin_intl_fmt.hydro 1745 0 0 480 4 2
+// @hydro-local _nf_format_dec_to_parts needed_sig i32 builtin_intl_fmt.hydro 1756 0 0 488 4 2
+// @hydro-local _nf_format_dec_to_parts af i32 builtin_intl_fmt.hydro 1769 0 0 496 4 2
+// @hydro-local _nf_format_dec_to_parts d_sd DecNum builtin_intl_fmt.hydro 1781 0 0 1080 144 2
+// @hydro-local _nf_format_dec_to_parts d_fd DecNum builtin_intl_fmt.hydro 1782 0 0 1224 144 2
+// @hydro-local _nf_format_dec_to_parts sd_pos i32 builtin_intl_fmt.hydro 1788 0 0 504 4 2
+// @hydro-local _nf_format_dec_to_parts fd_pos i32 builtin_intl_fmt.hydro 1789 0 0 512 4 2
+// @hydro-local _nf_format_dec_to_parts use_sd bool builtin_intl_fmt.hydro 1790 0 0 520 1 2
+// @hydro-local _nf_format_dec_to_parts ns2 i32 builtin_intl_fmt.hydro 1801 0 0 528 4 2
+// @hydro-local _nf_format_dec_to_parts af2 i32 builtin_intl_fmt.hydro 1812 0 0 536 4 2
+// @hydro-local _nf_format_dec_to_parts ns3 i32 builtin_intl_fmt.hydro 1828 1 4 0 4 6
+// @hydro-local _nf_format_dec_to_parts has_nz_frac bool builtin_intl_fmt.hydro 1840 1 4 0 1 6
 // @hydro-local _nf_format_dec_to_parts fi u64 builtin_intl_fmt.hydro 1841 1 0 0 8 4
-// @hydro-local _nf_format_dec_to_parts show_minus bool builtin_intl_fmt.hydro 1854 0 0 584 1 2
-// @hydro-local _nf_format_dec_to_parts show_plus bool builtin_intl_fmt.hydro 1855 0 0 592 1 2
+// @hydro-local _nf_format_dec_to_parts show_minus bool builtin_intl_fmt.hydro 1854 0 0 544 1 2
+// @hydro-local _nf_format_dec_to_parts show_plus bool builtin_intl_fmt.hydro 1855 0 0 552 1 2
 // @hydro-local _nf_format_dec_to_parts is_zero bool builtin_intl_fmt.hydro 1856 1 0 0 1 6
-// @hydro-local _nf_format_dec_to_parts is_nan bool builtin_intl_fmt.hydro 1857 1 3 0 1 6
-// @hydro-local _nf_format_dec_to_parts curr_postfix bool builtin_intl_fmt.hydro 1876 0 0 600 1 2
-// @hydro-local _nf_format_dec_to_parts lbuf_c [16]u8 builtin_intl_fmt.hydro 1877 0 0 1416 16 2
+// @hydro-local _nf_format_dec_to_parts is_nan bool builtin_intl_fmt.hydro 1857 1 4 0 1 6
+// @hydro-local _nf_format_dec_to_parts curr_postfix bool builtin_intl_fmt.hydro 1876 0 0 560 1 2
+// @hydro-local _nf_format_dec_to_parts lbuf_c [16]u8 builtin_intl_fmt.hydro 1877 0 0 1368 16 2
 // @hydro-local _nf_format_dec_to_parts llen_c u32 builtin_intl_fmt.hydro 1878 1 0 0 4 6
-// @hydro-local _nf_format_dec_to_parts use_accounting bool builtin_intl_fmt.hydro 1886 0 0 608 1 2
+// @hydro-local _nf_format_dec_to_parts use_accounting bool builtin_intl_fmt.hydro 1886 0 0 568 1 2
 // @hydro-local _nf_format_dec_to_parts cs_s *core.JsString builtin_intl_fmt.hydro 1888 1 0 0 8 6
-// @hydro-local _nf_format_dec_to_parts curr_sym_p const*u8 builtin_intl_fmt.hydro 1896 0 0 616 8 2
-// @hydro-local _nf_format_dec_to_parts curr_sym_n u32 builtin_intl_fmt.hydro 1897 0 0 624 4 2
-// @hydro-local _nf_format_dec_to_parts curr_is_name bool builtin_intl_fmt.hydro 1898 0 0 632 1 2
-// @hydro-local _nf_format_dec_to_parts curr_is_code bool builtin_intl_fmt.hydro 1899 0 0 640 1 2
-// @hydro-local _nf_format_dec_to_parts curr_buf [128]u8 builtin_intl_fmt.hydro 1900 0 0 1432 128 2
+// @hydro-local _nf_format_dec_to_parts curr_sym_p const*u8 builtin_intl_fmt.hydro 1896 0 0 576 8 2
+// @hydro-local _nf_format_dec_to_parts curr_sym_n u32 builtin_intl_fmt.hydro 1897 0 0 584 4 2
+// @hydro-local _nf_format_dec_to_parts curr_is_name bool builtin_intl_fmt.hydro 1898 0 0 592 1 2
+// @hydro-local _nf_format_dec_to_parts curr_is_code bool builtin_intl_fmt.hydro 1899 0 0 600 1 2
+// @hydro-local _nf_format_dec_to_parts curr_buf [128]u8 builtin_intl_fmt.hydro 1900 0 0 1384 128 2
 // @hydro-local _nf_format_dec_to_parts cc_s *core.JsString builtin_intl_fmt.hydro 1902 1 0 0 8 6
-// @hydro-local _nf_format_dec_to_parts cd_s *core.JsString builtin_intl_fmt.hydro 1903 0 0 648 8 2
-// @hydro-local _nf_format_dec_to_parts cl u32 builtin_intl_fmt.hydro 1906 1 3 0 4 6
-// @hydro-local _nf_format_dec_to_parts cl u32 builtin_intl_fmt.hydro 1911 1 3 0 4 6
-// @hydro-local _nf_format_dec_to_parts np const*u8 builtin_intl_fmt.hydro 1912 0 0 656 8 2
-// @hydro-local _nf_format_dec_to_parts nn u32 builtin_intl_fmt.hydro 1912 0 0 664 4 2
-// @hydro-local _nf_format_dec_to_parts cl u32 builtin_intl_fmt.hydro 1921 0 0 672 4 2
-// @hydro-local _nf_format_dec_to_parts csfx [8]u8 builtin_intl_fmt.hydro 1923 0 0 680 8 2
+// @hydro-local _nf_format_dec_to_parts cd_s *core.JsString builtin_intl_fmt.hydro 1903 0 0 608 8 2
+// @hydro-local _nf_format_dec_to_parts cl u32 builtin_intl_fmt.hydro 1906 1 4 0 4 6
+// @hydro-local _nf_format_dec_to_parts cl u32 builtin_intl_fmt.hydro 1911 1 4 0 4 6
+// @hydro-local _nf_format_dec_to_parts np const*u8 builtin_intl_fmt.hydro 1912 0 0 616 8 2
+// @hydro-local _nf_format_dec_to_parts nn u32 builtin_intl_fmt.hydro 1912 0 0 624 4 2
+// @hydro-local _nf_format_dec_to_parts cl u32 builtin_intl_fmt.hydro 1921 0 0 632 4 2
+// @hydro-local _nf_format_dec_to_parts csfx [8]u8 builtin_intl_fmt.hydro 1923 0 0 640 8 2
 // @hydro-local _nf_format_dec_to_parts csl u32 builtin_intl_fmt.hydro 1925 1 0 0 4 6
 // @hydro-local _nf_format_dec_to_parts cp const*u8 builtin_intl_fmt.hydro 1926 1 0 0 8 6
-// @hydro-local _nf_format_dec_to_parts cn u32 builtin_intl_fmt.hydro 1926 1 3 0 4 6
-// @hydro-local _nf_format_dec_to_parts cp2 const*u8 builtin_intl_fmt.hydro 1928 0 0 688 8 2
-// @hydro-local _nf_format_dec_to_parts cn2 u32 builtin_intl_fmt.hydro 1928 0 0 696 4 2
-// @hydro-local _nf_format_dec_to_parts fidx u32 builtin_intl_fmt.hydro 1932 0 0 704 4 2
+// @hydro-local _nf_format_dec_to_parts cn u32 builtin_intl_fmt.hydro 1926 1 4 0 4 6
+// @hydro-local _nf_format_dec_to_parts cp2 const*u8 builtin_intl_fmt.hydro 1928 0 0 648 8 2
+// @hydro-local _nf_format_dec_to_parts cn2 u32 builtin_intl_fmt.hydro 1928 0 0 656 4 2
+// @hydro-local _nf_format_dec_to_parts fidx u32 builtin_intl_fmt.hydro 1932 0 0 664 4 2
 // @hydro-local _nf_format_dec_to_parts fp const*u8 builtin_intl_fmt.hydro 1934 1 0 0 8 6
-// @hydro-local _nf_format_dec_to_parts fn u32 builtin_intl_fmt.hydro 1934 1 3 0 4 6
-// @hydro-local _nf_format_dec_to_parts nbsp_b [2]u8 builtin_intl_fmt.hydro 1944 0 0 712 2 2
-// @hydro-local _nf_format_dec_to_parts unit_pat_p const*u8 builtin_intl_fmt.hydro 1949 0 0 720 8 2
-// @hydro-local _nf_format_dec_to_parts unit_pat_n u32 builtin_intl_fmt.hydro 1950 0 0 728 4 2
-// @hydro-local _nf_format_dec_to_parts unit_zpos i32 builtin_intl_fmt.hydro 1951 0 0 736 4 2
+// @hydro-local _nf_format_dec_to_parts fn u32 builtin_intl_fmt.hydro 1934 1 4 0 4 6
+// @hydro-local _nf_format_dec_to_parts nbsp_b [2]u8 builtin_intl_fmt.hydro 1944 0 0 672 2 2
+// @hydro-local _nf_format_dec_to_parts unit_pat_p const*u8 builtin_intl_fmt.hydro 1949 0 0 680 8 2
+// @hydro-local _nf_format_dec_to_parts unit_pat_n u32 builtin_intl_fmt.hydro 1950 0 0 688 4 2
+// @hydro-local _nf_format_dec_to_parts unit_zpos i32 builtin_intl_fmt.hydro 1951 0 0 696 4 2
 // @hydro-local _nf_format_dec_to_parts u_s *core.JsString builtin_intl_fmt.hydro 1953 1 0 0 8 6
-// @hydro-local _nf_format_dec_to_parts ud_s *core.JsString builtin_intl_fmt.hydro 1954 1 3 0 8 6
-// @hydro-local _nf_format_dec_to_parts ub [64]u8 builtin_intl_fmt.hydro 1955 0 0 1560 64 2
-// @hydro-local _nf_format_dec_to_parts ul u32 builtin_intl_fmt.hydro 1956 0 0 744 4 2
-// @hydro-local _nf_format_dec_to_parts udb [16]u8 builtin_intl_fmt.hydro 1957 0 0 1624 16 2
-// @hydro-local _nf_format_dec_to_parts udl u32 builtin_intl_fmt.hydro 1958 1 3 0 4 6
-// @hydro-local _nf_format_dec_to_parts is_one_u bool builtin_intl_fmt.hydro 1959 0 0 752 1 2
-// @hydro-local _nf_format_dec_to_parts ksfx [96]u8 builtin_intl_fmt.hydro 1960 0 0 1640 96 2
+// @hydro-local _nf_format_dec_to_parts ud_s *core.JsString builtin_intl_fmt.hydro 1954 1 4 0 8 6
+// @hydro-local _nf_format_dec_to_parts ub [64]u8 builtin_intl_fmt.hydro 1955 0 0 1512 64 2
+// @hydro-local _nf_format_dec_to_parts ul u32 builtin_intl_fmt.hydro 1956 0 0 704 4 2
+// @hydro-local _nf_format_dec_to_parts udb [16]u8 builtin_intl_fmt.hydro 1957 0 0 1576 16 2
+// @hydro-local _nf_format_dec_to_parts udl u32 builtin_intl_fmt.hydro 1958 1 4 0 4 6
+// @hydro-local _nf_format_dec_to_parts is_one_u bool builtin_intl_fmt.hydro 1959 0 0 712 1 2
+// @hydro-local _nf_format_dec_to_parts ksfx [96]u8 builtin_intl_fmt.hydro 1960 0 0 1592 96 2
 // @hydro-local _nf_format_dec_to_parts ksl u32 builtin_intl_fmt.hydro 1961 1 0 0 4 6
-// @hydro-local _nf_format_dec_to_parts up const*u8 builtin_intl_fmt.hydro 1966 1 3 0 8 6
-// @hydro-local _nf_format_dec_to_parts un u32 builtin_intl_fmt.hydro 1966 0 0 760 4 2
+// @hydro-local _nf_format_dec_to_parts up const*u8 builtin_intl_fmt.hydro 1966 1 4 0 8 6
+// @hydro-local _nf_format_dec_to_parts un u32 builtin_intl_fmt.hydro 1966 0 0 720 4 2
 // @hydro-local _nf_format_dec_to_parts en_p const*u8 builtin_intl_fmt.hydro 1968 1 0 0 8 6
-// @hydro-local _nf_format_dec_to_parts en_n u32 builtin_intl_fmt.hydro 1968 0 0 768 4 2
+// @hydro-local _nf_format_dec_to_parts en_n u32 builtin_intl_fmt.hydro 1968 0 0 728 4 2
 // @hydro-local _nf_format_dec_to_parts zi u32 builtin_intl_fmt.hydro 1974 1 0 0 4 6
 // @hydro-local _nf_format_dec_to_parts plen u32 builtin_intl_fmt.hydro 1986 1 0 0 4 6
-// @hydro-local _nf_format_dec_to_parts int_buf [160]u8 builtin_intl_fmt.hydro 2024 0 0 1736 160 2
+// @hydro-local _nf_format_dec_to_parts int_buf [160]u8 builtin_intl_fmt.hydro 2024 0 0 1688 160 2
 // @hydro-local _nf_format_dec_to_parts int_len u32 builtin_intl_fmt.hydro 2025 1 0 0 4 6
-// @hydro-local _nf_format_dec_to_parts zc i32 builtin_intl_fmt.hydro 2027 0 0 776 4 2
-// @hydro-local _nf_format_dec_to_parts nint i32 builtin_intl_fmt.hydro 2034 0 0 784 4 2
-// @hydro-local _nf_format_dec_to_parts pad i32 builtin_intl_fmt.hydro 2035 0 0 792 4 2
-// @hydro-local _nf_format_dec_to_parts i u64 builtin_intl_fmt.hydro 2041 1 3 0 8 4
-// @hydro-local _nf_format_dec_to_parts ug_v u64 builtin_intl_fmt.hydro 2054 0 0 800 8 2
-// @hydro-local _nf_format_dec_to_parts do_group bool builtin_intl_fmt.hydro 2055 1 3 0 1 6
-// @hydro-local _nf_format_dec_to_parts ugs *core.JsString builtin_intl_fmt.hydro 2057 0 0 808 8 2
-// @hydro-local _nf_format_dec_to_parts is *core.JsString builtin_intl_fmt.hydro 2069 1 3 0 8 6
-// @hydro-local _nf_format_dec_to_parts breaks [64]u32 builtin_intl_fmt.hydro 2074 0 0 1896 256 2
-// @hydro-local _nf_format_dec_to_parts nb u32 builtin_intl_fmt.hydro 2075 1 3 0 4 6
-// @hydro-local _nf_format_dec_to_parts pos i32 builtin_intl_fmt.hydro 2076 0 0 816 4 2
-// @hydro-local _nf_format_dec_to_parts prev u32 builtin_intl_fmt.hydro 2082 0 0 824 4 2
-// @hydro-local _nf_format_dec_to_parts bi_idx i32 builtin_intl_fmt.hydro 2083 0 0 832 4 2
-// @hydro-local _nf_format_dec_to_parts bp u32 builtin_intl_fmt.hydro 2085 1 3 0 4 6
-// @hydro-local _nf_format_dec_to_parts seg_s *core.JsString builtin_intl_fmt.hydro 2086 0 0 840 8 2
+// @hydro-local _nf_format_dec_to_parts zc i32 builtin_intl_fmt.hydro 2027 1 4 0 4 6
+// @hydro-local _nf_format_dec_to_parts nint i32 builtin_intl_fmt.hydro 2034 0 0 736 4 2
+// @hydro-local _nf_format_dec_to_parts pad i32 builtin_intl_fmt.hydro 2035 1 4 0 4 6
+// @hydro-local _nf_format_dec_to_parts i u64 builtin_intl_fmt.hydro 2041 1 4 0 8 4
+// @hydro-local _nf_format_dec_to_parts ug_v u64 builtin_intl_fmt.hydro 2054 0 0 744 8 2
+// @hydro-local _nf_format_dec_to_parts do_group bool builtin_intl_fmt.hydro 2055 1 4 0 1 6
+// @hydro-local _nf_format_dec_to_parts ugs *core.JsString builtin_intl_fmt.hydro 2057 0 0 752 8 2
+// @hydro-local _nf_format_dec_to_parts is *core.JsString builtin_intl_fmt.hydro 2069 1 4 0 8 6
+// @hydro-local _nf_format_dec_to_parts breaks [64]u32 builtin_intl_fmt.hydro 2074 0 0 1848 256 2
+// @hydro-local _nf_format_dec_to_parts nb u32 builtin_intl_fmt.hydro 2075 1 4 0 4 6
+// @hydro-local _nf_format_dec_to_parts pos i32 builtin_intl_fmt.hydro 2076 0 0 760 4 2
+// @hydro-local _nf_format_dec_to_parts prev u32 builtin_intl_fmt.hydro 2082 0 0 768 4 2
+// @hydro-local _nf_format_dec_to_parts bi_idx i32 builtin_intl_fmt.hydro 2083 1 4 0 4 6
+// @hydro-local _nf_format_dec_to_parts bp u32 builtin_intl_fmt.hydro 2085 0 0 776 4 2
+// @hydro-local _nf_format_dec_to_parts seg_s *core.JsString builtin_intl_fmt.hydro 2086 0 0 784 8 2
 // @hydro-local _nf_format_dec_to_parts tail_s *core.JsString builtin_intl_fmt.hydro 2092 1 0 0 8 6
-// @hydro-local _nf_format_dec_to_parts fbuf [128]u8 builtin_intl_fmt.hydro 2099 0 0 2152 128 2
+// @hydro-local _nf_format_dec_to_parts fbuf [128]u8 builtin_intl_fmt.hydro 2099 0 0 2104 128 2
 // @hydro-local _nf_format_dec_to_parts flen u32 builtin_intl_fmt.hydro 2100 1 0 0 4 6
-// @hydro-local _nf_format_dec_to_parts fi u64 builtin_intl_fmt.hydro 2101 1 3 0 8 4
-// @hydro-local _nf_format_dec_to_parts dpos i32 builtin_intl_fmt.hydro 2103 0 0 848 4 2
+// @hydro-local _nf_format_dec_to_parts fi u64 builtin_intl_fmt.hydro 2101 0 0 792 8 0
+// @hydro-local _nf_format_dec_to_parts dpos i32 builtin_intl_fmt.hydro 2103 1 4 0 4 6
 // @hydro-local _nf_format_dec_to_parts fs *core.JsString builtin_intl_fmt.hydro 2112 1 0 0 8 6
-// @hydro-local _nf_format_dec_to_parts ev i32 builtin_intl_fmt.hydro 2119 0 0 856 4 2
-// @hydro-local _nf_format_dec_to_parts ebuf [16]u8 builtin_intl_fmt.hydro 2124 0 0 2280 16 2
+// @hydro-local _nf_format_dec_to_parts ev i32 builtin_intl_fmt.hydro 2119 1 0 0 4 6
+// @hydro-local _nf_format_dec_to_parts ebuf [16]u8 builtin_intl_fmt.hydro 2124 0 0 2232 16 2
 // @hydro-local _nf_format_dec_to_parts elen u32 builtin_intl_fmt.hydro 2125 1 0 0 4 6
 // @hydro-local _nf_format_dec_to_parts es *core.JsString builtin_intl_fmt.hydro 2126 1 0 0 8 6
-// @hydro-local _nf_format_dec_to_parts last_z u32 builtin_intl_fmt.hydro 2132 1 3 0 4 6
+// @hydro-local _nf_format_dec_to_parts last_z u32 builtin_intl_fmt.hydro 2132 1 4 0 4 6
 // @hydro-local _nf_format_dec_to_parts zi u64 builtin_intl_fmt.hydro 2133 1 0 0 8 4
 // @hydro-local _nf_format_dec_to_parts sp u32 builtin_intl_fmt.hydro 2138 1 0 0 4 6
-// @hydro-local _nf_format_dec_to_parts sl u32 builtin_intl_fmt.hydro 2140 1 3 0 4 6
+// @hydro-local _nf_format_dec_to_parts sl u32 builtin_intl_fmt.hydro 2140 1 4 0 4 6
 // @hydro-local _nf_format_dec_to_parts sp u32 builtin_intl_fmt.hydro 2173 1 0 0 4 6
 // @hydro-local _nf_format_dec_to_parts u_s *core.JsString builtin_intl_fmt.hydro 2185 1 0 0 8 6
-// @hydro-local _nf_format_dec_to_parts ud_s *core.JsString builtin_intl_fmt.hydro 2186 1 4 0 8 6
-// @hydro-local _nf_format_dec_to_parts ub [64]u8 builtin_intl_fmt.hydro 2187 0 0 2296 64 2
-// @hydro-local _nf_format_dec_to_parts ul u32 builtin_intl_fmt.hydro 2188 1 3 0 4 6
-// @hydro-local _nf_format_dec_to_parts udb [16]u8 builtin_intl_fmt.hydro 2189 0 0 2360 16 2
-// @hydro-local _nf_format_dec_to_parts udl u32 builtin_intl_fmt.hydro 2190 0 0 864 4 2
-// @hydro-local _nf_format_dec_to_parts is_one bool builtin_intl_fmt.hydro 2191 1 4 0 1 6
-// @hydro-local _nf_format_dec_to_parts per_pos i32 builtin_intl_fmt.hydro 2192 0 0 872 4 2
+// @hydro-local _nf_format_dec_to_parts ud_s *core.JsString builtin_intl_fmt.hydro 2186 0 0 800 8 2
+// @hydro-local _nf_format_dec_to_parts ub [64]u8 builtin_intl_fmt.hydro 2187 0 0 2248 64 2
+// @hydro-local _nf_format_dec_to_parts ul u32 builtin_intl_fmt.hydro 2188 1 4 0 4 6
+// @hydro-local _nf_format_dec_to_parts udb [16]u8 builtin_intl_fmt.hydro 2189 0 0 2312 16 2
+// @hydro-local _nf_format_dec_to_parts udl u32 builtin_intl_fmt.hydro 2190 0 0 808 4 2
+// @hydro-local _nf_format_dec_to_parts is_one bool builtin_intl_fmt.hydro 2191 0 0 816 1 2
+// @hydro-local _nf_format_dec_to_parts per_pos i32 builtin_intl_fmt.hydro 2192 1 2 0 4 6
 // @hydro-local _nf_format_dec_to_parts ui u32 builtin_intl_fmt.hydro 2193 1 0 0 4 6
-// @hydro-local _nf_format_dec_to_parts k1 [96]u8 builtin_intl_fmt.hydro 2201 0 0 2376 96 2
+// @hydro-local _nf_format_dec_to_parts k1 [96]u8 builtin_intl_fmt.hydro 2201 0 0 2328 96 2
 // @hydro-local _nf_format_dec_to_parts k1l u32 builtin_intl_fmt.hydro 2202 1 0 0 4 6
-// @hydro-local _nf_format_dec_to_parts p1 const*u8 builtin_intl_fmt.hydro 2206 1 4 0 8 6
-// @hydro-local _nf_format_dec_to_parts n1 u32 builtin_intl_fmt.hydro 2206 0 0 880 4 2
-// @hydro-local _nf_format_dec_to_parts k2 [96]u8 builtin_intl_fmt.hydro 2207 0 0 2472 96 2
+// @hydro-local _nf_format_dec_to_parts p1 const*u8 builtin_intl_fmt.hydro 2206 0 0 824 8 2
+// @hydro-local _nf_format_dec_to_parts n1 u32 builtin_intl_fmt.hydro 2206 0 0 832 4 2
+// @hydro-local _nf_format_dec_to_parts k2 [96]u8 builtin_intl_fmt.hydro 2207 0 0 2424 96 2
 // @hydro-local _nf_format_dec_to_parts k2l u32 builtin_intl_fmt.hydro 2208 1 0 0 4 6
-// @hydro-local _nf_format_dec_to_parts p2 const*u8 builtin_intl_fmt.hydro 2212 0 0 888 8 2
-// @hydro-local _nf_format_dec_to_parts n2 u32 builtin_intl_fmt.hydro 2212 0 0 896 4 2
+// @hydro-local _nf_format_dec_to_parts p2 const*u8 builtin_intl_fmt.hydro 2212 0 0 840 8 2
+// @hydro-local _nf_format_dec_to_parts n2 u32 builtin_intl_fmt.hydro 2212 0 0 848 4 2
 // @hydro-local _nf_format_dec_to_parts sp1 u32 builtin_intl_fmt.hydro 2214 1 0 0 4 6
-// @hydro-local _nf_format_dec_to_parts cbuf [128]u8 builtin_intl_fmt.hydro 2219 0 0 2568 128 2
+// @hydro-local _nf_format_dec_to_parts cbuf [128]u8 builtin_intl_fmt.hydro 2219 0 0 2520 128 2
 // @hydro-local _nf_format_dec_to_parts cl2 u32 builtin_intl_fmt.hydro 2220 1 0 0 4 6
 // @loc builtin_intl_fmt.hydro:1600
 align 4
@@ -11073,36 +10963,36 @@ _nf_format_dec_to_parts:
 			mov @t0, x4
 			mov @t1, x5
 		end
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, e2: u64, l5: u64, l6: u64, l9: u64, l11: u64, l12: u64, l13: u64, l15: u64, l16: u64, l17: u64, l20: u64, l21: u64, l22: u64, l23: u64, l24: u64, l25: u64, l26: u64, l27: u64, l28: u64, l29: u64, l30: u64, l31: u64, l32: u64, l33: u64, l34: u64, l35: u64, l36: u64, l37: u64, l38: u64, l39: u64, l40: u64, l41: u64, l42: u64, l43: u64, l44: u64, l46: u64, l48: u64, l50: u64, l51: u64, l52: u64, l53: u64, l54: u64, l56: u64, l57: u64, l58: u64, l59: u64, l60: u64, l61: u64, l62: u64, l65: u64, l66: u64, l70: u64, l71: u64, l74: u64, l75: u64, l77: u64, l78: u64, l79: u64, l80: u64, l81: u64, l82: u64, l83: u64, l84: u64, l85: u64, l86: u64, l87: u64, l90: u64, l91: u64, l93: u64, l94: u64, l95: u64, l98: u64, l99: u64, l102: u64, l105: u64, l107: u64, l108: u64, l109: u64, l110: u64, l113: u64, l116: u64, l117: u64, l118: u64, l119: u64, l123: u64, l124: u64, l125: u64, l128: u64, l129: u64, l130: u64, l131: u64, l135: u64, l138: u64, l142: u64, l144: u64, l149: u64, l150: u64, l151: u64, l153: u64, l155: u64, l159: u64, l160: u64, l161: u64, l163: u64, l168: u64, l170: u64, l184: u64, l186: u64, l191: u64, l194: u64, l195: u64, l7: u8[16], l8: u8[144], l64: u8[32], l67: u8[32], l88: u8[144], l89: u8[144], l103: u8[16], l111: u8[128], l134: u8[64], l136: u8[16], l139: u8[96], l147: u8[160], l157: u8[256], l165: u8[128], l171: u8[16], l181: u8[64], l183: u8[16], l188: u8[96], l192: u8[96], l197: u8[128]), outargs 48, align 16
-			r_s3 := t0
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, e2: u64, l1: u64, l6: u64, l9: u64, l12: u64, l13: u64, l15: u64, l16: u64, l17: u64, l20: u64, l21: u64, l22: u64, l23: u64, l24: u64, l25: u64, l26: u64, l27: u64, l28: u64, l29: u64, l30: u64, l31: u64, l32: u64, l33: u64, l34: u64, l35: u64, l36: u64, l37: u64, l38: u64, l39: u64, l40: u64, l41: u64, l42: u64, l43: u64, l44: u64, l46: u64, l48: u64, l50: u64, l51: u64, l52: u64, l53: u64, l54: u64, l56: u64, l57: u64, l58: u64, l59: u64, l60: u64, l61: u64, l65: u64, l66: u64, l70: u64, l73: u64, l74: u64, l75: u64, l77: u64, l78: u64, l79: u64, l81: u64, l83: u64, l85: u64, l86: u64, l87: u64, l90: u64, l91: u64, l92: u64, l93: u64, l94: u64, l98: u64, l99: u64, l102: u64, l105: u64, l107: u64, l108: u64, l109: u64, l110: u64, l113: u64, l116: u64, l117: u64, l118: u64, l119: u64, l123: u64, l124: u64, l125: u64, l128: u64, l129: u64, l130: u64, l131: u64, l135: u64, l138: u64, l142: u64, l144: u64, l150: u64, l153: u64, l155: u64, l159: u64, l160: u64, l162: u64, l163: u64, l167: u64, l180: u64, l184: u64, l185: u64, l190: u64, l191: u64, l194: u64, l195: u64, l7: u8[16], l8: u8[144], l64: u8[32], l67: u8[32], l88: u8[144], l89: u8[144], l103: u8[16], l111: u8[128], l134: u8[64], l136: u8[16], l139: u8[96], l147: u8[160], l157: u8[256], l165: u8[128], l171: u8[16], l181: u8[64], l183: u8[16], l188: u8[96], l192: u8[96], l197: u8[128]), outargs 48, align 16
+			r_s2 := t0
 			t0 := t1
-			mem64[stack + frame.l5] = t0
+			r_s4 := t0
 			r_s1 := a0
-			r_s4 := a1
+			mem64[stack + frame.l1] = a1
 			r_s0 := a2
-			r_s2 := a3
+			r_s3 := a3
 			// @loc builtin_intl_fmt.hydro:1601
 			t0 = mem32[r_s1 + 104]
 			mem64[stack + frame.l6] = t0
 			// @loc builtin_intl_fmt.hydro:1602
 			a0 := r_s1
-			a1 := r_s4
+			a1 = mem64[stack + frame.l1]
 			invoke core.gc_root_push_obj
 			// @loc builtin_intl_fmt.hydro:1603
 			a0 := r_s1
-			a1 := r_s2
+			a1 := r_s3
 			invoke core.gc_root_push_obj
 			// @loc builtin_intl_fmt.hydro:1605
 			// @loc builtin_intl_fmt.hydro:1606
 			addr_stack @t0, frame.l7
 			t1 := t0
-			t0 := r_s3
+			t0 := r_s2
 			mem64[t1] = t0
 			// @loc builtin_intl_fmt.hydro:1607
 			addr_stack @t0, frame.l7
 			t0 += 8
 			t1 := t0
-			t0 = mem64[stack + frame.l5]
+			t0 := r_s4
 			mem64[t1] = t0
 			// @loc builtin_intl_fmt.hydro:1610
 			// @loc builtin_intl_fmt.hydro:1611
@@ -11114,7 +11004,7 @@ _nf_format_dec_to_parts:
 			invoke mem.copy
 			t0 := r0
 			// @loc builtin_intl_fmt.hydro:1613
-			a0 := r_s4
+			a0 = mem64[stack + frame.l1]
 			a1 = 0
 			invoke bintl.intl_slot_get
 			t0 := r0
@@ -11123,7 +11013,7 @@ _nf_format_dec_to_parts:
 			t0 := r0
 			mem64[stack + frame.l9] = t0
 			// @loc builtin_intl_fmt.hydro:1614
-			a0 := r_s4
+			a0 = mem64[stack + frame.l1]
 			a1 = 1
 			invoke bintl.intl_slot_get
 			t0 := r0
@@ -11132,16 +11022,16 @@ _nf_format_dec_to_parts:
 			t0 := r0
 			r_s0 := t0
 			// @loc builtin_intl_fmt.hydro:1615
-			a0 := r_s4
+			a0 = mem64[stack + frame.l1]
 			a1 = 2
 			invoke bintl.intl_slot_get
 			t0 := r0
 			a0 := t0
 			invoke core.val_as_str
 			t0 := r0
-			mem64[stack + frame.l11] = t0
+			r_s4 := t0
 			// @loc builtin_intl_fmt.hydro:1616
-			a0 := r_s4
+			a0 = mem64[stack + frame.l1]
 			a1 = 14
 			invoke bintl.intl_slot_get
 			t0 := r0
@@ -11150,7 +11040,7 @@ _nf_format_dec_to_parts:
 			t0 := r0
 			mem64[stack + frame.l12] = t0
 			// @loc builtin_intl_fmt.hydro:1617
-			a0 := r_s4
+			a0 = mem64[stack + frame.l1]
 			a1 = 16
 			invoke bintl.intl_slot_get
 			t0 := r0
@@ -11159,16 +11049,16 @@ _nf_format_dec_to_parts:
 			t0 := r0
 			mem64[stack + frame.l13] = t0
 			// @loc builtin_intl_fmt.hydro:1618
-			a0 := r_s4
+			a0 = mem64[stack + frame.l1]
 			a1 = 18
 			invoke bintl.intl_slot_get
 			t0 := r0
 			a0 := t0
 			invoke core.val_as_str
 			t0 := r0
-			r_s3 := t0
+			r_s2 := t0
 			// @loc builtin_intl_fmt.hydro:1619
-			a0 := r_s4
+			a0 = mem64[stack + frame.l1]
 			a1 = 20
 			invoke bintl.intl_slot_get
 			t0 := r0
@@ -11177,7 +11067,7 @@ _nf_format_dec_to_parts:
 			t0 := r0
 			mem64[stack + frame.l15] = t0
 			// @loc builtin_intl_fmt.hydro:1620
-			a0 := r_s3
+			a0 := r_s2
 			invoke _parse_rounding_mode
 			t0:32 := r0:32
 			mem64[stack + frame.l16] = t0
@@ -11195,10 +11085,10 @@ _nf_format_dec_to_parts:
 			invoke _lookup_loc_map
 			r_s0 := r0
 			t0:32 := r1:32
-			r_s3 := t0
+			r_s2 := t0
 			// @loc builtin_intl_fmt.hydro:1625
 			a0 := r_s0
-			a1 := r_s3
+			a1 := r_s2
 			a2 = 0
 			invoke _pipe_field
 			mem64[stack + frame.l20] = r0
@@ -11206,7 +11096,7 @@ _nf_format_dec_to_parts:
 			mem64[stack + frame.l21] = t0
 			// @loc builtin_intl_fmt.hydro:1626
 			a0 := r_s0
-			a1 := r_s3
+			a1 := r_s2
 			a2 = 1
 			invoke _pipe_field
 			mem64[stack + frame.l22] = r0
@@ -11214,7 +11104,7 @@ _nf_format_dec_to_parts:
 			mem64[stack + frame.l23] = t0
 			// @loc builtin_intl_fmt.hydro:1627
 			a0 := r_s0
-			a1 := r_s3
+			a1 := r_s2
 			a2 = 2
 			invoke _pipe_field
 			mem64[stack + frame.l24] = r0
@@ -11222,7 +11112,7 @@ _nf_format_dec_to_parts:
 			mem64[stack + frame.l25] = t0
 			// @loc builtin_intl_fmt.hydro:1628
 			a0 := r_s0
-			a1 := r_s3
+			a1 := r_s2
 			a2 = 3
 			invoke _pipe_field
 			mem64[stack + frame.l26] = r0
@@ -11230,7 +11120,7 @@ _nf_format_dec_to_parts:
 			mem64[stack + frame.l27] = t0
 			// @loc builtin_intl_fmt.hydro:1629
 			a0 := r_s0
-			a1 := r_s3
+			a1 := r_s2
 			a2 = 4
 			invoke _pipe_field
 			mem64[stack + frame.l28] = r0
@@ -11238,7 +11128,7 @@ _nf_format_dec_to_parts:
 			mem64[stack + frame.l29] = t0
 			// @loc builtin_intl_fmt.hydro:1630
 			a0 := r_s0
-			a1 := r_s3
+			a1 := r_s2
 			a2 = 5
 			invoke _pipe_field
 			mem64[stack + frame.l30] = r0
@@ -11246,7 +11136,7 @@ _nf_format_dec_to_parts:
 			mem64[stack + frame.l31] = t0
 			// @loc builtin_intl_fmt.hydro:1631
 			a0 := r_s0
-			a1 := r_s3
+			a1 := r_s2
 			a2 = 6
 			invoke _pipe_field
 			mem64[stack + frame.l32] = r0
@@ -11254,7 +11144,7 @@ _nf_format_dec_to_parts:
 			mem64[stack + frame.l33] = t0
 			// @loc builtin_intl_fmt.hydro:1632
 			a0 := r_s0
-			a1 := r_s3
+			a1 := r_s2
 			a2 = 7
 			invoke _pipe_field
 			mem64[stack + frame.l34] = r0
@@ -11262,7 +11152,7 @@ _nf_format_dec_to_parts:
 			mem64[stack + frame.l35] = t0
 			// @loc builtin_intl_fmt.hydro:1633
 			a0 := r_s0
-			a1 := r_s3
+			a1 := r_s2
 			a2 = 8
 			invoke _pipe_field
 			mem64[stack + frame.l36] = r0
@@ -11270,7 +11160,7 @@ _nf_format_dec_to_parts:
 			mem64[stack + frame.l37] = t0
 			// @loc builtin_intl_fmt.hydro:1634
 			a0 := r_s0
-			a1 := r_s3
+			a1 := r_s2
 			a2 = 9
 			invoke _pipe_field
 			mem64[stack + frame.l38] = r0
@@ -11278,7 +11168,7 @@ _nf_format_dec_to_parts:
 			mem64[stack + frame.l39] = t0
 			// @loc builtin_intl_fmt.hydro:1635
 			a0 := r_s0
-			a1 := r_s3
+			a1 := r_s2
 			a2 = 10
 			invoke _pipe_field
 			mem64[stack + frame.l40] = r0
@@ -11286,7 +11176,7 @@ _nf_format_dec_to_parts:
 			mem64[stack + frame.l41] = t0
 			// @loc builtin_intl_fmt.hydro:1636
 			a0 := r_s0
-			a1 := r_s3
+			a1 := r_s2
 			a2 = 11
 			invoke _pipe_field
 			mem64[stack + frame.l42] = r0
@@ -11350,21 +11240,21 @@ _nf_format_dec_to_parts:
 			mem64[stack + frame.l48] = t0
 			.L309:
 			// @loc builtin_intl_fmt.hydro:1644
-			a0 = mem64[stack + frame.l11]
+			a0 := r_s4
 			addr @t0, _hstr_8507
 			a1 := t0
 			invoke _str_eq_cstr
 			t0 := r0
 			mem64[stack + frame.l50] = t0
 			// @loc builtin_intl_fmt.hydro:1645
-			a0 = mem64[stack + frame.l11]
+			a0 := r_s4
 			addr @t0, _hstr_8512
 			a1 := t0
 			invoke _str_eq_cstr
 			t0 := r0
 			mem64[stack + frame.l51] = t0
 			// @loc builtin_intl_fmt.hydro:1646
-			a0 = mem64[stack + frame.l11]
+			a0 := r_s4
 			addr @t0, _hstr_8517
 			a1 := t0
 			invoke _str_eq_cstr
@@ -11390,7 +11280,7 @@ _nf_format_dec_to_parts:
 			a1 := t0
 			invoke _str_eq_cstr
 			t0 := r0
-			r_s0 := t0
+			r_s2 := t0
 			// @loc builtin_intl_fmt.hydro:1650
 			a0 = mem64[stack + frame.l15]
 			addr @t0, _hstr_8537
@@ -11499,7 +11389,7 @@ _nf_format_dec_to_parts:
 								t0 = -t0
 							end
 							t0 = sext32(t0)
-							mem64[stack + frame.l62] = t0
+							r_s0 := t0
 							// @loc builtin_intl_fmt.hydro:1677
 							addr_stack @t0, frame.l8
 							t0 = smem32[t0 + 12]
@@ -11531,13 +11421,11 @@ _nf_format_dec_to_parts:
 							if t0 == 0 then
 								goto .L312
 							end
-							t0 = mem64[stack + frame.l62]
-							t0 -= 1
-							t0 = sext32(t0)
-							mem64[stack + frame.l62] = t0
+							r_s0 -= 1
+							r_s0 = sext32(r_s0)
 							.L312:
 							// @loc builtin_intl_fmt.hydro:1678
-							t0 = mem64[stack + frame.l62]
+							t0 := r_s0
 							t1 = 3
 							t0 *= t1
 							t0 = sext32(t0)
@@ -11560,7 +11448,7 @@ _nf_format_dec_to_parts:
 						end
 					else
 						// @loc builtin_intl_fmt.hydro:1683
-						if r_s0 == 0 then
+						if r_s2 == 0 then
 							goto .L313
 						end
 						addr_stack @t0, frame.l8
@@ -11574,7 +11462,7 @@ _nf_format_dec_to_parts:
 							goto .L313
 						end
 						// @loc builtin_intl_fmt.hydro:1684
-						a0 := r_s4
+						a0 = mem64[stack + frame.l1]
 						a1 = 15
 						invoke bintl.intl_slot_get
 						t0 := r0
@@ -11698,11 +11586,11 @@ _nf_format_dec_to_parts:
 						a2 := t0
 						a3 := r_s0
 						invoke _lookup_loc_map
-						r_s3 := r0
+						r_s4 := r0
 						t0:32 := r1:32
 						mem64[stack + frame.l70] = t0
 						// @loc builtin_intl_fmt.hydro:1700
-						t0 := r_s3
+						t0 := r_s4
 						if t0 == 0 then
 							goto .L316
 						end
@@ -11715,7 +11603,7 @@ _nf_format_dec_to_parts:
 						if t0 ~= 1 then
 							goto .L317
 						end
-						t0 = mem8[r_s3]
+						t0 = mem8[r_s4]
 						if t0 ~= 48 then
 							goto .L317
 						end
@@ -11723,44 +11611,39 @@ _nf_format_dec_to_parts:
 						goto .L315
 						.L317:
 						// @loc builtin_intl_fmt.hydro:1706
-						t0 = 0
-						mem64[stack + frame.l71] = t0
+						r_s0 = 0
 						// @loc builtin_intl_fmt.hydro:1707
 						t0 = 0
-						r_s0 := t0
+						r_s2 := t0
 						t0 = mem64[stack + frame.l70]
 						mem64[stack + frame.e0] = t0
 						.L318:
 						t1 = mem64[stack + frame.e0]
-						if r_s0 >=u t1 then
+						if r_s2 >=u t1 then
 							goto .L320
 						end
 						// @loc builtin_intl_fmt.hydro:1708
-						t0 = mem8[r_s3 + r_s0]
+						t0 = mem8[r_s4 + r_s2]
 						if t0 == 48 then
-							t0 = mem64[stack + frame.l71]
-							t0 += 1
-							t0 = sext32(t0)
-							mem64[stack + frame.l71] = t0
+							r_s0 += 1
+							r_s0 = sext32(r_s0)
 						end
 						.L319:
-						r_s0 += 1
+						r_s2 += 1
 						goto .L318
 						.L320:
 						// @loc builtin_intl_fmt.hydro:1710
-						t0 = mem64[stack + frame.l71]
-						if t0 <s 1 then
-							t0 = 1
-							mem64[stack + frame.l71] = t0
+						if r_s0 <s 1 then
+							r_s0 = 1
 						end
 						// @loc builtin_intl_fmt.hydro:1711
-						t0 := r_s3
+						t0 := r_s4
 						mem64[stack + frame.l59] = t0
 						// @loc builtin_intl_fmt.hydro:1712
 						t0 = mem64[stack + frame.l70]
 						mem64[stack + frame.l60] = t0
 						// @loc builtin_intl_fmt.hydro:1713
-						t0 = mem64[stack + frame.l71]
+						t0 := r_s0
 						t0 -= 1
 						t0 = sext32(t0)
 						t1 := t0
@@ -11793,7 +11676,7 @@ _nf_format_dec_to_parts:
 				end
 			end
 			// @loc builtin_intl_fmt.hydro:1723
-			a0 := r_s4
+			a0 = mem64[stack + frame.l1]
 			a1 = 22
 			invoke bintl.intl_slot_get
 			t0 := r0
@@ -11802,9 +11685,9 @@ _nf_format_dec_to_parts:
 			t0 := r0
 			t0 = sext32(t0)
 			t0:32 := t0:32
-			r_s0 := t0
+			mem64[stack + frame.l73] = t0
 			// @loc builtin_intl_fmt.hydro:1724
-			a0 := r_s4
+			a0 = mem64[stack + frame.l1]
 			a1 = 17
 			invoke bintl.intl_slot_get
 			t0 := r0
@@ -11815,7 +11698,7 @@ _nf_format_dec_to_parts:
 			t0:32 := t0:32
 			mem64[stack + frame.l74] = t0
 			// @loc builtin_intl_fmt.hydro:1725
-			a0 := r_s4
+			a0 = mem64[stack + frame.l1]
 			a1 = 8
 			invoke bintl.intl_slot_get
 			t0 := r0
@@ -11825,49 +11708,47 @@ _nf_format_dec_to_parts:
 			t0 = sext32(t0)
 			mem64[stack + frame.l75] = t0
 			// @loc builtin_intl_fmt.hydro:1726
-			a0 := r_s4
+			a0 = mem64[stack + frame.l1]
 			a1 = 9
 			invoke bintl.intl_slot_get
 			t0 := r0
-			r_s3 := t0
+			r_s2 := t0
 			// @loc builtin_intl_fmt.hydro:1727
-			a0 := r_s4
+			a0 = mem64[stack + frame.l1]
 			a1 = 10
 			invoke bintl.intl_slot_get
 			t0 := r0
 			mem64[stack + frame.l77] = t0
 			// @loc builtin_intl_fmt.hydro:1728
-			a0 := r_s4
+			a0 = mem64[stack + frame.l1]
 			a1 = 11
 			invoke bintl.intl_slot_get
 			t0 := r0
 			mem64[stack + frame.l78] = t0
 			// @loc builtin_intl_fmt.hydro:1729
-			a0 := r_s4
+			a0 = mem64[stack + frame.l1]
 			a1 = 12
 			invoke bintl.intl_slot_get
 			t0 := r0
 			mem64[stack + frame.l79] = t0
 			// @loc builtin_intl_fmt.hydro:1730
-			t0 = 0
-			mem64[stack + frame.l80] = t0
+			r_s4 = 0
 			// @loc builtin_intl_fmt.hydro:1731
 			t0 = 3
 			mem64[stack + frame.l81] = t0
 			// @loc builtin_intl_fmt.hydro:1732
-			t0 = 1
-			mem64[stack + frame.l82] = t0
+			r_s0 = 1
 			// @loc builtin_intl_fmt.hydro:1733
 			t0 = 21
 			mem64[stack + frame.l83] = t0
 			// @loc builtin_intl_fmt.hydro:1734
 			movi @t0, 18444773748872577024
-			if r_s3 ~= t0 then
-				a0 := r_s3
+			if r_s2 ~= t0 then
+				a0 := r_s2
 				invoke core.val_as_i32
 				t0 := r0
 				t0 = sext32(t0)
-				mem64[stack + frame.l80] = t0
+				r_s4 := t0
 			end
 			// @loc builtin_intl_fmt.hydro:1735
 			t0 = mem64[stack + frame.l77]
@@ -11887,7 +11768,7 @@ _nf_format_dec_to_parts:
 				invoke core.val_as_i32
 				t0 := r0
 				t0 = sext32(t0)
-				mem64[stack + frame.l82] = t0
+				r_s0 := t0
 			end
 			// @loc builtin_intl_fmt.hydro:1737
 			t0 = mem64[stack + frame.l79]
@@ -11900,14 +11781,14 @@ _nf_format_dec_to_parts:
 				mem64[stack + frame.l83] = t0
 			end
 			// @loc builtin_intl_fmt.hydro:1739
-			t0 = 0
-			mem64[stack + frame.l84] = t0
+			r_s2 = 0
 			// @loc builtin_intl_fmt.hydro:1740
 			addr_stack @t0, frame.l8
 			t0 = mem32[t0 + 4]
 			if t0 == 0 then
 				// @loc builtin_intl_fmt.hydro:1741
-				if r_s0 == 0 then
+				t0 = mem64[stack + frame.l73]
+				if t0 == 0 then
 					// @loc builtin_intl_fmt.hydro:1743
 					addr_stack @t0, frame.l8
 					a0 := t0
@@ -11939,22 +11820,19 @@ _nf_format_dec_to_parts:
 							mem64[stack + frame.l85] = t0
 						end
 						// @loc builtin_intl_fmt.hydro:1747
-						t0 = mem64[stack + frame.l85]
-						mem64[stack + frame.l84] = t0
+						r_s2 = mem64[stack + frame.l85]
 						// @loc builtin_intl_fmt.hydro:1748
-						t1 = mem64[stack + frame.l80]
-						if t0 <s t1 then
-							t0 = mem64[stack + frame.l80]
-							mem64[stack + frame.l84] = t0
+						if r_s2 <s r_s4 then
+							r_s2 := r_s4
 						end
 					else
 						// @loc builtin_intl_fmt.hydro:1750
-						t0 = mem64[stack + frame.l80]
-						mem64[stack + frame.l84] = t0
+						r_s2 := r_s4
 					end
 				else
 					// @loc builtin_intl_fmt.hydro:1752
-					if r_s0 == 1 then
+					t0 = mem64[stack + frame.l73]
+					if t0 == 1 then
 						// @loc builtin_intl_fmt.hydro:1754
 						addr_stack @t0, frame.l8
 						a0 := t0
@@ -11971,9 +11849,8 @@ _nf_format_dec_to_parts:
 							t0 = sext32(t0)
 							mem64[stack + frame.l86] = t0
 							// @loc builtin_intl_fmt.hydro:1757
-							t1 = mem64[stack + frame.l82]
-							if t0 <s t1 then
-								t0 = mem64[stack + frame.l82]
+							if t0 <s r_s0 then
+								t0 := r_s0
 								mem64[stack + frame.l86] = t0
 							end
 							// @loc builtin_intl_fmt.hydro:1758
@@ -11987,27 +11864,26 @@ _nf_format_dec_to_parts:
 							t0 = mem64[stack + frame.e0]
 							t0 -= t1
 							t0 = sext32(t0)
-							mem64[stack + frame.l84] = t0
+							r_s2 := t0
 							// @loc builtin_intl_fmt.hydro:1759
-							if t0 <s 0 then
-								t0 = 0
-								mem64[stack + frame.l84] = t0
+							if r_s2 <s 0 then
+								r_s2 = 0
 							end
 						else
 							// @loc builtin_intl_fmt.hydro:1761
-							t0 = mem64[stack + frame.l82]
+							t0 := r_s0
 							t0 -= 1
 							t0 = sext32(t0)
-							mem64[stack + frame.l84] = t0
+							r_s2 := t0
 							// @loc builtin_intl_fmt.hydro:1762
-							if t0 <s 0 then
-								t0 = 0
-								mem64[stack + frame.l84] = t0
+							if r_s2 <s 0 then
+								r_s2 = 0
 							end
 						end
 					else
 						// @loc builtin_intl_fmt.hydro:1764
-						if r_s0 == 4 then
+						t0 = mem64[stack + frame.l73]
+						if t0 == 4 then
 							// @loc builtin_intl_fmt.hydro:1766
 							addr_stack @t0, frame.l8
 							t0 = mem32[t0 + 8]
@@ -12042,8 +11918,7 @@ _nf_format_dec_to_parts:
 										mem64[stack + frame.l87] = t0
 									end
 									// @loc builtin_intl_fmt.hydro:1771
-									t0 = mem64[stack + frame.l87]
-									mem64[stack + frame.l84] = t0
+									r_s2 = mem64[stack + frame.l87]
 								else
 									// @loc builtin_intl_fmt.hydro:1773
 									addr_stack @t0, frame.l8
@@ -12053,13 +11928,11 @@ _nf_format_dec_to_parts:
 									a3 = mem64[stack + frame.l16]
 									invoke _dec_round_frac
 									// @loc builtin_intl_fmt.hydro:1774
-									t0 = 0
-									mem64[stack + frame.l84] = t0
+									r_s2 = 0
 								end
 							else
 								// @loc builtin_intl_fmt.hydro:1777
-								t0 = 0
-								mem64[stack + frame.l84] = t0
+								r_s2 = 0
 							end
 						else
 							// @loc builtin_intl_fmt.hydro:1781
@@ -12108,25 +11981,30 @@ _nf_format_dec_to_parts:
 							t0 = sext32(t0)
 							mem64[stack + frame.l91] = t0
 							// @loc builtin_intl_fmt.hydro:1790
-							r_s3 = 0
+							t0 = 0
+							mem64[stack + frame.l92] = t0
 							// @loc builtin_intl_fmt.hydro:1791
-							if r_s0 == 2 then
+							t0 = mem64[stack + frame.l73]
+							if t0 == 2 then
 								// @loc builtin_intl_fmt.hydro:1793
 								t0 = mem64[stack + frame.l90]
 								t1 = mem64[stack + frame.l91]
 								if t0 <s t1 then
-									r_s3 = 1
+									t0 = 1
+									mem64[stack + frame.l92] = t0
 								end
 							else
 								// @loc builtin_intl_fmt.hydro:1796
 								t0 = mem64[stack + frame.l90]
 								t1 = mem64[stack + frame.l91]
 								if t0 >s t1 then
-									r_s3 = 1
+									t0 = 1
+									mem64[stack + frame.l92] = t0
 								end
 							end
 							// @loc builtin_intl_fmt.hydro:1798
-							if r_s3 ~= 0 then
+							t0 = mem64[stack + frame.l92]
+							if t0 ~= 0 then
 								// @loc builtin_intl_fmt.hydro:1799
 								addr_stack @t0, frame.l8
 								a0 := t0
@@ -12145,9 +12023,8 @@ _nf_format_dec_to_parts:
 									t0 = sext32(t0)
 									mem64[stack + frame.l93] = t0
 									// @loc builtin_intl_fmt.hydro:1802
-									t1 = mem64[stack + frame.l82]
-									if t0 <s t1 then
-										t0 = mem64[stack + frame.l82]
+									if t0 <s r_s0 then
+										t0 := r_s0
 										mem64[stack + frame.l93] = t0
 									end
 									// @loc builtin_intl_fmt.hydro:1803
@@ -12161,22 +12038,20 @@ _nf_format_dec_to_parts:
 									t0 = mem64[stack + frame.e0]
 									t0 -= t1
 									t0 = sext32(t0)
-									mem64[stack + frame.l84] = t0
+									r_s2 := t0
 									// @loc builtin_intl_fmt.hydro:1804
-									if t0 <s 0 then
-										t0 = 0
-										mem64[stack + frame.l84] = t0
+									if r_s2 <s 0 then
+										r_s2 = 0
 									end
 								else
 									// @loc builtin_intl_fmt.hydro:1806
-									t0 = mem64[stack + frame.l82]
+									t0 := r_s0
 									t0 -= 1
 									t0 = sext32(t0)
-									mem64[stack + frame.l84] = t0
+									r_s2 := t0
 									// @loc builtin_intl_fmt.hydro:1807
-									if t0 <s 0 then
-										t0 = 0
-										mem64[stack + frame.l84] = t0
+									if r_s2 <s 0 then
+										r_s2 = 0
 									end
 								end
 							else
@@ -12212,18 +12087,14 @@ _nf_format_dec_to_parts:
 										mem64[stack + frame.l94] = t0
 									end
 									// @loc builtin_intl_fmt.hydro:1814
-									t0 = mem64[stack + frame.l94]
-									mem64[stack + frame.l84] = t0
+									r_s2 = mem64[stack + frame.l94]
 									// @loc builtin_intl_fmt.hydro:1815
-									t1 = mem64[stack + frame.l80]
-									if t0 <s t1 then
-										t0 = mem64[stack + frame.l80]
-										mem64[stack + frame.l84] = t0
+									if r_s2 <s r_s4 then
+										r_s2 := r_s4
 									end
 								else
 									// @loc builtin_intl_fmt.hydro:1817
-									t0 = mem64[stack + frame.l80]
-									mem64[stack + frame.l84] = t0
+									r_s2 := r_s4
 								end
 							end
 						end
@@ -12264,23 +12135,22 @@ _nf_format_dec_to_parts:
 				t0 = 0
 				mem32[t1] = t0
 				// @loc builtin_intl_fmt.hydro:1827
-				if r_s0 == 1 then
+				t0 = mem64[stack + frame.l73]
+				if t0 == 1 then
 					// @loc builtin_intl_fmt.hydro:1828
 					addr_stack @t0, frame.l8
 					t0 = mem32[t0 + 8]
 					t0 = sext32(t0)
-					mem64[stack + frame.l95] = t0
+					r_s4 := t0
 					// @loc builtin_intl_fmt.hydro:1829
-					t1 = mem64[stack + frame.l82]
-					if t0 <s t1 then
-						t0 = mem64[stack + frame.l82]
-						mem64[stack + frame.l95] = t0
+					if r_s4 <s r_s0 then
+						r_s4 := r_s0
 					end
 					// @loc builtin_intl_fmt.hydro:1830
-					t0 = mem64[stack + frame.l95]
+					t0 := r_s4
 					t0 -= 1
 					t0 = sext32(t0)
-					mem64[stack + frame.l84] = t0
+					r_s2 := t0
 				end
 				goto .L323
 				.L322:
@@ -12316,12 +12186,11 @@ _nf_format_dec_to_parts:
 				if t0 == 0 then
 					goto .L325
 				end
-				t0 = mem64[stack + frame.l84]
-				if t0 <=s 0 then
+				if r_s2 <=s 0 then
 					goto .L325
 				end
 				// @loc builtin_intl_fmt.hydro:1840
-				r_s3 = 0
+				r_s4 = 0
 				// @loc builtin_intl_fmt.hydro:1841
 				t0 = 0
 				r_s0 := t0
@@ -12355,7 +12224,7 @@ _nf_format_dec_to_parts:
 					goto .L329
 				end
 				// @loc builtin_intl_fmt.hydro:1843
-				r_s3 = 1
+				r_s4 = 1
 				// @loc builtin_intl_fmt.hydro:1844
 				goto .L328
 				.L329:
@@ -12364,12 +12233,11 @@ _nf_format_dec_to_parts:
 				goto .L326
 				.L328:
 				// @loc builtin_intl_fmt.hydro:1847
-				if r_s3 ~= 0 then
+				if r_s4 ~= 0 then
 					goto .L330
 				end
 				// @loc builtin_intl_fmt.hydro:1848
-				t0 = 0
-				mem64[stack + frame.l84] = t0
+				r_s2 = 0
 				.L330:
 				.L325:
 			end
@@ -12419,7 +12287,7 @@ _nf_format_dec_to_parts:
 				sete r10b
 				movzx @t0:32, r10b
 			end
-			r_s3 := t0
+			r_s4 := t0
 			// @loc builtin_intl_fmt.hydro:1858
 			a0 = mem64[stack + frame.l13]
 			addr @t0, _hstr_9476
@@ -12441,7 +12309,7 @@ _nf_format_dec_to_parts:
 					if t0 == 0 then
 						goto .L332
 					end
-					if r_s3 ~= 0 then
+					if r_s4 ~= 0 then
 						goto .L332
 					end
 					t0 = 1
@@ -12453,7 +12321,7 @@ _nf_format_dec_to_parts:
 					.L333:
 				else
 					// @loc builtin_intl_fmt.hydro:1862
-					if r_s3 ~= 0 then
+					if r_s4 ~= 0 then
 						goto .L334
 					end
 					// @loc builtin_intl_fmt.hydro:1863
@@ -12631,7 +12499,7 @@ _nf_format_dec_to_parts:
 				goto .L344
 			end
 			// @loc builtin_intl_fmt.hydro:1888
-			a0 := r_s4
+			a0 = mem64[stack + frame.l1]
 			a1 = 5
 			invoke bintl.intl_slot_get
 			t0 := r0
@@ -12671,7 +12539,7 @@ _nf_format_dec_to_parts:
 			t0 = mem64[stack + frame.l51]
 			if t0 ~= 0 then
 				// @loc builtin_intl_fmt.hydro:1902
-				a0 := r_s4
+				a0 = mem64[stack + frame.l1]
 				a1 = 3
 				invoke bintl.intl_slot_get
 				t0 := r0
@@ -12680,7 +12548,7 @@ _nf_format_dec_to_parts:
 				t0 := r0
 				r_s0 := t0
 				// @loc builtin_intl_fmt.hydro:1903
-				a0 := r_s4
+				a0 = mem64[stack + frame.l1]
 				a1 = 4
 				invoke bintl.intl_slot_get
 				t0 := r0
@@ -12709,7 +12577,7 @@ _nf_format_dec_to_parts:
 					a2 = 16
 					invoke _str_to_ascii_buf
 					t0:32 := r0:32
-					r_s3 := t0
+					r_s4 := t0
 					// @loc builtin_intl_fmt.hydro:1907
 					addr_stack @t0, frame.l111
 					mem64[stack + frame.e0] = t0
@@ -12718,7 +12586,7 @@ _nf_format_dec_to_parts:
 					t0 += t1
 					mem64[stack + frame.l107] = t0
 					// @loc builtin_intl_fmt.hydro:1908
-					t0 := r_s3
+					t0 := r_s4
 					mem64[stack + frame.l108] = t0
 				else
 					// @loc builtin_intl_fmt.hydro:1909
@@ -12742,7 +12610,7 @@ _nf_format_dec_to_parts:
 						a2 = 16
 						invoke _str_to_ascii_buf
 						t0:32 := r0:32
-						r_s3 := t0
+						r_s4 := t0
 						// @loc builtin_intl_fmt.hydro:1912
 						a0 = 29
 						addr_stack @t0, frame.l111
@@ -12751,7 +12619,7 @@ _nf_format_dec_to_parts:
 						t1 = mem64[stack + frame.e0]
 						t0 += t1
 						a1 := t0
-						a2 := r_s3
+						a2 := r_s4
 						invoke bintl.intl_tbl_map_find
 						mem64[stack + frame.l116] = r0
 						t0:32 := r1:32
@@ -12781,7 +12649,7 @@ _nf_format_dec_to_parts:
 						t0 += t1
 						mem64[stack + frame.l107] = t0
 						// @loc builtin_intl_fmt.hydro:1918
-						t0 := r_s3
+						t0 := r_s4
 						mem64[stack + frame.l108] = t0
 						.L346:
 					else
@@ -12846,13 +12714,13 @@ _nf_format_dec_to_parts:
 						invoke _lookup_loc_map
 						r_s0 := r0
 						t0:32 := r1:32
-						r_s3 := t0
+						r_s4 := t0
 						// @loc builtin_intl_fmt.hydro:1927
 						t0 := r_s0
 						if t0 == 0 then
 							goto .L348
 						end
-						if r_s3 ~= 0 then
+						if r_s4 ~= 0 then
 							goto .L347
 						end
 						.L348:
@@ -12871,14 +12739,14 @@ _nf_format_dec_to_parts:
 						mem64[stack + frame.l124] = t0
 						// @loc builtin_intl_fmt.hydro:1929
 						r_s0 = mem64[stack + frame.l123]
-						r_s3 = mem64[stack + frame.l124]
+						r_s4 = mem64[stack + frame.l124]
 						.L347:
 						// @loc builtin_intl_fmt.hydro:1931
 						t0 := r_s0
 						if t0 == 0 then
 							goto .L349
 						end
-						if r_s3 <=u 0 then
+						if r_s4 <=u 0 then
 							goto .L349
 						end
 						// @loc builtin_intl_fmt.hydro:1932
@@ -12896,17 +12764,17 @@ _nf_format_dec_to_parts:
 						end
 						// @loc builtin_intl_fmt.hydro:1934
 						a0 := r_s0
-						a1 := r_s3
+						a1 := r_s4
 						a2 = mem64[stack + frame.l125]
 						invoke _pipe_field
 						r_s0 := r0
 						t0:32 := r1:32
-						r_s3 := t0
+						r_s4 := t0
 						// @loc builtin_intl_fmt.hydro:1935
 						t0 := r_s0
 						mem64[stack + frame.l107] = t0
 						// @loc builtin_intl_fmt.hydro:1936
-						t0 := r_s3
+						t0 := r_s4
 						mem64[stack + frame.l108] = t0
 						goto .L350
 						.L349:
@@ -12956,7 +12824,7 @@ _nf_format_dec_to_parts:
 			t0 = mem64[stack + frame.l52]
 			if t0 ~= 0 then
 				// @loc builtin_intl_fmt.hydro:1953
-				a0 := r_s4
+				a0 = mem64[stack + frame.l1]
 				a1 = 6
 				invoke bintl.intl_slot_get
 				t0 := r0
@@ -12965,14 +12833,14 @@ _nf_format_dec_to_parts:
 				t0 := r0
 				r_s0 := t0
 				// @loc builtin_intl_fmt.hydro:1954
-				a0 := r_s4
+				a0 = mem64[stack + frame.l1]
 				a1 = 7
 				invoke bintl.intl_slot_get
 				t0 := r0
 				a0 := t0
 				invoke core.val_as_str
 				t0 := r0
-				r_s3 := t0
+				r_s4 := t0
 				// @loc builtin_intl_fmt.hydro:1955
 				// @loc builtin_intl_fmt.hydro:1956
 				a0 := r_s0
@@ -12988,7 +12856,7 @@ _nf_format_dec_to_parts:
 				mem64[stack + frame.l135] = t0
 				// @loc builtin_intl_fmt.hydro:1957
 				// @loc builtin_intl_fmt.hydro:1958
-				a0 := r_s3
+				a0 := r_s4
 				addr_stack @t0, frame.l136
 				mem64[stack + frame.e0] = t0
 				t0 = 0
@@ -12998,7 +12866,7 @@ _nf_format_dec_to_parts:
 				a2 = 16
 				invoke _str_to_ascii_buf
 				t0:32 := r0:32
-				r_s3 := t0
+				r_s4 := t0
 				// @loc builtin_intl_fmt.hydro:1959
 				addr_stack @t0, frame.l8
 				t0 = mem32[t0 + 4]
@@ -13060,7 +12928,7 @@ _nf_format_dec_to_parts:
 				if t0 == 0 then
 					goto .L351
 				end
-				t0 = mem64[stack + frame.l84]
+				t0 := r_s2
 				t1 = 0
 				if_arch aarch64
 					cmp @t0, @t1
@@ -13102,7 +12970,7 @@ _nf_format_dec_to_parts:
 				t1 = mem64[stack + frame.e0]
 				t0 += t1
 				a3 := t0
-				t0 := r_s3
+				t0 := r_s4
 				if_abi win64_x64
 					mov [rsp + 32], @t0
 				elseif_arch x86_64
@@ -13195,11 +13063,11 @@ _nf_format_dec_to_parts:
 				a2 := t0
 				a3 := r_s0
 				invoke _lookup_loc_map
-				r_s3 := r0
+				r_s4 := r0
 				t0:32 := r1:32
 				mem64[stack + frame.l142] = t0
 				// @loc builtin_intl_fmt.hydro:1967
-				t0 := r_s3
+				t0 := r_s4
 				if t0 == 0 then
 					goto .L356
 				end
@@ -13225,12 +13093,12 @@ _nf_format_dec_to_parts:
 				t0:32 := r1:32
 				mem64[stack + frame.l144] = t0
 				// @loc builtin_intl_fmt.hydro:1969
-				r_s3 := r_s0
+				r_s4 := r_s0
 				t0 = mem64[stack + frame.l144]
 				mem64[stack + frame.l142] = t0
 				.L355:
 				// @loc builtin_intl_fmt.hydro:1971
-				t0 := r_s3
+				t0 := r_s4
 				if t0 == 0 then
 					goto .L357
 				end
@@ -13239,7 +13107,7 @@ _nf_format_dec_to_parts:
 					goto .L357
 				end
 				// @loc builtin_intl_fmt.hydro:1972
-				t0 := r_s3
+				t0 := r_s4
 				mem64[stack + frame.l129] = t0
 				// @loc builtin_intl_fmt.hydro:1973
 				t0 = mem64[stack + frame.l142]
@@ -13256,19 +13124,19 @@ _nf_format_dec_to_parts:
 				end
 				// @loc builtin_intl_fmt.hydro:1976
 				t0 := r_s0
-				t0 = mem8[r_s3 + t0]
+				t0 = mem8[r_s4 + t0]
 				if t0 ~= 123 then
 					goto .L360
 				end
 				t0 := r_s0
 				t0:32 += 1
-				t0 = mem8[r_s3 + t0]
+				t0 = mem8[r_s4 + t0]
 				if t0 ~= 48 then
 					goto .L360
 				end
 				t0 := r_s0
 				t0:32 += 2
-				t0 = mem8[r_s3 + t0]
+				t0 = mem8[r_s4 + t0]
 				if t0 ~= 125 then
 					goto .L360
 				end
@@ -13312,7 +13180,7 @@ _nf_format_dec_to_parts:
 			if r_s0 >u 1 then
 				// @loc builtin_intl_fmt.hydro:1989
 				a0 := r_s1
-				a1 := r_s2
+				a1 := r_s3
 				addr @t0, _hstr_10277
 				a2 := t0
 				a3 = mem64[stack + frame.l129]
@@ -13337,7 +13205,7 @@ _nf_format_dec_to_parts:
 			end
 			// @loc builtin_intl_fmt.hydro:1991
 			a0 := r_s1
-			a1 := r_s2
+			a1 := r_s3
 			addr @t0, _hstr_10290
 			a2 := t0
 			addr @t0, _hstr_10291
@@ -13363,7 +13231,7 @@ _nf_format_dec_to_parts:
 			.L362:
 			// @loc builtin_intl_fmt.hydro:1993
 			a0 := r_s1
-			a1 := r_s2
+			a1 := r_s3
 			addr @t0, _hstr_10302
 			a2 := t0
 			a3 = mem64[stack + frame.l129]
@@ -13391,7 +13259,7 @@ _nf_format_dec_to_parts:
 			if t0 ~= 0 then
 				// @loc builtin_intl_fmt.hydro:1999
 				a0 := r_s1
-				a1 := r_s2
+				a1 := r_s3
 				addr @t0, _hstr_10315
 				a2 := t0
 				addr @t0, _hstr_10316
@@ -13419,7 +13287,7 @@ _nf_format_dec_to_parts:
 			if t0 ~= 0 then
 				// @loc builtin_intl_fmt.hydro:2004
 				a0 := r_s1
-				a1 := r_s2
+				a1 := r_s3
 				addr @t0, _hstr_10328
 				a2 := t0
 				a3 = mem64[stack + frame.l24]
@@ -13446,7 +13314,7 @@ _nf_format_dec_to_parts:
 				if t0 ~= 0 then
 					// @loc builtin_intl_fmt.hydro:2006
 					a0 := r_s1
-					a1 := r_s2
+					a1 := r_s3
 					addr @t0, _hstr_10341
 					a2 := t0
 					a3 = mem64[stack + frame.l26]
@@ -13484,7 +13352,7 @@ _nf_format_dec_to_parts:
 			end
 			// @loc builtin_intl_fmt.hydro:2011
 			a0 := r_s1
-			a1 := r_s2
+			a1 := r_s3
 			addr @t0, _hstr_10360
 			a2 := t0
 			a3 = mem64[stack + frame.l107]
@@ -13510,7 +13378,7 @@ _nf_format_dec_to_parts:
 			if t0 ~= 0 then
 				// @loc builtin_intl_fmt.hydro:2013
 				a0 := r_s1
-				a1 := r_s2
+				a1 := r_s3
 				addr @t0, _hstr_10372
 				a2 := t0
 				addr_stack @t0, frame.l128
@@ -13544,7 +13412,7 @@ _nf_format_dec_to_parts:
 			if t0 == 1 then
 				// @loc builtin_intl_fmt.hydro:2019
 				a0 := r_s1
-				a1 := r_s2
+				a1 := r_s3
 				addr @t0, _hstr_10392
 				a2 := t0
 				a3 = mem64[stack + frame.l34]
@@ -13572,7 +13440,7 @@ _nf_format_dec_to_parts:
 				if t0 == 2 then
 					// @loc builtin_intl_fmt.hydro:2021
 					a0 := r_s1
-					a1 := r_s2
+					a1 := r_s3
 					addr @t0, _hstr_10408
 					a2 := t0
 					a3 = mem64[stack + frame.l32]
@@ -13610,19 +13478,16 @@ _nf_format_dec_to_parts:
 					end
 					.L366:
 					// @loc builtin_intl_fmt.hydro:2027
-					t0 = mem64[stack + frame.l75]
-					mem64[stack + frame.l149] = t0
+					r_s4 = mem64[stack + frame.l75]
 					// @loc builtin_intl_fmt.hydro:2028
-					if t0 <s 1 then
-						t0 = 1
-						mem64[stack + frame.l149] = t0
+					if r_s4 <s 1 then
+						r_s4 = 1
 					end
 					// @loc builtin_intl_fmt.hydro:2029
 					.L367:
 					t0 := r_s0
 					t0 = sext32(t0)
-					t1 = mem64[stack + frame.l149]
-					if t0 >=s t1 then
+					if t0 >=s r_s4 then
 						goto .L368
 					end
 					if r_s0 >=u 160 then
@@ -13654,11 +13519,10 @@ _nf_format_dec_to_parts:
 					t1 = mem64[stack + frame.l150]
 					t0 -= t1
 					t0 = sext32(t0)
-					mem64[stack + frame.l151] = t0
+					r_s4 := t0
 					// @loc builtin_intl_fmt.hydro:2036
 					.L370:
-					t0 = mem64[stack + frame.l151]
-					if t0 <=s 0 then
+					if r_s4 <=s 0 then
 						goto .L371
 					end
 					if r_s0 >=u 160 then
@@ -13676,26 +13540,24 @@ _nf_format_dec_to_parts:
 					// @loc builtin_intl_fmt.hydro:2038
 					r_s0:32 += 1
 					// @loc builtin_intl_fmt.hydro:2039
-					t0 = mem64[stack + frame.l151]
-					t0 -= 1
-					t0 = sext32(t0)
-					mem64[stack + frame.l151] = t0
+					r_s4 -= 1
+					r_s4 = sext32(r_s4)
 					goto .L370
 					.L371:
 					// @loc builtin_intl_fmt.hydro:2041
 					t0 = 0
-					r_s3 := t0
+					r_s4 := t0
 					t0 = mem64[stack + frame.l150]
 					mem64[stack + frame.e0] = t0
 					.L372:
 					t1 = mem64[stack + frame.e0]
-					if r_s3 >=u t1 then
+					if r_s4 >=u t1 then
 						goto .L374
 					end
 					// @loc builtin_intl_fmt.hydro:2042
 					if r_s0 <u 160 then
 						// @loc builtin_intl_fmt.hydro:2043
-						t0:32 := r_s3:32
+						t0:32 := r_s4:32
 						mem64[stack + frame.e1] = t0
 						addr_stack @t0, frame.l8
 						t0 = mem32[t0 + 8]
@@ -13712,7 +13574,7 @@ _nf_format_dec_to_parts:
 							addr_stack @t0, frame.l8
 							t0 += 16
 							mem64[stack + frame.e2] = t0
-							t0 := r_s3
+							t0 := r_s4
 							t1 = mem64[stack + frame.e2]
 							t0 += t1
 							t0 = mem8[t0]
@@ -13735,18 +13597,18 @@ _nf_format_dec_to_parts:
 						r_s0:32 += 1
 					end
 					.L373:
-					r_s3 += 1
+					r_s4 += 1
 					goto .L372
 					.L374:
 					.L369:
 					// @loc builtin_intl_fmt.hydro:2054
-					a0 := r_s4
+					a0 = mem64[stack + frame.l1]
 					a1 = 13
 					invoke bintl.intl_slot_get
 					t0 := r0
 					mem64[stack + frame.l153] = t0
 					// @loc builtin_intl_fmt.hydro:2055
-					r_s3 = 0
+					r_s4 = 0
 					// @loc builtin_intl_fmt.hydro:2056
 					t0 = mem64[stack + frame.l153]
 					movi @t1, 18444773748872577026
@@ -13782,7 +13644,7 @@ _nf_format_dec_to_parts:
 							seta r10b
 							movzx @t0:32, r10b
 						end
-						r_s3 := t0
+						r_s4 := t0
 					else
 						// @loc builtin_intl_fmt.hydro:2060
 						a0 = mem64[stack + frame.l155]
@@ -13804,7 +13666,7 @@ _nf_format_dec_to_parts:
 								setae r10b
 								movzx @t0:32, r10b
 							end
-							r_s3 := t0
+							r_s4 := t0
 						else
 							// @loc builtin_intl_fmt.hydro:2064
 							t0 = mem64[stack + frame.l44]
@@ -13820,12 +13682,12 @@ _nf_format_dec_to_parts:
 								setae r10b
 								movzx @t0:32, r10b
 							end
-							r_s3 := t0
+							r_s4 := t0
 						end
 					end
 					.L375:
 					// @loc builtin_intl_fmt.hydro:2068
-					if r_s3 ~= 0 then
+					if r_s4 ~= 0 then
 						goto .L376
 					end
 					// @loc builtin_intl_fmt.hydro:2069
@@ -13840,16 +13702,16 @@ _nf_format_dec_to_parts:
 					a3 = mem64[stack + frame.l17]
 					invoke _transcode_digits_str
 					t0 := r0
-					r_s3 := t0
+					r_s4 := t0
 					// @loc builtin_intl_fmt.hydro:2070
 					addr @t0, _hstr_10612
 					mem64[stack + frame.e0] = t0
 					addr_stack @t0, frame.l7
 					mem64[stack + frame.e1] = t0
 					a0 := r_s1
-					a1 := r_s2
+					a1 := r_s3
 					a2 = mem64[stack + frame.e0]
-					a3 := r_s3
+					a3 := r_s4
 					t0 = mem64[stack + frame.e1]
 					t0 = mem64[t0]
 					if_abi win64_x64
@@ -13874,7 +13736,7 @@ _nf_format_dec_to_parts:
 					.L376:
 					// @loc builtin_intl_fmt.hydro:2074
 					// @loc builtin_intl_fmt.hydro:2075
-					r_s3 = 0
+					r_s4 = 0
 					// @loc builtin_intl_fmt.hydro:2076
 					t0 := r_s0
 					t0 = sext32(t0)
@@ -13892,23 +13754,21 @@ _nf_format_dec_to_parts:
 					if t0 <=s 0 then
 						goto .L380
 					end
-					if r_s3 >=u 64 then
+					if r_s4 >=u 64 then
 						goto .L380
 					end
 					// @loc builtin_intl_fmt.hydro:2078
 					addr_stack @t0, frame.l157
 					mem64[stack + frame.e0] = t0
-					t0 := r_s3
+					t0 := r_s4
 					t0 <<= 2
 					t1 = mem64[stack + frame.e0]
 					t0 += t1
-					mem64[stack + frame.e0] = t0
+					t1 := t0
 					t0 = mem64[stack + frame.l159]
-					t0:32 := t0:32
-					t1 = mem64[stack + frame.e0]
 					mem32[t1] = t0
 					// @loc builtin_intl_fmt.hydro:2079
-					r_s3:32 += 1
+					r_s4:32 += 1
 					// @loc builtin_intl_fmt.hydro:2080
 					t0 = mem64[stack + frame.l46]
 					t0 = sext32(t0)
@@ -13923,22 +13783,21 @@ _nf_format_dec_to_parts:
 					t0 = 0
 					mem64[stack + frame.l160] = t0
 					// @loc builtin_intl_fmt.hydro:2083
-					t0 := r_s3
+					t0 := r_s4
 					t0 = sext32(t0)
 					t0 -= 1
 					t0 = sext32(t0)
-					mem64[stack + frame.l161] = t0
+					r_s4 := t0
 					// @loc builtin_intl_fmt.hydro:2084
 					.L381:
-					t0 = mem64[stack + frame.l161]
-					if t0 <s 0 then
+					if r_s4 <s 0 then
 						goto .L382
 					end
 					// @loc builtin_intl_fmt.hydro:2085
-					t0 = mem64[stack + frame.l161]
+					t0 := r_s4
 					addr_stack @t1, frame.l157
 					t0 = mem32[t1 + t0 * 4]
-					r_s3 := t0
+					mem64[stack + frame.l162] = t0
 					// @loc builtin_intl_fmt.hydro:2086
 					a0 := r_s1
 					addr_stack @t0, frame.l147
@@ -13952,7 +13811,7 @@ _nf_format_dec_to_parts:
 					t0 = mem64[stack + frame.e0]
 					t0 += t1
 					a1 := t0
-					t0 := r_s3
+					t0 = mem64[stack + frame.l162]
 					t1 = mem64[stack + frame.l160]
 					t0:32 -= t1:32
 					a2 := t0
@@ -13966,7 +13825,7 @@ _nf_format_dec_to_parts:
 					addr_stack @t0, frame.l7
 					mem64[stack + frame.e1] = t0
 					a0 := r_s1
-					a1 := r_s2
+					a1 := r_s3
 					a2 = mem64[stack + frame.e0]
 					a3 = mem64[stack + frame.l163]
 					t0 = mem64[stack + frame.e1]
@@ -13991,7 +13850,7 @@ _nf_format_dec_to_parts:
 					.L383:
 					// @loc builtin_intl_fmt.hydro:2088
 					a0 := r_s1
-					a1 := r_s2
+					a1 := r_s3
 					addr @t0, _hstr_10715
 					a2 := t0
 					a3 = mem64[stack + frame.l22]
@@ -14013,13 +13872,11 @@ _nf_format_dec_to_parts:
 					end
 					invoke _push_part_bytes_m
 					// @loc builtin_intl_fmt.hydro:2089
-					t0 := r_s3
+					t0 = mem64[stack + frame.l162]
 					mem64[stack + frame.l160] = t0
 					// @loc builtin_intl_fmt.hydro:2090
-					t0 = mem64[stack + frame.l161]
-					t0 -= 1
-					t0 = sext32(t0)
-					mem64[stack + frame.l161] = t0
+					r_s4 -= 1
+					r_s4 = sext32(r_s4)
 					goto .L381
 					.L382:
 					// @loc builtin_intl_fmt.hydro:2092
@@ -14049,7 +13906,7 @@ _nf_format_dec_to_parts:
 					addr_stack @t0, frame.l7
 					mem64[stack + frame.e1] = t0
 					a0 := r_s1
-					a1 := r_s2
+					a1 := r_s3
 					a2 = mem64[stack + frame.e0]
 					a3 := r_s0
 					t0 = mem64[stack + frame.e1]
@@ -14074,11 +13931,10 @@ _nf_format_dec_to_parts:
 					.L384:
 					.L378:
 					// @loc builtin_intl_fmt.hydro:2097
-					t0 = mem64[stack + frame.l84]
-					if t0 >s 0 then
+					if r_s2 >s 0 then
 						// @loc builtin_intl_fmt.hydro:2098
 						a0 := r_s1
-						a1 := r_s2
+						a1 := r_s3
 						addr @t0, _hstr_10766
 						a2 := t0
 						a3 = mem64[stack + frame.l20]
@@ -14104,12 +13960,13 @@ _nf_format_dec_to_parts:
 						r_s0 = 0
 						// @loc builtin_intl_fmt.hydro:2101
 						t0 = 0
-						r_s3 := t0
-						t0 = mem64[stack + frame.l84]
+						mem64[stack + frame.l167] = t0
+						t0 := r_s2
 						mem64[stack + frame.e0] = t0
 						.L385:
 						t1 = mem64[stack + frame.e0]
-						if r_s3 >=u t1 then
+						t0 = mem64[stack + frame.l167]
+						if t0 >=u t1 then
 							goto .L387
 						end
 						// @loc builtin_intl_fmt.hydro:2102
@@ -14120,19 +13977,18 @@ _nf_format_dec_to_parts:
 							t0 += 1
 							t0 = sext32(t0)
 							mem64[stack + frame.e1] = t0
-							t0 := r_s3
+							t0 = mem64[stack + frame.l167]
 							t0 = sext32(t0)
 							t1 := t0
 							t0 = mem64[stack + frame.e1]
 							t0 += t1
 							t0 = sext32(t0)
-							mem64[stack + frame.l168] = t0
+							r_s4 := t0
 							// @loc builtin_intl_fmt.hydro:2104
-							if t0 <s 0 then
+							if r_s4 <s 0 then
 								goto .L388
 							end
-							t0 = mem64[stack + frame.l168]
-							t0:32 := t0:32
+							t0:32 := r_s4:32
 							mem64[stack + frame.e1] = t0
 							addr_stack @t0, frame.l8
 							t0 = mem32[t0 + 8]
@@ -14151,7 +14007,7 @@ _nf_format_dec_to_parts:
 							addr_stack @t0, frame.l8
 							t0 += 16
 							mem64[stack + frame.e2] = t0
-							t0 = mem64[stack + frame.l168]
+							t0 := r_s4
 							t1 = mem64[stack + frame.e2]
 							t0 += t1
 							t0 = mem8[t0]
@@ -14175,7 +14031,9 @@ _nf_format_dec_to_parts:
 							r_s0:32 += 1
 						end
 						.L386:
-						r_s3 += 1
+						t0 = mem64[stack + frame.l167]
+						t0 += 1
+						mem64[stack + frame.l167] = t0
 						goto .L385
 						.L387:
 						// @loc builtin_intl_fmt.hydro:2112
@@ -14197,7 +14055,7 @@ _nf_format_dec_to_parts:
 						addr_stack @t0, frame.l7
 						mem64[stack + frame.e1] = t0
 						a0 := r_s1
-						a1 := r_s2
+						a1 := r_s3
 						a2 = mem64[stack + frame.e0]
 						a3 := r_s0
 						t0 = mem64[stack + frame.e1]
@@ -14226,7 +14084,7 @@ _nf_format_dec_to_parts:
 					if t0 ~= 0 then
 						// @loc builtin_intl_fmt.hydro:2118
 						a0 := r_s1
-						a1 := r_s2
+						a1 := r_s3
 						addr @t0, _hstr_10862
 						a2 := t0
 						a3 = mem64[stack + frame.l30]
@@ -14248,13 +14106,12 @@ _nf_format_dec_to_parts:
 						end
 						invoke _push_part_bytes_m
 						// @loc builtin_intl_fmt.hydro:2119
-						t0 = mem64[stack + frame.l57]
-						mem64[stack + frame.l170] = t0
+						r_s0 = mem64[stack + frame.l57]
 						// @loc builtin_intl_fmt.hydro:2120
-						if t0 <s 0 then
+						if r_s0 <s 0 then
 							// @loc builtin_intl_fmt.hydro:2121
 							a0 := r_s1
-							a1 := r_s2
+							a1 := r_s3
 							addr @t0, _hstr_10878
 							a2 := t0
 							a3 = mem64[stack + frame.l24]
@@ -14276,10 +14133,10 @@ _nf_format_dec_to_parts:
 							end
 							invoke _push_part_bytes_m
 							// @loc builtin_intl_fmt.hydro:2122
-							t0 = mem64[stack + frame.l170]
+							t0 := r_s0
 							t0 = -t0
 							t0 = sext32(t0)
-							mem64[stack + frame.l170] = t0
+							r_s0 := t0
 						end
 						// @loc builtin_intl_fmt.hydro:2124
 						// @loc builtin_intl_fmt.hydro:2125
@@ -14291,7 +14148,7 @@ _nf_format_dec_to_parts:
 						a0 := t0
 						a1 = 0
 						a2 = 16
-						t0 = mem64[stack + frame.l170]
+						t0 := r_s0
 						a3 := t0
 						t0 = 1
 						if_abi win64_x64
@@ -14323,7 +14180,7 @@ _nf_format_dec_to_parts:
 						addr_stack @t0, frame.l7
 						mem64[stack + frame.e1] = t0
 						a0 := r_s1
-						a1 := r_s2
+						a1 := r_s3
 						a2 = mem64[stack + frame.e0]
 						a3 := r_s0
 						t0 = mem64[stack + frame.e1]
@@ -14357,7 +14214,7 @@ _nf_format_dec_to_parts:
 						goto .L392
 					end
 					// @loc builtin_intl_fmt.hydro:2132
-					r_s3 = 0
+					r_s4 = 0
 					// @loc builtin_intl_fmt.hydro:2133
 					t0 = 0
 					r_s0 := t0
@@ -14374,7 +14231,7 @@ _nf_format_dec_to_parts:
 					if t0 == 48 then
 						t0:32 := r_s0:32
 						t0:32 += 1
-						r_s3 := t0
+						r_s4 := t0
 					end
 					.L394:
 					r_s0 += 1
@@ -14382,9 +14239,9 @@ _nf_format_dec_to_parts:
 					.L395:
 					// @loc builtin_intl_fmt.hydro:2136
 					t0 = mem64[stack + frame.l60]
-					if r_s3 <u t0 then
+					if r_s4 <u t0 then
 						// @loc builtin_intl_fmt.hydro:2138
-						r_s0 := r_s3
+						r_s0 := r_s4
 						// @loc builtin_intl_fmt.hydro:2139
 						t0 := r_s0
 						t1 = mem64[stack + frame.l59]
@@ -14413,17 +14270,17 @@ _nf_format_dec_to_parts:
 						end
 						.L397:
 						// @loc builtin_intl_fmt.hydro:2140
-						r_s3 = 1
+						r_s4 = 1
 						// @loc builtin_intl_fmt.hydro:2141
 						t0 := r_s0
 						t1 = mem64[stack + frame.l59]
 						t0 = mem8[t1 + t0]
 						if t0 == 194 then
-							r_s3 = 2
+							r_s4 = 2
 						end
 						// @loc builtin_intl_fmt.hydro:2142
 						a0 := r_s1
-						a1 := r_s2
+						a1 := r_s3
 						addr @t0, _hstr_11016
 						a2 := t0
 						t0 = mem64[stack + frame.l59]
@@ -14433,7 +14290,7 @@ _nf_format_dec_to_parts:
 						t0 = mem64[stack + frame.e0]
 						t0 += t1
 						a3 := t0
-						t0 := r_s3
+						t0 := r_s4
 						if_abi win64_x64
 							mov [rsp + 32], @t0
 						elseif_arch x86_64
@@ -14451,14 +14308,14 @@ _nf_format_dec_to_parts:
 						end
 						invoke _push_part_bytes_m
 						// @loc builtin_intl_fmt.hydro:2143
-						r_s0:32 += r_s3:32
+						r_s0:32 += r_s4:32
 						.L396:
 						// @loc builtin_intl_fmt.hydro:2145
 						t0 = mem64[stack + frame.l60]
 						if r_s0 <u t0 then
 							// @loc builtin_intl_fmt.hydro:2146
 							a0 := r_s1
-							a1 := r_s2
+							a1 := r_s3
 							addr @t0, _hstr_11043
 							a2 := t0
 							t0 = mem64[stack + frame.l59]
@@ -14499,7 +14356,7 @@ _nf_format_dec_to_parts:
 				if t0 >u 0 then
 					// @loc builtin_intl_fmt.hydro:2155
 					a0 := r_s1
-					a1 := r_s2
+					a1 := r_s3
 					addr @t0, _hstr_11073
 					a2 := t0
 					a3 = mem64[stack + frame.l42]
@@ -14523,7 +14380,7 @@ _nf_format_dec_to_parts:
 				end
 				// @loc builtin_intl_fmt.hydro:2157
 				a0 := r_s1
-				a1 := r_s2
+				a1 := r_s3
 				addr @t0, _hstr_11084
 				a2 := t0
 				a3 = mem64[stack + frame.l28]
@@ -14564,7 +14421,7 @@ _nf_format_dec_to_parts:
 			if t0 ~= 0 then
 				// @loc builtin_intl_fmt.hydro:2163
 				a0 := r_s1
-				a1 := r_s2
+				a1 := r_s3
 				addr @t0, _hstr_11103
 				a2 := t0
 				addr @t0, _hstr_11104
@@ -14589,7 +14446,7 @@ _nf_format_dec_to_parts:
 			else
 				// @loc builtin_intl_fmt.hydro:2165
 				a0 := r_s1
-				a1 := r_s2
+				a1 := r_s3
 				addr @t0, _hstr_11115
 				a2 := t0
 				addr_stack @t0, frame.l128
@@ -14618,7 +14475,7 @@ _nf_format_dec_to_parts:
 			end
 			// @loc builtin_intl_fmt.hydro:2167
 			a0 := r_s1
-			a1 := r_s2
+			a1 := r_s3
 			addr @t0, _hstr_11128
 			a2 := t0
 			a3 = mem64[stack + frame.l107]
@@ -14667,7 +14524,7 @@ _nf_format_dec_to_parts:
 				if t0 == 32 then
 					// @loc builtin_intl_fmt.hydro:2175
 					a0 := r_s1
-					a1 := r_s2
+					a1 := r_s3
 					addr @t0, _hstr_11168
 					a2 := t0
 					addr @t0, _hstr_11169
@@ -14714,7 +14571,7 @@ _nf_format_dec_to_parts:
 					end
 					// @loc builtin_intl_fmt.hydro:2178
 					a0 := r_s1
-					a1 := r_s2
+					a1 := r_s3
 					addr @t0, _hstr_11206
 					a2 := t0
 					t0 = mem64[stack + frame.l129]
@@ -14750,7 +14607,7 @@ _nf_format_dec_to_parts:
 				if r_s0 <u t0 then
 					// @loc builtin_intl_fmt.hydro:2182
 					a0 := r_s1
-					a1 := r_s2
+					a1 := r_s3
 					addr @t0, _hstr_11233
 					a2 := t0
 					t0 = mem64[stack + frame.l129]
@@ -14785,7 +14642,7 @@ _nf_format_dec_to_parts:
 				t0 = mem64[stack + frame.l129]
 				if t0 == 0 then
 					// @loc builtin_intl_fmt.hydro:2185
-					a0 := r_s4
+					a0 = mem64[stack + frame.l1]
 					a1 = 6
 					invoke bintl.intl_slot_get
 					t0 := r0
@@ -14794,14 +14651,14 @@ _nf_format_dec_to_parts:
 					t0 := r0
 					r_s0 := t0
 					// @loc builtin_intl_fmt.hydro:2186
-					a0 := r_s4
+					a0 = mem64[stack + frame.l1]
 					a1 = 7
 					invoke bintl.intl_slot_get
 					t0 := r0
 					a0 := t0
 					invoke core.val_as_str
 					t0 := r0
-					r_s4 := t0
+					mem64[stack + frame.l180] = t0
 					// @loc builtin_intl_fmt.hydro:2187
 					// @loc builtin_intl_fmt.hydro:2188
 					a0 := r_s0
@@ -14814,10 +14671,10 @@ _nf_format_dec_to_parts:
 					a2 = 64
 					invoke _str_to_ascii_buf
 					t0:32 := r0:32
-					r_s3 := t0
+					r_s4 := t0
 					// @loc builtin_intl_fmt.hydro:2189
 					// @loc builtin_intl_fmt.hydro:2190
-					a0 := r_s4
+					a0 = mem64[stack + frame.l180]
 					addr_stack @t0, frame.l183
 					mem64[stack + frame.e0] = t0
 					t0 = 0
@@ -14889,7 +14746,7 @@ _nf_format_dec_to_parts:
 					if t0 == 0 then
 						goto .L403
 					end
-					t0 = mem64[stack + frame.l84]
+					t0 := r_s2
 					t1 = 0
 					if_arch aarch64
 						cmp @t0, @t1
@@ -14900,17 +14757,16 @@ _nf_format_dec_to_parts:
 						movzx @t0:32, r10b
 					end
 					.L403:
-					r_s4 := t0
+					mem64[stack + frame.l185] = t0
 					// @loc builtin_intl_fmt.hydro:2192
-					movi @t0, 18446744073709551615
-					mem64[stack + frame.l186] = t0
+					movi @r_s2, 18446744073709551615
 					// @loc builtin_intl_fmt.hydro:2193
 					r_s0 = 0
 					// @loc builtin_intl_fmt.hydro:2194
 					.L407:
 					t0 := r_s0
 					t0:32 += 5
-					if t0 >u r_s3 then
+					if t0 >u r_s4 then
 						goto .L408
 					end
 					// @loc builtin_intl_fmt.hydro:2195
@@ -14951,7 +14807,7 @@ _nf_format_dec_to_parts:
 					// @loc builtin_intl_fmt.hydro:2196
 					t0 := r_s0
 					t0 = sext32(t0)
-					mem64[stack + frame.l186] = t0
+					r_s2 := t0
 					goto .L408
 					.L409:
 					// @loc builtin_intl_fmt.hydro:2198
@@ -14959,8 +14815,7 @@ _nf_format_dec_to_parts:
 					goto .L407
 					.L408:
 					// @loc builtin_intl_fmt.hydro:2200
-					t0 = mem64[stack + frame.l186]
-					if t0 >s 0 then
+					if r_s2 >s 0 then
 						// @loc builtin_intl_fmt.hydro:2201
 						// @loc builtin_intl_fmt.hydro:2202
 						addr_stack @t0, frame.l188
@@ -15017,8 +14872,7 @@ _nf_format_dec_to_parts:
 						t1 = mem64[stack + frame.e0]
 						t0 += t1
 						a3 := t0
-						t0 = mem64[stack + frame.l186]
-						t0:32 := t0:32
+						t0:32 := r_s2:32
 						if_abi win64_x64
 							mov [rsp + 32], @t0
 						elseif_arch x86_64
@@ -15030,7 +14884,8 @@ _nf_format_dec_to_parts:
 						t0:32 := r0:32
 						r_s0 := t0
 						// @loc builtin_intl_fmt.hydro:2205
-						if r_s4 ~= 0 then
+						t0 = mem64[stack + frame.l185]
+						if t0 ~= 0 then
 							addr_stack @t0, frame.l188
 							mem64[stack + frame.e0] = t0
 							t0 = 0
@@ -15069,7 +14924,7 @@ _nf_format_dec_to_parts:
 						a1 := t0
 						a2 := r_s0
 						invoke bintl.intl_tbl_map_find
-						r_s4 := r0
+						mem64[stack + frame.l190] = r0
 						t0:32 := r1:32
 						mem64[stack + frame.l191] = t0
 						// @loc builtin_intl_fmt.hydro:2207
@@ -15128,18 +14983,17 @@ _nf_format_dec_to_parts:
 						t1 = mem64[stack + frame.e0]
 						t0 += t1
 						mem64[stack + frame.e0] = t0
-						t0 = mem64[stack + frame.l186]
+						t0 := r_s2
 						t0 += 5
 						t0 = sext32(t0)
 						t1 := t0
 						t0 = mem64[stack + frame.e0]
 						t0 += t1
 						a3 := t0
-						t0 = mem64[stack + frame.l186]
-						t0:32 := t0:32
+						t0:32 := r_s2:32
 						t0:32 += 5
 						t1 := t0
-						t0 := r_s3
+						t0 := r_s4
 						t0:32 -= t1:32
 						if_abi win64_x64
 							mov [rsp + 32], @t0
@@ -15179,7 +15033,7 @@ _nf_format_dec_to_parts:
 						t0:32 := r1:32
 						mem64[stack + frame.l195] = t0
 						// @loc builtin_intl_fmt.hydro:2213
-						t0 := r_s4
+						t0 = mem64[stack + frame.l190]
 						if t0 == 0 then
 							goto .L410
 						end
@@ -15190,11 +15044,12 @@ _nf_format_dec_to_parts:
 						// @loc builtin_intl_fmt.hydro:2214
 						r_s0 = 3
 						// @loc builtin_intl_fmt.hydro:2215
-						t0 = mem8[r_s4 + 3]
+						t0 = mem64[stack + frame.l190]
+						t0 = mem8[t0 + 3]
 						if t0 == 32 then
 							// @loc builtin_intl_fmt.hydro:2216
 							a0 := r_s1
-							a1 := r_s2
+							a1 := r_s3
 							addr @t0, _hstr_11597
 							a2 := t0
 							addr @t0, _hstr_11598
@@ -15229,7 +15084,7 @@ _nf_format_dec_to_parts:
 						a0 := t0
 						a1 = 0
 						a2 = 128
-						t0 := r_s4
+						t0 = mem64[stack + frame.l190]
 						mem64[stack + frame.e0] = t0
 						t0 := r_s0
 						t1 := t0
@@ -15312,18 +15167,17 @@ _nf_format_dec_to_parts:
 						t1 = mem64[stack + frame.e0]
 						t0 += t1
 						mem64[stack + frame.e0] = t0
-						t0 = mem64[stack + frame.l186]
+						t0 := r_s2
 						t0 += 5
 						t0 = sext32(t0)
 						t1 := t0
 						t0 = mem64[stack + frame.e0]
 						t0 += t1
 						a3 := t0
-						t0 = mem64[stack + frame.l186]
-						t0:32 := t0:32
+						t0:32 := r_s2:32
 						t0:32 += 5
 						t1 := t0
-						t0 := r_s3
+						t0 := r_s4
 						t0:32 -= t1:32
 						if_abi win64_x64
 							mov [rsp + 32], @t0
@@ -15338,7 +15192,7 @@ _nf_format_dec_to_parts:
 						.L412:
 						// @loc builtin_intl_fmt.hydro:2227
 						a0 := r_s1
-						a1 := r_s2
+						a1 := r_s3
 						addr @t0, _hstr_11713
 						a2 := t0
 						addr_stack @t0, frame.l197
@@ -15374,7 +15228,7 @@ _nf_format_dec_to_parts:
 			if t0 ~= 0 then
 				// @loc builtin_intl_fmt.hydro:2235
 				a0 := r_s1
-				a1 := r_s2
+				a1 := r_s3
 				addr @t0, _hstr_11732
 				a2 := t0
 				addr @t0, _hstr_11733
@@ -16835,15 +16689,15 @@ _nf_format_range_impl:
 		ret
 	end
 
-// @hydro-local _parse_offset_tz vm *core.VmState builtin_intl_fmt.hydro 2403 1 2 0 8 7
+// @hydro-local _parse_offset_tz vm *core.VmState builtin_intl_fmt.hydro 2403 0 0 8 8 3
 // @hydro-local _parse_offset_tz p const*u8 builtin_intl_fmt.hydro 2403 1 0 0 8 7
-// @hydro-local _parse_offset_tz len u32 builtin_intl_fmt.hydro 2403 1 1 0 4 7
-// @hydro-local _parse_offset_tz out_off *i32 builtin_intl_fmt.hydro 2403 1 3 0 8 7
-// @hydro-local _parse_offset_tz sign i32 builtin_intl_fmt.hydro 2405 0 0 8 4 2
-// @hydro-local _parse_offset_tz hh i32 builtin_intl_fmt.hydro 2410 0 0 16 4 2
-// @hydro-local _parse_offset_tz mm i32 builtin_intl_fmt.hydro 2411 0 0 24 4 2
-// @hydro-local _parse_offset_tz off_sec i32 builtin_intl_fmt.hydro 2424 0 0 32 4 2
-// @hydro-local _parse_offset_tz nbuf [8]u8 builtin_intl_fmt.hydro 2426 0 0 40 8 2
+// @hydro-local _parse_offset_tz len u32 builtin_intl_fmt.hydro 2403 1 2 0 4 7
+// @hydro-local _parse_offset_tz out_off *i32 builtin_intl_fmt.hydro 2403 0 0 16 8 3
+// @hydro-local _parse_offset_tz sign i32 builtin_intl_fmt.hydro 2405 1 3 0 4 6
+// @hydro-local _parse_offset_tz hh i32 builtin_intl_fmt.hydro 2410 1 4 0 4 6
+// @hydro-local _parse_offset_tz mm i32 builtin_intl_fmt.hydro 2411 1 1 0 4 6
+// @hydro-local _parse_offset_tz off_sec i32 builtin_intl_fmt.hydro 2424 1 0 0 4 6
+// @hydro-local _parse_offset_tz nbuf [8]u8 builtin_intl_fmt.hydro 2426 0 0 24 8 2
 // @hydro-local _parse_offset_tz ns *core.JsString builtin_intl_fmt.hydro 2439 1 0 0 8 6
 // @loc builtin_intl_fmt.hydro:2403
 align 4
@@ -16852,17 +16706,17 @@ _parse_offset_tz:
 		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
-		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(e0: u64, l4: u64, l5: u64, l6: u64, l7: u64, l8: u64), align 16
-			r_s2 := a0
+		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, l0: u64, l3: u64, l8: u64), align 16
+			mem64[stack + frame.l0] = a0
 			r_s0 := a1
-			r_s1:32 := a2:32
-			r_s3 := a3
+			r_s2:32 := a2:32
+			mem64[stack + frame.l3] = a3
 			// @loc builtin_intl_fmt.hydro:2404
-			if r_s1 <u 3 then
+			if r_s2 <u 3 then
 				goto .L454
 			end
-			if r_s1 <=u 6 then
+			if r_s2 <=u 6 then
 				goto .L453
 			end
 			.L454:
@@ -16874,19 +16728,16 @@ _parse_offset_tz:
 			goto .L452
 			.L453:
 			// @loc builtin_intl_fmt.hydro:2405
-			t0 = 1
-			mem64[stack + frame.l4] = t0
+			r_s3 = 1
 			// @loc builtin_intl_fmt.hydro:2406
 			t0 = mem8[r_s0]
 			if t0 == 45 then
-				movi @t0, 18446744073709551615
-				mem64[stack + frame.l4] = t0
+				movi @r_s3, 18446744073709551615
 			else
 				// @loc builtin_intl_fmt.hydro:2407
 				t0 = mem8[r_s0]
 				if t0 == 43 then
-					t0 = 1
-					mem64[stack + frame.l4] = t0
+					r_s3 = 1
 				else
 					// @loc builtin_intl_fmt.hydro:2408
 					t0 = 0
@@ -16955,18 +16806,16 @@ _parse_offset_tz:
 			t0 = mem64[stack + frame.e0]
 			t0 += t1
 			t0 = sext32(t0)
-			mem64[stack + frame.l5] = t0
+			r_s4 := t0
 			// @loc builtin_intl_fmt.hydro:2411
-			t0 = 0
-			mem64[stack + frame.l6] = t0
+			r_s1 = 0
 			// @loc builtin_intl_fmt.hydro:2412
-			if r_s1 == 3 then
+			if r_s2 == 3 then
 				// @loc builtin_intl_fmt.hydro:2413
-				t0 = 0
-				mem64[stack + frame.l6] = t0
+				r_s1 = 0
 			else
 				// @loc builtin_intl_fmt.hydro:2414
-				if r_s1 == 5 then
+				if r_s2 == 5 then
 					// @loc builtin_intl_fmt.hydro:2415
 					t0 = mem8[r_s0 + 3]
 					mem64[stack + frame.e0] = t0
@@ -17025,10 +16874,10 @@ _parse_offset_tz:
 					t0 = mem64[stack + frame.e0]
 					t0 += t1
 					t0 = sext32(t0)
-					mem64[stack + frame.l6] = t0
+					r_s1 := t0
 				else
 					// @loc builtin_intl_fmt.hydro:2417
-					if r_s1 ~= 6 then
+					if r_s2 ~= 6 then
 						goto .L467
 					end
 					t0 = mem8[r_s0 + 3]
@@ -17093,7 +16942,7 @@ _parse_offset_tz:
 					t0 = mem64[stack + frame.e0]
 					t0 += t1
 					t0 = sext32(t0)
-					mem64[stack + frame.l6] = t0
+					r_s1 := t0
 					goto .L474
 					.L467:
 					// @loc builtin_intl_fmt.hydro:2421
@@ -17107,12 +16956,10 @@ _parse_offset_tz:
 				end
 			end
 			// @loc builtin_intl_fmt.hydro:2423
-			t0 = mem64[stack + frame.l5]
-			if t0 >s 23 then
+			if r_s4 >s 23 then
 				goto .L476
 			end
-			t0 = mem64[stack + frame.l6]
-			if t0 <=s 59 then
+			if r_s1 <=s 59 then
 				goto .L475
 			end
 			.L476:
@@ -17124,12 +16971,12 @@ _parse_offset_tz:
 			goto .L452
 			.L475:
 			// @loc builtin_intl_fmt.hydro:2424
-			t0 = mem64[stack + frame.l5]
+			t0 := r_s4
 			t1 = 3600
 			t0 *= t1
 			t0 = sext32(t0)
 			mem64[stack + frame.e0] = t0
-			t0 = mem64[stack + frame.l6]
+			t0 := r_s1
 			t1 = 60
 			t0 *= t1
 			t0 = sext32(t0)
@@ -17138,16 +16985,21 @@ _parse_offset_tz:
 			t0 += t1
 			t0 = sext32(t0)
 			t1 := t0
-			t0 = mem64[stack + frame.l4]
+			t0 := r_s3
 			t0 *= t1
 			t0 = sext32(t0)
-			mem64[stack + frame.l7] = t0
+			r_s0 := t0
 			// @loc builtin_intl_fmt.hydro:2425
-			mem32[r_s3] = t0
+			t0 = 0
+			t0 <<= 2
+			t1 = mem64[stack + frame.l3]
+			t0 += t1
+			t1 := t0
+			t0 := r_s0
+			mem32[t1] = t0
 			// @loc builtin_intl_fmt.hydro:2426
 			// @loc builtin_intl_fmt.hydro:2427
-			t0 = mem64[stack + frame.l7]
-			if t0 == 0 then
+			if r_s0 == 0 then
 				// @loc builtin_intl_fmt.hydro:2428
 				addr_stack @t0, frame.l8
 				mem64[stack + frame.e0] = t0
@@ -17159,8 +17011,7 @@ _parse_offset_tz:
 				mem8[t1] = t0
 			else
 				// @loc builtin_intl_fmt.hydro:2429
-				t0 = mem64[stack + frame.l4]
-				if t0 <s 0 then
+				if r_s3 <s 0 then
 					// @loc builtin_intl_fmt.hydro:2430
 					addr_stack @t0, frame.l8
 					mem64[stack + frame.e0] = t0
@@ -17189,7 +17040,7 @@ _parse_offset_tz:
 			t1 = mem64[stack + frame.e0]
 			t0 += t1
 			mem64[stack + frame.e0] = t0
-			t0 = mem64[stack + frame.l5]
+			t0 := r_s4
 			t1 = 0
 			if t0 <s 0 then
 				t1 = 1
@@ -17210,7 +17061,6 @@ _parse_offset_tz:
 			t0 = sext32(t0)
 			t0 += 48
 			t0 = sext32(t0)
-			t0 = zext8(t0)
 			t1 = mem64[stack + frame.e0]
 			mem8[t1] = t0
 			// @loc builtin_intl_fmt.hydro:2435
@@ -17220,7 +17070,7 @@ _parse_offset_tz:
 			t1 = mem64[stack + frame.e0]
 			t0 += t1
 			mem64[stack + frame.e0] = t0
-			t0 = mem64[stack + frame.l5]
+			t0 := r_s4
 			t1 = 0
 			if t0 <s 0 then
 				t1 = 1
@@ -17243,7 +17093,6 @@ _parse_offset_tz:
 			t0 = sext32(t0)
 			t0 += 48
 			t0 = sext32(t0)
-			t0 = zext8(t0)
 			t1 = mem64[stack + frame.e0]
 			mem8[t1] = t0
 			// @loc builtin_intl_fmt.hydro:2436
@@ -17262,7 +17111,7 @@ _parse_offset_tz:
 			t1 = mem64[stack + frame.e0]
 			t0 += t1
 			mem64[stack + frame.e0] = t0
-			t0 = mem64[stack + frame.l6]
+			t0 := r_s1
 			t1 = 0
 			if t0 <s 0 then
 				t1 = 1
@@ -17283,7 +17132,6 @@ _parse_offset_tz:
 			t0 = sext32(t0)
 			t0 += 48
 			t0 = sext32(t0)
-			t0 = zext8(t0)
 			t1 = mem64[stack + frame.e0]
 			mem8[t1] = t0
 			// @loc builtin_intl_fmt.hydro:2438
@@ -17293,7 +17141,7 @@ _parse_offset_tz:
 			t1 = mem64[stack + frame.e0]
 			t0 += t1
 			mem64[stack + frame.e0] = t0
-			t0 = mem64[stack + frame.l6]
+			t0 := r_s1
 			t1 = 0
 			if t0 <s 0 then
 				t1 = 1
@@ -17316,11 +17164,10 @@ _parse_offset_tz:
 			t0 = sext32(t0)
 			t0 += 48
 			t0 = sext32(t0)
-			t0 = zext8(t0)
 			t1 = mem64[stack + frame.e0]
 			mem8[t1] = t0
 			// @loc builtin_intl_fmt.hydro:2439
-			a0 := r_s2
+			a0 = mem64[stack + frame.l0]
 			addr_stack @t0, frame.l8
 			mem64[stack + frame.e0] = t0
 			t0 = 0
@@ -17345,13 +17192,13 @@ _parse_offset_tz:
 // @hydro-local _posix_parse_off p const*u8 builtin_intl_fmt.hydro 2444 1 1 0 8 7
 // @hydro-local _posix_parse_off pos_in u32 builtin_intl_fmt.hydro 2444 1 0 0 4 7
 // @hydro-local _posix_parse_off len u32 builtin_intl_fmt.hydro 2444 1 2 0 4 7
-// @hydro-local _posix_parse_off out_pos *u32 builtin_intl_fmt.hydro 2444 1 3 0 8 7
+// @hydro-local _posix_parse_off out_pos *u32 builtin_intl_fmt.hydro 2444 0 0 16 8 3
 // @hydro-local _posix_parse_off pos u32 builtin_intl_fmt.hydro 2445 1 0 0 4 6
-// @hydro-local _posix_parse_off sign i32 builtin_intl_fmt.hydro 2447 0 0 16 4 2
-// @hydro-local _posix_parse_off hh i32 builtin_intl_fmt.hydro 2451 0 0 24 4 2
-// @hydro-local _posix_parse_off mm i32 builtin_intl_fmt.hydro 2456 0 0 32 4 2
-// @hydro-local _posix_parse_off ss i32 builtin_intl_fmt.hydro 2457 0 0 40 4 2
-// @hydro-local _posix_parse_off utc_off i32 builtin_intl_fmt.hydro 2473 0 0 48 4 2
+// @hydro-local _posix_parse_off sign i32 builtin_intl_fmt.hydro 2447 0 0 24 4 2
+// @hydro-local _posix_parse_off hh i32 builtin_intl_fmt.hydro 2451 1 3 0 4 6
+// @hydro-local _posix_parse_off mm i32 builtin_intl_fmt.hydro 2456 1 4 0 4 6
+// @hydro-local _posix_parse_off ss i32 builtin_intl_fmt.hydro 2457 0 0 32 4 2
+// @hydro-local _posix_parse_off utc_off i32 builtin_intl_fmt.hydro 2473 1 0 0 4 6
 // @loc builtin_intl_fmt.hydro:2444
 align 4
 _posix_parse_off:
@@ -17359,17 +17206,22 @@ _posix_parse_off:
 		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
-		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(e0: u64, e1: u64, l5: u64, l6: u64, l7: u64, l8: u64, l9: u64), align 16
+		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, l3: u64, l5: u64, l8: u64), align 16
 			r_s1 := a0
 			r_s0:32 := a1:32
 			r_s2:32 := a2:32
-			r_s3 := a3
+			mem64[stack + frame.l3] = a3
 			// @loc builtin_intl_fmt.hydro:2445
 			// @loc builtin_intl_fmt.hydro:2446
 			if r_s0 >=u r_s2 then
+				t0 = 0
+				t0 <<= 2
+				t1 = mem64[stack + frame.l3]
+				t0 += t1
+				t1 := t0
 				t0 := r_s0
-				mem32[r_s3] = t0
+				mem32[t1] = t0
 				t0 = 0
 				mem64[stack + frame.e0] = t0
 				t0 = 0
@@ -17420,8 +17272,13 @@ _posix_parse_off:
 				goto .L478
 			end
 			.L479:
+			t0 = 0
+			t0 <<= 2
+			t1 = mem64[stack + frame.l3]
+			t0 += t1
+			t1 := t0
 			t0 := r_s0
-			mem32[r_s3] = t0
+			mem32[t1] = t0
 			t0 = 0
 			mem64[stack + frame.e0] = t0
 			t0 = 0
@@ -17430,8 +17287,7 @@ _posix_parse_off:
 			goto .L477
 			.L478:
 			// @loc builtin_intl_fmt.hydro:2451
-			t0 = 0
-			mem64[stack + frame.l6] = t0
+			r_s3 = 0
 			// @loc builtin_intl_fmt.hydro:2452
 			.L482:
 			if r_s0 >=u r_s2 then
@@ -17456,7 +17312,7 @@ _posix_parse_off:
 				goto .L483
 			end
 			// @loc builtin_intl_fmt.hydro:2453
-			t0 = mem64[stack + frame.l6]
+			t0 := r_s3
 			t1 = 10
 			t0 *= t1
 			t0 = sext32(t0)
@@ -17469,14 +17325,13 @@ _posix_parse_off:
 			t0 = mem64[stack + frame.e0]
 			t0 += t1
 			t0 = sext32(t0)
-			mem64[stack + frame.l6] = t0
+			r_s3 := t0
 			// @loc builtin_intl_fmt.hydro:2454
 			r_s0:32 += 1
 			goto .L482
 			.L483:
 			// @loc builtin_intl_fmt.hydro:2456
-			t0 = 0
-			mem64[stack + frame.l7] = t0
+			r_s4 = 0
 			// @loc builtin_intl_fmt.hydro:2457
 			t0 = 0
 			mem64[stack + frame.l8] = t0
@@ -17515,7 +17370,7 @@ _posix_parse_off:
 				goto .L488
 			end
 			// @loc builtin_intl_fmt.hydro:2461
-			t0 = mem64[stack + frame.l7]
+			t0 := r_s4
 			t1 = 10
 			t0 *= t1
 			t0 = sext32(t0)
@@ -17528,7 +17383,7 @@ _posix_parse_off:
 			t0 = mem64[stack + frame.e0]
 			t0 += t1
 			t0 = sext32(t0)
-			mem64[stack + frame.l7] = t0
+			r_s4 := t0
 			// @loc builtin_intl_fmt.hydro:2462
 			r_s0:32 += 1
 			goto .L487
@@ -17589,19 +17444,24 @@ _posix_parse_off:
 			.L491:
 			.L486:
 			// @loc builtin_intl_fmt.hydro:2472
+			t0 = 0
+			t0 <<= 2
+			t1 = mem64[stack + frame.l3]
+			t0 += t1
+			t1 := t0
 			t0 := r_s0
-			mem32[r_s3] = t0
+			mem32[t1] = t0
 			// @loc builtin_intl_fmt.hydro:2473
 			t0 = mem64[stack + frame.l5]
 			t0 = -t0
 			t0 = sext32(t0)
 			mem64[stack + frame.e0] = t0
-			t0 = mem64[stack + frame.l6]
+			t0 := r_s3
 			t1 = 3600
 			t0 *= t1
 			t0 = sext32(t0)
 			mem64[stack + frame.e1] = t0
-			t0 = mem64[stack + frame.l7]
+			t0 := r_s4
 			t1 = 60
 			t0 *= t1
 			t0 = sext32(t0)
@@ -17616,8 +17476,9 @@ _posix_parse_off:
 			t0 = mem64[stack + frame.e0]
 			t0 *= t1
 			t0 = sext32(t0)
-			mem64[stack + frame.l9] = t0
+			r_s0 := t0
 			// @loc builtin_intl_fmt.hydro:2474
+			t0 := r_s0
 			mem64[stack + frame.e0] = t0
 			t0 = 1
 			r1 := t0
@@ -17723,25 +17584,25 @@ _posix_skip_name:
 // @hydro-local _posix_eval_mrule pos_in u32 builtin_intl_fmt.hydro 2490 1 0 0 4 7
 // @hydro-local _posix_eval_mrule len u32 builtin_intl_fmt.hydro 2490 1 2 0 4 7
 // @hydro-local _posix_eval_mrule year i64 builtin_intl_fmt.hydro 2490 0 0 8 8 3
-// @hydro-local _posix_eval_mrule out_pos *u32 builtin_intl_fmt.hydro 2490 1 3 0 8 7
+// @hydro-local _posix_eval_mrule out_pos *u32 builtin_intl_fmt.hydro 2490 0 0 16 8 3
 // @hydro-local _posix_eval_mrule pos u32 builtin_intl_fmt.hydro 2491 1 0 0 4 6
-// @hydro-local _posix_eval_mrule m i32 builtin_intl_fmt.hydro 2494 0 0 16 4 2
-// @hydro-local _posix_eval_mrule w i32 builtin_intl_fmt.hydro 2498 0 0 24 4 2
-// @hydro-local _posix_eval_mrule dow i32 builtin_intl_fmt.hydro 2502 0 0 32 4 2
-// @hydro-local _posix_eval_mrule tsec i64 builtin_intl_fmt.hydro 2504 0 0 40 8 2
-// @hydro-local _posix_eval_mrule tsign i64 builtin_intl_fmt.hydro 2507 0 0 48 8 2
-// @hydro-local _posix_eval_mrule th i64 builtin_intl_fmt.hydro 2510 0 0 56 8 2
-// @hydro-local _posix_eval_mrule tm i64 builtin_intl_fmt.hydro 2511 0 0 64 8 2
-// @hydro-local _posix_eval_mrule ts i64 builtin_intl_fmt.hydro 2512 0 0 72 8 2
-// @hydro-local _posix_eval_mrule doy i64 builtin_intl_fmt.hydro 2526 0 0 80 8 2
+// @hydro-local _posix_eval_mrule m i32 builtin_intl_fmt.hydro 2494 1 3 0 4 6
+// @hydro-local _posix_eval_mrule w i32 builtin_intl_fmt.hydro 2498 1 4 0 4 6
+// @hydro-local _posix_eval_mrule dow i32 builtin_intl_fmt.hydro 2502 0 0 24 4 2
+// @hydro-local _posix_eval_mrule tsec i64 builtin_intl_fmt.hydro 2504 0 0 32 8 2
+// @hydro-local _posix_eval_mrule tsign i64 builtin_intl_fmt.hydro 2507 0 0 40 8 2
+// @hydro-local _posix_eval_mrule th i64 builtin_intl_fmt.hydro 2510 0 0 48 8 2
+// @hydro-local _posix_eval_mrule tm i64 builtin_intl_fmt.hydro 2511 0 0 56 8 2
+// @hydro-local _posix_eval_mrule ts i64 builtin_intl_fmt.hydro 2512 0 0 64 8 2
+// @hydro-local _posix_eval_mrule doy i64 builtin_intl_fmt.hydro 2526 1 1 0 8 6
 // @hydro-local _posix_eval_mrule mi u64 builtin_intl_fmt.hydro 2527 1 0 0 8 4
-// @hydro-local _posix_eval_mrule yday0 i64 builtin_intl_fmt.hydro 2530 0 0 88 8 2
-// @hydro-local _posix_eval_mrule m1_day i64 builtin_intl_fmt.hydro 2531 0 0 96 8 2
-// @hydro-local _posix_eval_mrule wd i64 builtin_intl_fmt.hydro 2532 0 0 104 8 2
-// @hydro-local _posix_eval_mrule diff i64 builtin_intl_fmt.hydro 2533 0 0 112 8 2
-// @hydro-local _posix_eval_mrule dom i64 builtin_intl_fmt.hydro 2534 0 0 120 8 2
-// @hydro-local _posix_eval_mrule dim i64 builtin_intl_fmt.hydro 2535 0 0 128 8 2
-// @hydro-local _posix_eval_mrule trans_sec i64 builtin_intl_fmt.hydro 2537 0 0 136 8 2
+// @hydro-local _posix_eval_mrule yday0 i64 builtin_intl_fmt.hydro 2530 1 0 0 8 6
+// @hydro-local _posix_eval_mrule m1_day i64 builtin_intl_fmt.hydro 2531 1 0 0 8 6
+// @hydro-local _posix_eval_mrule wd i64 builtin_intl_fmt.hydro 2532 1 0 0 8 6
+// @hydro-local _posix_eval_mrule diff i64 builtin_intl_fmt.hydro 2533 1 0 0 8 6
+// @hydro-local _posix_eval_mrule dom i64 builtin_intl_fmt.hydro 2534 1 0 0 8 6
+// @hydro-local _posix_eval_mrule dim i64 builtin_intl_fmt.hydro 2535 1 2 0 8 6
+// @hydro-local _posix_eval_mrule trans_sec i64 builtin_intl_fmt.hydro 2537 1 0 0 8 6
 // @loc builtin_intl_fmt.hydro:2490
 align 4
 _posix_eval_mrule:
@@ -17749,7 +17610,7 @@ _posix_eval_mrule:
 		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
-		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
+		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
 		if_abi win64_x64
 			mov @t0, [rsp + 40]
 		elseif_arch x86_64
@@ -17757,8 +17618,8 @@ _posix_eval_mrule:
 		elseif_arch aarch64
 			mov @t0, x4
 		end
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(e0: u64, l3: u64, l6: u64, l7: u64, l8: u64, l9: u64, l10: u64, l11: u64, l12: u64, l13: u64, l14: u64, l16: u64, l17: u64, l18: u64, l19: u64, l20: u64, l21: u64, l22: u64), align 16
-			r_s3 := t0
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, l3: u64, l4: u64, l8: u64, l9: u64, l10: u64, l11: u64, l12: u64, l13: u64), align 16
+			mem64[stack + frame.l4] = t0
 			r_s1 := a0
 			r_s0:32 := a1:32
 			r_s2:32 := a2:32
@@ -17774,8 +17635,13 @@ _posix_eval_mrule:
 				goto .L507
 			end
 			.L508:
+			t0 = 0
+			t0 <<= 2
+			t1 = mem64[stack + frame.l4]
+			t0 += t1
+			t1 := t0
 			t0 := r_s0
-			mem32[r_s3] = t0
+			mem32[t1] = t0
 			t0 = 0
 			mem64[stack + frame.e0] = t0
 			t0 = 0
@@ -17786,8 +17652,7 @@ _posix_eval_mrule:
 			// @loc builtin_intl_fmt.hydro:2493
 			r_s0:32 += 1
 			// @loc builtin_intl_fmt.hydro:2494
-			t0 = 0
-			mem64[stack + frame.l6] = t0
+			r_s3 = 0
 			// @loc builtin_intl_fmt.hydro:2495
 			.L509:
 			if r_s0 >=u r_s2 then
@@ -17811,7 +17676,7 @@ _posix_eval_mrule:
 			if t0 == 0 then
 				goto .L510
 			end
-			t0 = mem64[stack + frame.l6]
+			t0 := r_s3
 			t1 = 10
 			t0 *= t1
 			t0 = sext32(t0)
@@ -17824,7 +17689,7 @@ _posix_eval_mrule:
 			t0 = mem64[stack + frame.e0]
 			t0 += t1
 			t0 = sext32(t0)
-			mem64[stack + frame.l6] = t0
+			r_s3 := t0
 			r_s0:32 += 1
 			goto .L509
 			.L510:
@@ -17838,8 +17703,13 @@ _posix_eval_mrule:
 				goto .L513
 			end
 			.L514:
+			t0 = 0
+			t0 <<= 2
+			t1 = mem64[stack + frame.l4]
+			t0 += t1
+			t1 := t0
 			t0 := r_s0
-			mem32[r_s3] = t0
+			mem32[t1] = t0
 			t0 = 0
 			mem64[stack + frame.e0] = t0
 			t0 = 0
@@ -17850,8 +17720,7 @@ _posix_eval_mrule:
 			// @loc builtin_intl_fmt.hydro:2497
 			r_s0:32 += 1
 			// @loc builtin_intl_fmt.hydro:2498
-			t0 = 0
-			mem64[stack + frame.l7] = t0
+			r_s4 = 0
 			// @loc builtin_intl_fmt.hydro:2499
 			.L515:
 			if r_s0 >=u r_s2 then
@@ -17875,7 +17744,7 @@ _posix_eval_mrule:
 			if t0 == 0 then
 				goto .L516
 			end
-			t0 = mem64[stack + frame.l7]
+			t0 := r_s4
 			t1 = 10
 			t0 *= t1
 			t0 = sext32(t0)
@@ -17888,7 +17757,7 @@ _posix_eval_mrule:
 			t0 = mem64[stack + frame.e0]
 			t0 += t1
 			t0 = sext32(t0)
-			mem64[stack + frame.l7] = t0
+			r_s4 := t0
 			r_s0:32 += 1
 			goto .L515
 			.L516:
@@ -17902,8 +17771,13 @@ _posix_eval_mrule:
 				goto .L519
 			end
 			.L520:
+			t0 = 0
+			t0 <<= 2
+			t1 = mem64[stack + frame.l4]
+			t0 += t1
+			t1 := t0
 			t0 := r_s0
-			mem32[r_s3] = t0
+			mem32[t1] = t0
 			t0 = 0
 			mem64[stack + frame.e0] = t0
 			t0 = 0
@@ -18165,23 +18039,24 @@ _posix_eval_mrule:
 			mem64[stack + frame.l9] = t0
 			.L525:
 			// @loc builtin_intl_fmt.hydro:2524
+			t0 = 0
+			t0 <<= 2
+			t1 = mem64[stack + frame.l4]
+			t0 += t1
+			t1 := t0
 			t0 := r_s0
-			mem32[r_s3] = t0
+			mem32[t1] = t0
 			// @loc builtin_intl_fmt.hydro:2525
-			t0 = mem64[stack + frame.l6]
-			if t0 <s 1 then
+			if r_s3 <s 1 then
 				goto .L544
 			end
-			t0 = mem64[stack + frame.l6]
-			if t0 >s 12 then
+			if r_s3 >s 12 then
 				goto .L544
 			end
-			t0 = mem64[stack + frame.l7]
-			if t0 <s 1 then
+			if r_s4 <s 1 then
 				goto .L544
 			end
-			t0 = mem64[stack + frame.l7]
-			if t0 >s 5 then
+			if r_s4 >s 5 then
 				goto .L544
 			end
 			t0 = mem64[stack + frame.l8]
@@ -18201,12 +18076,11 @@ _posix_eval_mrule:
 			goto .L506
 			.L543:
 			// @loc builtin_intl_fmt.hydro:2526
-			t0 = 0
-			mem64[stack + frame.l14] = t0
+			r_s1 = 0
 			// @loc builtin_intl_fmt.hydro:2527
 			t0 = 0
 			r_s0 := t0
-			t0 = mem64[stack + frame.l6]
+			t0 := r_s3
 			t0 -= 1
 			t0 = sext32(t0)
 			mem64[stack + frame.e0] = t0
@@ -18223,10 +18097,7 @@ _posix_eval_mrule:
 			invoke dt.days_in_month
 			t0 := r0
 			t0 = sext32(t0)
-			t1 := t0
-			t0 = mem64[stack + frame.l14]
-			t0 += t1
-			mem64[stack + frame.l14] = t0
+			r_s1 += t0
 			.L546:
 			r_s0 += 1
 			goto .L545
@@ -18235,12 +18106,13 @@ _posix_eval_mrule:
 			a0 = mem64[stack + frame.l3]
 			invoke dt.day_from_year
 			t0 := r0
-			mem64[stack + frame.l16] = t0
+			r_s0 := t0
 			// @loc builtin_intl_fmt.hydro:2531
-			t1 = mem64[stack + frame.l14]
-			t0 += t1
-			mem64[stack + frame.l17] = t0
+			t0 := r_s0
+			t0 += r_s1
+			r_s0 := t0
 			// @loc builtin_intl_fmt.hydro:2532
+			t0 := r_s0
 			t0 += 4
 			t1 = 0
 			if t0 <s 0 then
@@ -18289,11 +18161,10 @@ _posix_eval_mrule:
 			if t1 ~= 0 then
 				t0 = -t0
 			end
-			mem64[stack + frame.l18] = t0
+			r_s0 := t0
 			// @loc builtin_intl_fmt.hydro:2533
 			t0 = mem64[stack + frame.l8]
-			t1 = mem64[stack + frame.l18]
-			t0 -= t1
+			t0 -= r_s0
 			t0 += 7
 			t1 = 0
 			if t0 <s 0 then
@@ -18318,11 +18189,12 @@ _posix_eval_mrule:
 			if t1 ~= 0 then
 				t0 = -t0
 			end
-			mem64[stack + frame.l19] = t0
+			r_s0 := t0
 			// @loc builtin_intl_fmt.hydro:2534
+			t0 := r_s0
 			t0 += 1
 			mem64[stack + frame.e0] = t0
-			t0 = mem64[stack + frame.l7]
+			t0 := r_s4
 			t0 -= 1
 			t0 = sext32(t0)
 			t1 = 7
@@ -18330,36 +18202,32 @@ _posix_eval_mrule:
 			t1 := t0
 			t0 = mem64[stack + frame.e0]
 			t0 += t1
-			mem64[stack + frame.l20] = t0
+			r_s0 := t0
 			// @loc builtin_intl_fmt.hydro:2535
 			a0 = mem64[stack + frame.l3]
-			t0 = mem64[stack + frame.l6]
+			t0 := r_s3
 			t0 -= 1
 			t0 = sext32(t0)
 			a1 := t0
 			invoke dt.days_in_month
 			t0 := r0
 			t0 = sext32(t0)
-			mem64[stack + frame.l21] = t0
+			r_s2 := t0
 			// @loc builtin_intl_fmt.hydro:2536
-			t0 = mem64[stack + frame.l20]
-			t1 = mem64[stack + frame.l21]
-			if t0 >s t1 then
-				t0 = mem64[stack + frame.l20]
-				t0 -= 7
-				mem64[stack + frame.l20] = t0
+			if r_s0 >s r_s2 then
+				r_s0 -= 7
 			end
 			// @loc builtin_intl_fmt.hydro:2537
-			t0 = mem64[stack + frame.l14]
-			t1 = mem64[stack + frame.l20]
-			t0 += t1
+			t0 := r_s1
+			t0 += r_s0
 			t0 -= 1
 			movi @t1, 86400
 			t0 *= t1
 			t1 = mem64[stack + frame.l9]
 			t0 += t1
-			mem64[stack + frame.l22] = t0
+			r_s0 := t0
 			// @loc builtin_intl_fmt.hydro:2538
+			t0 := r_s0
 			mem64[stack + frame.e0] = t0
 			t0 = 1
 			r1 := t0
@@ -18372,12 +18240,12 @@ _posix_eval_mrule:
 // @hydro-local _tz_get_offset vm *core.VmState builtin_intl_fmt.hydro 2542 1 0 0 8 7
 // @hydro-local _tz_get_offset tz_s *core.JsString builtin_intl_fmt.hydro 2542 1 1 0 8 7
 // @hydro-local _tz_get_offset utc_ms i64 builtin_intl_fmt.hydro 2542 0 0 16 8 3
-// @hydro-local _tz_get_offset tzb [64]u8 builtin_intl_fmt.hydro 2543 0 0 144 64 2
+// @hydro-local _tz_get_offset tzb [64]u8 builtin_intl_fmt.hydro 2543 0 0 112 64 2
 // @hydro-local _tz_get_offset tzl u32 builtin_intl_fmt.hydro 2544 1 2 0 4 6
 // @hydro-local _tz_get_offset ok bool builtin_intl_fmt.hydro 2544 1 1 0 1 6
 // @hydro-local _tz_get_offset off_s i32 builtin_intl_fmt.hydro 2548 0 0 24 4 2
 // @hydro-local _tz_get_offset ook bool builtin_intl_fmt.hydro 2549 1 0 0 1 6
-// @hydro-local _tz_get_offset low [64]u8 builtin_intl_fmt.hydro 2553 0 0 208 64 2
+// @hydro-local _tz_get_offset low [64]u8 builtin_intl_fmt.hydro 2553 0 0 176 64 2
 // @hydro-local _tz_get_offset i u64 builtin_intl_fmt.hydro 2554 1 0 0 8 4
 // @hydro-local _tz_get_offset ap const*u8 builtin_intl_fmt.hydro 2555 1 3 0 8 6
 // @hydro-local _tz_get_offset an u32 builtin_intl_fmt.hydro 2555 1 4 0 4 6
@@ -18389,27 +18257,27 @@ _posix_eval_mrule:
 // @hydro-local _tz_get_offset n2 u32 builtin_intl_fmt.hydro 2562 1 3 0 4 6
 // @hydro-local _tz_get_offset pos u32 builtin_intl_fmt.hydro 2566 1 2 0 4 6
 // @hydro-local _tz_get_offset pos2 u32 builtin_intl_fmt.hydro 2567 0 0 32 4 2
-// @hydro-local _tz_get_offset std_off i32 builtin_intl_fmt.hydro 2568 0 0 40 4 2
+// @hydro-local _tz_get_offset std_off i32 builtin_intl_fmt.hydro 2568 1 3 0 4 6
 // @hydro-local _tz_get_offset ok1 bool builtin_intl_fmt.hydro 2568 1 2 0 1 6
 // @hydro-local _tz_get_offset pos3 u32 builtin_intl_fmt.hydro 2571 1 2 0 4 6
-// @hydro-local _tz_get_offset dst_off i32 builtin_intl_fmt.hydro 2572 0 0 48 4 2
-// @hydro-local _tz_get_offset pos4 u32 builtin_intl_fmt.hydro 2574 0 0 56 4 2
-// @hydro-local _tz_get_offset doff i32 builtin_intl_fmt.hydro 2575 0 0 64 4 2
-// @hydro-local _tz_get_offset ok2 bool builtin_intl_fmt.hydro 2575 1 3 0 1 6
-// @hydro-local _tz_get_offset utc_f u64 builtin_intl_fmt.hydro 2583 1 3 0 8 6
-// @hydro-local _tz_get_offset df dt.DateFields builtin_intl_fmt.hydro 2584 0 0 272 32 2
+// @hydro-local _tz_get_offset dst_off i32 builtin_intl_fmt.hydro 2572 1 4 0 4 6
+// @hydro-local _tz_get_offset pos4 u32 builtin_intl_fmt.hydro 2574 0 0 40 4 2
+// @hydro-local _tz_get_offset doff i32 builtin_intl_fmt.hydro 2575 0 0 48 4 2
+// @hydro-local _tz_get_offset ok2 bool builtin_intl_fmt.hydro 2575 0 0 56 1 2
+// @hydro-local _tz_get_offset utc_f u64 builtin_intl_fmt.hydro 2583 0 0 64 8 2
+// @hydro-local _tz_get_offset df dt.DateFields builtin_intl_fmt.hydro 2584 0 0 240 32 2
 // @hydro-local _tz_get_offset yr i64 builtin_intl_fmt.hydro 2586 0 0 72 8 2
 // @hydro-local _tz_get_offset pos5 u32 builtin_intl_fmt.hydro 2587 0 0 80 4 2
-// @hydro-local _tz_get_offset start_loc i64 builtin_intl_fmt.hydro 2588 0 0 88 8 2
-// @hydro-local _tz_get_offset ok3 bool builtin_intl_fmt.hydro 2588 1 2 0 1 6
+// @hydro-local _tz_get_offset start_loc i64 builtin_intl_fmt.hydro 2588 1 2 0 8 6
+// @hydro-local _tz_get_offset ok3 bool builtin_intl_fmt.hydro 2588 0 0 88 1 2
 // @hydro-local _tz_get_offset pos6 u32 builtin_intl_fmt.hydro 2591 0 0 96 4 2
-// @hydro-local _tz_get_offset end_loc i64 builtin_intl_fmt.hydro 2592 0 0 104 8 2
-// @hydro-local _tz_get_offset ok4 bool builtin_intl_fmt.hydro 2592 1 0 0 1 6
-// @hydro-local _tz_get_offset start_utc i64 builtin_intl_fmt.hydro 2594 0 0 112 8 2
-// @hydro-local _tz_get_offset end_utc i64 builtin_intl_fmt.hydro 2595 0 0 120 8 2
-// @hydro-local _tz_get_offset ystart_sec i64 builtin_intl_fmt.hydro 2596 0 0 128 8 2
-// @hydro-local _tz_get_offset cur_ysec i64 builtin_intl_fmt.hydro 2597 0 0 136 8 2
-// @hydro-local _tz_get_offset is_dst bool builtin_intl_fmt.hydro 2598 1 0 0 1 6
+// @hydro-local _tz_get_offset end_loc i64 builtin_intl_fmt.hydro 2592 1 0 0 8 6
+// @hydro-local _tz_get_offset ok4 bool builtin_intl_fmt.hydro 2592 1 1 0 1 6
+// @hydro-local _tz_get_offset start_utc i64 builtin_intl_fmt.hydro 2594 1 1 0 8 6
+// @hydro-local _tz_get_offset end_utc i64 builtin_intl_fmt.hydro 2595 1 2 0 8 6
+// @hydro-local _tz_get_offset ystart_sec i64 builtin_intl_fmt.hydro 2596 1 0 0 8 6
+// @hydro-local _tz_get_offset cur_ysec i64 builtin_intl_fmt.hydro 2597 1 0 0 8 6
+// @hydro-local _tz_get_offset is_dst bool builtin_intl_fmt.hydro 2598 0 0 104 1 2
 // @loc builtin_intl_fmt.hydro:2542
 align 4
 _tz_get_offset:
@@ -18418,7 +18286,7 @@ _tz_get_offset:
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, l2: u64, l6: u64, l19: u64, l20: u64, l23: u64, l24: u64, l25: u64, l29: u64, l30: u64, l31: u64, l33: u64, l34: u64, l36: u64, l37: u64, l38: u64, l39: u64, l3: u8[64], l8: u8[64], l28: u8[32]), outargs 48, align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, l2: u64, l6: u64, l19: u64, l24: u64, l25: u64, l26: u64, l27: u64, l29: u64, l30: u64, l32: u64, l33: u64, l40: u64, l3: u8[64], l8: u8[64], l28: u8[32]), outargs 48, align 16
 			r_s0 := a0
 			r_s1 := a1
 			mem64[stack + frame.l2] = a2
@@ -18640,7 +18508,7 @@ _tz_get_offset:
 			invoke _posix_parse_off
 			t0 := r0
 			t0 = sext32(t0)
-			mem64[stack + frame.l20] = t0
+			r_s3 := t0
 			r_s2 := r1
 			// @loc builtin_intl_fmt.hydro:2569
 			if r_s2 ~= 0 then
@@ -18656,7 +18524,7 @@ _tz_get_offset:
 			// @loc builtin_intl_fmt.hydro:2570
 			t0 = mem32[stack + frame.l19]
 			if t0 >=u r_s0 then
-				t0 = mem64[stack + frame.l20]
+				t0 := r_s3
 				mem64[stack + frame.e0] = t0
 				t0 = 0
 				r1 := t0
@@ -18671,10 +18539,10 @@ _tz_get_offset:
 			t0:32 := r0:32
 			r_s2 := t0
 			// @loc builtin_intl_fmt.hydro:2572
-			t0 = mem64[stack + frame.l20]
+			t0 := r_s3
 			t0 += 3600
 			t0 = sext32(t0)
-			mem64[stack + frame.l23] = t0
+			r_s4 := t0
 			// @loc builtin_intl_fmt.hydro:2573
 			if r_s2 >=u r_s0 then
 				goto .L564
@@ -18697,12 +18565,12 @@ _tz_get_offset:
 			t0 := r0
 			t0 = sext32(t0)
 			mem64[stack + frame.l25] = t0
-			r_s3 := r1
+			mem64[stack + frame.l26] = r1
 			// @loc builtin_intl_fmt.hydro:2576
-			if r_s3 ~= 0 then
+			t0 := r1
+			if t0 ~= 0 then
 				// @loc builtin_intl_fmt.hydro:2577
-				t0 = mem64[stack + frame.l25]
-				mem64[stack + frame.l23] = t0
+				r_s4 = mem64[stack + frame.l25]
 				// @loc builtin_intl_fmt.hydro:2578
 				r_s2 = mem32[stack + frame.l24]
 			end
@@ -18717,7 +18585,7 @@ _tz_get_offset:
 				goto .L565
 			end
 			.L566:
-			t0 = mem64[stack + frame.l20]
+			t0 := r_s3
 			mem64[stack + frame.e0] = t0
 			t0 = 0
 			r1 := t0
@@ -18730,10 +18598,10 @@ _tz_get_offset:
 			a0 = mem64[stack + frame.l2]
 			invoke rt.f64_from_i64
 			t0 := r0
-			r_s3 := t0
+			mem64[stack + frame.l27] = t0
 			// @loc builtin_intl_fmt.hydro:2584
 			// @loc builtin_intl_fmt.hydro:2585
-			a0 := r_s3
+			a0 := t0
 			addr_stack @t0, frame.l28
 			a1 := t0
 			invoke dt.date_decompose
@@ -18741,7 +18609,7 @@ _tz_get_offset:
 			if t0 ~= 0 then
 				goto .L567
 			end
-			t0 = mem64[stack + frame.l20]
+			t0 := r_s3
 			mem64[stack + frame.e0] = t0
 			t0 = 0
 			r1 := t0
@@ -18769,10 +18637,11 @@ _tz_get_offset:
 				mov x4, @t0
 			end
 			invoke _posix_eval_mrule
-			mem64[stack + frame.l31] = r0
-			r_s2 := r1
+			r_s2 := r0
+			mem64[stack + frame.l32] = r1
 			// @loc builtin_intl_fmt.hydro:2589
-			if r_s2 == 0 then
+			t0 := r1
+			if t0 == 0 then
 				goto .L569
 			end
 			t0 = mem32[stack + frame.l30]
@@ -18785,7 +18654,7 @@ _tz_get_offset:
 				goto .L568
 			end
 			.L569:
-			t0 = mem64[stack + frame.l20]
+			t0 := r_s3
 			mem64[stack + frame.e0] = t0
 			t0 = 0
 			r1 := t0
@@ -18813,13 +18682,13 @@ _tz_get_offset:
 				mov x4, @t0
 			end
 			invoke _posix_eval_mrule
-			mem64[stack + frame.l34] = r0
-			r_s0 := r1
+			r_s0 := r0
+			r_s1 := r1
 			// @loc builtin_intl_fmt.hydro:2593
-			if r_s0 ~= 0 then
+			if r_s1 ~= 0 then
 				goto .L570
 			end
-			t0 = mem64[stack + frame.l20]
+			t0 := r_s3
 			mem64[stack + frame.e0] = t0
 			t0 = 0
 			r1 := t0
@@ -18827,24 +18696,24 @@ _tz_get_offset:
 			goto .L548
 			.L570:
 			// @loc builtin_intl_fmt.hydro:2594
-			t0 = mem64[stack + frame.l20]
+			t0 := r_s3
 			t1 := t0
-			t0 = mem64[stack + frame.l31]
+			t0 := r_s2
 			t0 -= t1
-			mem64[stack + frame.l36] = t0
+			r_s1 := t0
 			// @loc builtin_intl_fmt.hydro:2595
-			t0 = mem64[stack + frame.l23]
+			t0 := r_s4
 			t1 := t0
-			t0 = mem64[stack + frame.l34]
+			t0 := r_s0
 			t0 -= t1
-			mem64[stack + frame.l37] = t0
+			r_s2 := t0
 			// @loc builtin_intl_fmt.hydro:2596
 			a0 = mem64[stack + frame.l29]
 			invoke dt.day_from_year
 			t0 := r0
 			movi @t1, 86400
 			t0 *= t1
-			mem64[stack + frame.l38] = t0
+			r_s0 := t0
 			// @loc builtin_intl_fmt.hydro:2597
 			t0 = mem64[stack + frame.l2]
 			t1 = 0
@@ -18868,47 +18737,40 @@ _tz_get_offset:
 			if t1 ~= 0 then
 				t0 = -t0
 			end
-			t1 = mem64[stack + frame.l38]
-			t0 -= t1
-			mem64[stack + frame.l39] = t0
+			t0 -= r_s0
+			r_s0 := t0
 			// @loc builtin_intl_fmt.hydro:2598
-			r_s0 = 0
+			t0 = 0
+			mem64[stack + frame.l40] = t0
 			// @loc builtin_intl_fmt.hydro:2599
-			t0 = mem64[stack + frame.l36]
-			t1 = mem64[stack + frame.l37]
-			if t0 <s t1 then
+			if r_s1 <s r_s2 then
 				// @loc builtin_intl_fmt.hydro:2600
-				t0 = mem64[stack + frame.l39]
-				t1 = mem64[stack + frame.l36]
-				if t0 <s t1 then
+				if r_s0 <s r_s1 then
 					goto .L571
 				end
-				t0 = mem64[stack + frame.l39]
-				t1 = mem64[stack + frame.l37]
-				if t0 >=s t1 then
+				if r_s0 >=s r_s2 then
 					goto .L571
 				end
-				r_s0 = 1
+				t0 = 1
+				mem64[stack + frame.l40] = t0
 				.L571:
 			else
 				// @loc builtin_intl_fmt.hydro:2602
-				t0 = mem64[stack + frame.l39]
-				t1 = mem64[stack + frame.l36]
-				if t0 >=s t1 then
+				if r_s0 >=s r_s1 then
 					goto .L573
 				end
-				t0 = mem64[stack + frame.l39]
-				t1 = mem64[stack + frame.l37]
-				if t0 >=s t1 then
+				if r_s0 >=s r_s2 then
 					goto .L572
 				end
 				.L573:
-				r_s0 = 1
+				t0 = 1
+				mem64[stack + frame.l40] = t0
 				.L572:
 			end
 			// @loc builtin_intl_fmt.hydro:2604
-			if r_s0 ~= 0 then
-				t0 = mem64[stack + frame.l23]
+			t0 = mem64[stack + frame.l40]
+			if t0 ~= 0 then
+				t0 := r_s4
 				mem64[stack + frame.e0] = t0
 				t0 = 1
 				r1 := t0
@@ -18916,7 +18778,7 @@ _tz_get_offset:
 				goto .L548
 			end
 			// @loc builtin_intl_fmt.hydro:2605
-			t0 = mem64[stack + frame.l20]
+			t0 := r_s3
 			mem64[stack + frame.e0] = t0
 			t0 = 0
 			r1 := t0
@@ -18928,10 +18790,10 @@ _tz_get_offset:
 
 // @hydro-local _format_gmt_offset dst *u8 builtin_intl_fmt.hydro 2609 1 1 0 8 7
 // @hydro-local _format_gmt_offset cap u32 builtin_intl_fmt.hydro 2609 1 2 0 4 7
-// @hydro-local _format_gmt_offset off_sec i32 builtin_intl_fmt.hydro 2609 0 0 0 4 3
-// @hydro-local _format_gmt_offset is_long bool builtin_intl_fmt.hydro 2609 0 0 8 1 3
+// @hydro-local _format_gmt_offset off_sec i32 builtin_intl_fmt.hydro 2609 1 3 0 4 7
+// @hydro-local _format_gmt_offset is_long bool builtin_intl_fmt.hydro 2609 0 0 0 1 3
 // @hydro-local _format_gmt_offset pos u32 builtin_intl_fmt.hydro 2610 1 0 0 4 6
-// @hydro-local _format_gmt_offset s i32 builtin_intl_fmt.hydro 2612 0 0 16 4 2
+// @hydro-local _format_gmt_offset s i32 builtin_intl_fmt.hydro 2612 1 3 0 4 6
 // @hydro-local _format_gmt_offset hh u64 builtin_intl_fmt.hydro 2619 1 4 0 8 6
 // @hydro-local _format_gmt_offset mm u64 builtin_intl_fmt.hydro 2620 1 3 0 8 6
 // @loc builtin_intl_fmt.hydro:2609
@@ -18942,12 +18804,11 @@ _format_gmt_offset:
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l2: u64, l3: u64, l5: u64), outargs 48, align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l3: u64), outargs 48, align 16
 			r_s1 := a0
 			r_s2:32 := a1:32
-			t0 := a2
-			t0 = sext32(t0)
-			mem64[stack + frame.l2] = t0
+			r_s3 := a2
+			r_s3 = sext32(r_s3)
 			mem64[stack + frame.l3] = a3
 			// @loc builtin_intl_fmt.hydro:2610
 			a0 := r_s1
@@ -18959,16 +18820,13 @@ _format_gmt_offset:
 			t0:32 := r0:32
 			r_s0 := t0
 			// @loc builtin_intl_fmt.hydro:2611
-			t0 = mem64[stack + frame.l2]
-			if t0 == 0 then
+			if r_s3 == 0 then
 				r0 := r_s0
 				goto .L574
 			end
 			// @loc builtin_intl_fmt.hydro:2612
-			t0 = mem64[stack + frame.l2]
-			mem64[stack + frame.l5] = t0
 			// @loc builtin_intl_fmt.hydro:2613
-			if t0 <s 0 then
+			if r_s3 <s 0 then
 				// @loc builtin_intl_fmt.hydro:2614
 				a0 := r_s1
 				a1 := r_s0
@@ -18979,10 +18837,10 @@ _format_gmt_offset:
 				t0:32 := r0:32
 				r_s0 := t0
 				// @loc builtin_intl_fmt.hydro:2615
-				t0 = mem64[stack + frame.l5]
+				t0 := r_s3
 				t0 = -t0
 				t0 = sext32(t0)
-				mem64[stack + frame.l5] = t0
+				r_s3 := t0
 			else
 				// @loc builtin_intl_fmt.hydro:2617
 				a0 := r_s1
@@ -18995,7 +18853,7 @@ _format_gmt_offset:
 				r_s0 := t0
 			end
 			// @loc builtin_intl_fmt.hydro:2619
-			t0 = mem64[stack + frame.l5]
+			t0 := r_s3
 			t1 = 0
 			if t0 <s 0 then
 				t1 = 1
@@ -19016,7 +18874,7 @@ _format_gmt_offset:
 			t0 = sext32(t0)
 			r_s4 := t0
 			// @loc builtin_intl_fmt.hydro:2620
-			t0 = mem64[stack + frame.l5]
+			t0 := r_s3
 			t1 = 0
 			if t0 <s 0 then
 				t1 = 1
@@ -19344,11 +19202,11 @@ _canonicalize_tz:
 // @hydro-local _dtf_ctor_impl opts *core.JsObject builtin_intl_fmt.hydro 2671 1 1 0 8 6
 // @hydro-local _dtf_ctor_impl _ *core.JsString builtin_intl_fmt.hydro 2676 0 0 64 8 2
 // @hydro-local _dtf_ctor_impl opt_cal *core.JsString builtin_intl_fmt.hydro 2679 0 0 72 8 2
-// @hydro-local _dtf_ctor_impl cb [64]u8 builtin_intl_fmt.hydro 2683 0 0 408 64 2
+// @hydro-local _dtf_ctor_impl cb [64]u8 builtin_intl_fmt.hydro 2683 0 0 400 64 2
 // @hydro-local _dtf_ctor_impl cl u32 builtin_intl_fmt.hydro 2684 0 0 80 4 2
 // @hydro-local _dtf_ctor_impl cok bool builtin_intl_fmt.hydro 2684 0 0 88 1 2
 // @hydro-local _dtf_ctor_impl opt_nu *core.JsString builtin_intl_fmt.hydro 2692 0 0 96 8 2
-// @hydro-local _dtf_ctor_impl nb [64]u8 builtin_intl_fmt.hydro 2696 0 0 472 64 2
+// @hydro-local _dtf_ctor_impl nb [64]u8 builtin_intl_fmt.hydro 2696 0 0 464 64 2
 // @hydro-local _dtf_ctor_impl nl u32 builtin_intl_fmt.hydro 2697 0 0 104 4 2
 // @hydro-local _dtf_ctor_impl nok bool builtin_intl_fmt.hydro 2697 0 0 112 1 2
 // @hydro-local _dtf_ctor_impl opt_h12 bool builtin_intl_fmt.hydro 2705 0 0 120 1 2
@@ -19381,9 +19239,9 @@ _canonicalize_tz:
 // @hydro-local _dtf_ctor_impl two_s *core.JsString builtin_intl_fmt.hydro 2813 0 0 312 8 2
 // @hydro-local _dtf_ctor_impl base_loc *core.JsString builtin_intl_fmt.hydro 2828 1 4 0 8 6
 // @hydro-local _dtf_ctor_impl full_tag *core.JsString builtin_intl_fmt.hydro 2828 0 0 320 8 2
-// @hydro-local _dtf_ctor_impl tbuf [256]u8 builtin_intl_fmt.hydro 2832 0 0 536 256 2
+// @hydro-local _dtf_ctor_impl tbuf [256]u8 builtin_intl_fmt.hydro 2832 0 0 528 256 2
 // @hydro-local _dtf_ctor_impl tlen u32 builtin_intl_fmt.hydro 2833 0 0 328 4 2
-// @hydro-local _dtf_ctor_impl ub [64]u8 builtin_intl_fmt.hydro 2834 0 0 792 64 2
+// @hydro-local _dtf_ctor_impl ub [64]u8 builtin_intl_fmt.hydro 2834 0 0 784 64 2
 // @hydro-local _dtf_ctor_impl res_cal *core.JsString builtin_intl_fmt.hydro 2836 0 0 336 8 2
 // @hydro-local _dtf_ctor_impl cal_from_opt bool builtin_intl_fmt.hydro 2837 0 0 344 1 2
 // @hydro-local _dtf_ctor_impl cl u32 builtin_intl_fmt.hydro 2839 1 3 0 4 6
@@ -19404,7 +19262,7 @@ _canonicalize_tz:
 // @hydro-local _dtf_ctor_impl hcp const*u8 builtin_intl_fmt.hydro 2898 1 3 0 8 6
 // @hydro-local _dtf_ctor_impl hcn u32 builtin_intl_fmt.hydro 2898 0 0 384 4 2
 // @hydro-local _dtf_ctor_impl has_h11_pref bool builtin_intl_fmt.hydro 2899 0 0 392 1 2
-// @hydro-local _dtf_ctor_impl jlb [64]u8 builtin_intl_fmt.hydro 2900 0 0 856 64 2
+// @hydro-local _dtf_ctor_impl jlb [64]u8 builtin_intl_fmt.hydro 2900 0 0 848 64 2
 // @hydro-local _dtf_ctor_impl jll u32 builtin_intl_fmt.hydro 2901 1 1 0 4 6
 // @hydro-local _dtf_ctor_impl hi u32 builtin_intl_fmt.hydro 2916 1 1 0 4 6
 // @hydro-local _dtf_ctor_impl ul u32 builtin_intl_fmt.hydro 2944 1 1 0 4 6
@@ -19413,7 +19271,7 @@ _canonicalize_tz:
 // @hydro-local _dtf_ctor_impl uf bool builtin_intl_fmt.hydro 2962 1 3 0 1 6
 // @hydro-local _dtf_ctor_impl hcs_tmp *core.JsString builtin_intl_fmt.hydro 2964 1 1 0 8 6
 // @hydro-local _dtf_ctor_impl inst *core.JsObject builtin_intl_fmt.hydro 2971 1 1 0 8 6
-// @hydro-local _dtf_ctor_impl exp_i i32 builtin_intl_fmt.hydro 2999 0 0 400 4 2
+// @hydro-local _dtf_ctor_impl exp_i i32 builtin_intl_fmt.hydro 2999 1 3 0 4 6
 // @hydro-local _dtf_ctor_impl out_v u64 builtin_intl_fmt.hydro 3003 1 1 0 8 6
 // @loc builtin_intl_fmt.hydro:2657
 align 4
@@ -19433,7 +19291,7 @@ _dtf_ctor_impl:
 			mov @t0, x4
 			mov @t1, x5
 		end
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, e2: u64, l1: u64, l3: u64, l4: u64, l7: u64, l9: u64, l12: u64, l13: u64, l15: u64, l16: u64, l17: u64, l19: u64, l20: u64, l21: u64, l22: u64, l23: u64, l24: u64, l25: u64, l26: u64, l27: u64, l28: u64, l29: u64, l30: u64, l31: u64, l32: u64, l33: u64, l34: u64, l35: u64, l36: u64, l37: u64, l38: u64, l39: u64, l40: u64, l41: u64, l42: u64, l43: u64, l45: u64, l48: u64, l50: u64, l52: u64, l54: u64, l55: u64, l60: u64, l68: u64, l69: u64, l70: u64, l72: u64, l73: u64, l83: u64, l14: u8[64], l18: u8[64], l51: u8[256], l53: u8[64], l74: u8[64]), outargs 48, align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, e2: u64, l1: u64, l3: u64, l4: u64, l7: u64, l9: u64, l12: u64, l13: u64, l15: u64, l16: u64, l17: u64, l19: u64, l20: u64, l21: u64, l22: u64, l23: u64, l24: u64, l25: u64, l26: u64, l27: u64, l28: u64, l29: u64, l30: u64, l31: u64, l32: u64, l33: u64, l34: u64, l35: u64, l36: u64, l37: u64, l38: u64, l39: u64, l40: u64, l41: u64, l42: u64, l43: u64, l45: u64, l48: u64, l50: u64, l52: u64, l54: u64, l55: u64, l60: u64, l68: u64, l69: u64, l70: u64, l72: u64, l73: u64, l14: u8[64], l18: u8[64], l51: u8[256], l53: u8[64], l74: u8[64]), outargs 48, align 16
 			mem64[stack + frame.l4] = t0
 			t0 := t1
 			t0:32 := t0:32
@@ -22267,8 +22125,7 @@ _dtf_ctor_impl:
 				invoke bintl.intl_slot_set
 			end
 			// @loc builtin_intl_fmt.hydro:2999
-			t0 = 0
-			mem64[stack + frame.l83] = t0
+			r_s3 = 0
 			// @loc builtin_intl_fmt.hydro:3000
 			t0 = mem64[stack + frame.l45]
 			if t0 ~= 0 then
@@ -22283,8 +22140,7 @@ _dtf_ctor_impl:
 				goto .L670
 			end
 			.L671:
-			t0 = 1
-			mem64[stack + frame.l83] = t0
+			r_s3 = 1
 			.L670:
 			// @loc builtin_intl_fmt.hydro:3001
 			t0 := r_s0
@@ -22293,7 +22149,7 @@ _dtf_ctor_impl:
 			mem64[stack + frame.e1] = t0
 			t0 = 20
 			mem64[stack + frame.e2] = t0
-			a0 = mem64[stack + frame.l83]
+			a0 := r_s3
 			invoke core.val_from_i32
 			t0 := r0
 			a3 := t0
@@ -22905,14 +22761,14 @@ _dtf_resolved_options:
 // @hydro-local _cal_adjust_year cal_s *core.JsString builtin_intl_fmt.hydro 3055 1 0 0 8 7
 // @hydro-local _cal_adjust_year df *dt.DateFields builtin_intl_fmt.hydro 3055 1 1 0 8 7
 // @hydro-local _cal_adjust_year out_era_idx *u32 builtin_intl_fmt.hydro 3055 1 2 0 8 7
-// @hydro-local _cal_adjust_year y i32 builtin_intl_fmt.hydro 3056 0 0 8 4 2
-// @hydro-local _cal_adjust_year m i32 builtin_intl_fmt.hydro 3057 0 0 16 4 2
-// @hydro-local _cal_adjust_year d i32 builtin_intl_fmt.hydro 3058 0 0 24 4 2
-// @hydro-local _cal_adjust_year cbuf [32]u8 builtin_intl_fmt.hydro 3064 0 0 32 32 2
+// @hydro-local _cal_adjust_year y i32 builtin_intl_fmt.hydro 3056 1 3 0 4 6
+// @hydro-local _cal_adjust_year m i32 builtin_intl_fmt.hydro 3057 1 4 0 4 6
+// @hydro-local _cal_adjust_year d i32 builtin_intl_fmt.hydro 3058 0 0 8 4 2
+// @hydro-local _cal_adjust_year cbuf [32]u8 builtin_intl_fmt.hydro 3064 0 0 24 32 2
 // @hydro-local _cal_adjust_year clen u32 builtin_intl_fmt.hydro 3065 1 0 0 4 6
-// @hydro-local _cal_adjust_year caok bool builtin_intl_fmt.hydro 3065 1 3 0 1 6
+// @hydro-local _cal_adjust_year caok bool builtin_intl_fmt.hydro 3065 0 0 16 1 2
 // @hydro-local _cal_adjust_year cal_id u32 builtin_intl_fmt.hydro 3067 1 0 0 4 6
-// @hydro-local _cal_adjust_year f tcal.CalDateFields builtin_intl_fmt.hydro 3069 0 0 64 48 2
+// @hydro-local _cal_adjust_year f tcal.CalDateFields builtin_intl_fmt.hydro 3069 0 0 56 48 2
 // @loc builtin_intl_fmt.hydro:3055
 align 4
 _cal_adjust_year:
@@ -22920,19 +22776,19 @@ _cal_adjust_year:
 		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
-		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(e0: u64, l3: u64, l4: u64, l5: u64, l6: u8[32], l10: u8[48]), outargs 48, align 16
+		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, l5: u64, l8: u64, l6: u8[32], l10: u8[48]), outargs 48, align 16
 			r_s0 := a0
 			r_s1 := a1
 			r_s2 := a2
 			// @loc builtin_intl_fmt.hydro:3056
 			t0 = smem32[r_s1]
-			mem64[stack + frame.l3] = t0
+			r_s3 := t0
 			// @loc builtin_intl_fmt.hydro:3057
 			t0 = smem32[r_s1 + 4]
 			t0 += 1
 			t0 = sext32(t0)
-			mem64[stack + frame.l4] = t0
+			r_s4 := t0
 			// @loc builtin_intl_fmt.hydro:3058
 			t0 = smem32[r_s1 + 8]
 			mem64[stack + frame.l5] = t0
@@ -22958,13 +22814,11 @@ _cal_adjust_year:
 			end
 			.L677:
 			// @loc builtin_intl_fmt.hydro:3061
-			t0 = mem64[stack + frame.l3]
-			if t0 <=s 0 then
+			if r_s3 <=s 0 then
 				t0 = 0
 				mem32[r_s2] = t0
 				t0 = 1
-				t1 = mem64[stack + frame.l3]
-				t0 -= t1
+				t0 -= r_s3
 				t0 = sext32(t0)
 				mem64[stack + frame.e0] = t0
 				t0 = 0
@@ -22973,7 +22827,7 @@ _cal_adjust_year:
 				goto .L675
 			end
 			// @loc builtin_intl_fmt.hydro:3062
-			t0 = mem64[stack + frame.l3]
+			t0 := r_s3
 			mem64[stack + frame.e0] = t0
 			t0 = 0
 			r1 := t0
@@ -22993,9 +22847,10 @@ _cal_adjust_year:
 			invoke _str_to_ascii_buf
 			t0:32 := r0:32
 			r_s0 := t0
-			r_s3 := r1
+			mem64[stack + frame.l8] = r1
 			// @loc builtin_intl_fmt.hydro:3066
-			if r_s3 ~= 0 then
+			t0 := r1
+			if t0 ~= 0 then
 				// @loc builtin_intl_fmt.hydro:3067
 				addr_stack @t0, frame.l6
 				mem64[stack + frame.e0] = t0
@@ -23020,9 +22875,8 @@ _cal_adjust_year:
 				// @loc builtin_intl_fmt.hydro:3069
 				// @loc builtin_intl_fmt.hydro:3070
 				a0 := r_s0
-				a1 = mem64[stack + frame.l3]
-				t0 = mem64[stack + frame.l4]
-				t0:32 := t0:32
+				a1 := r_s3
+				t0:32 := r_s4:32
 				a2 := t0
 				t0 = mem64[stack + frame.l5]
 				t0:32 := t0:32
@@ -23063,7 +22917,6 @@ _cal_adjust_year:
 				// @loc builtin_intl_fmt.hydro:3074
 				addr_stack @t0, frame.l10
 				t0 = mem32[t0 + 24]
-				t0 = sext32(t0)
 				mem32[r_s1 + 8] = t0
 				// @loc builtin_intl_fmt.hydro:3075
 				addr_stack @t0, frame.l10
@@ -23095,7 +22948,6 @@ _cal_adjust_year:
 					// @loc builtin_intl_fmt.hydro:3080
 					addr_stack @t0, frame.l10
 					t0 = mem32[t0 + 24]
-					t0 = sext32(t0)
 					mem32[r_s1 + 8] = t0
 					// @loc builtin_intl_fmt.hydro:3081
 					addr_stack @t0, frame.l10
@@ -23116,7 +22968,6 @@ _cal_adjust_year:
 				// @loc builtin_intl_fmt.hydro:3084
 				addr_stack @t0, frame.l10
 				t0 = mem32[t0 + 24]
-				t0 = sext32(t0)
 				mem32[r_s1 + 8] = t0
 				// @loc builtin_intl_fmt.hydro:3085
 				if r_s0 == 4 then
@@ -23350,13 +23201,11 @@ _cal_adjust_year:
 				.L678:
 			end
 			// @loc builtin_intl_fmt.hydro:3114
-			t0 = mem64[stack + frame.l3]
-			if t0 <=s 0 then
+			if r_s3 <=s 0 then
 				t0 = 0
 				mem32[r_s2] = t0
 				t0 = 1
-				t1 = mem64[stack + frame.l3]
-				t0 -= t1
+				t0 -= r_s3
 				t0 = sext32(t0)
 				mem64[stack + frame.e0] = t0
 				t0 = 0
@@ -23365,7 +23214,7 @@ _cal_adjust_year:
 				goto .L675
 			end
 			// @loc builtin_intl_fmt.hydro:3115
-			t0 = mem64[stack + frame.l3]
+			t0 := r_s3
 			mem64[stack + frame.e0] = t0
 			t0 = 0
 			r1 := t0
@@ -23390,7 +23239,7 @@ _cal_adjust_year:
 // @hydro-local _dtf_format_df_to_parts off_sec i32 builtin_intl_fmt.hydro 3129 0 0 96 4 2
 // @hydro-local _dtf_format_df_to_parts is_dst bool builtin_intl_fmt.hydro 3130 0 0 104 1 2
 // @hydro-local _dtf_format_df_to_parts temp_kind u32 builtin_intl_fmt.hydro 3131 0 0 112 4 2
-// @hydro-local _dtf_format_df_to_parts df dt.DateFields builtin_intl_fmt.hydro 3132 0 0 712 32 2
+// @hydro-local _dtf_format_df_to_parts df dt.DateFields builtin_intl_fmt.hydro 3132 0 0 760 32 2
 // @hydro-local _dtf_format_df_to_parts era_idx u32 builtin_intl_fmt.hydro 3136 0 0 120 4 2
 // @hydro-local _dtf_format_df_to_parts cal_yr i32 builtin_intl_fmt.hydro 3137 0 0 128 4 2
 // @hydro-local _dtf_format_df_to_parts custom_era const*u8 builtin_intl_fmt.hydro 3137 0 0 136 8 2
@@ -23415,7 +23264,7 @@ _cal_adjust_year:
 // @hydro-local _dtf_format_df_to_parts ds *core.JsString builtin_intl_fmt.hydro 3161 0 0 280 8 2
 // @hydro-local _dtf_format_df_to_parts ts *core.JsString builtin_intl_fmt.hydro 3173 0 0 288 8 2
 // @hydro-local _dtf_format_df_to_parts emitted_date bool builtin_intl_fmt.hydro 3223 0 0 296 1 2
-// @hydro-local _dtf_format_df_to_parts nbuf [32]u8 builtin_intl_fmt.hydro 3224 0 0 744 32 2
+// @hydro-local _dtf_format_df_to_parts nbuf [32]u8 builtin_intl_fmt.hydro 3224 0 0 792 32 2
 // @hydro-local _dtf_format_df_to_parts wds *core.JsString builtin_intl_fmt.hydro 3228 0 0 304 8 2
 // @hydro-local _dtf_format_df_to_parts sfx const*u8 builtin_intl_fmt.hydro 3229 1 3 0 8 6
 // @hydro-local _dtf_format_df_to_parts wp const*u8 builtin_intl_fmt.hydro 3232 1 3 0 8 6
@@ -23448,82 +23297,82 @@ _cal_adjust_year:
 // @hydro-local _dtf_format_df_to_parts nl u32 builtin_intl_fmt.hydro 3295 1 3 0 4 6
 // @hydro-local _dtf_format_df_to_parts s *core.JsString builtin_intl_fmt.hydro 3296 1 3 0 8 6
 // @hydro-local _dtf_format_df_to_parts ys *core.JsString builtin_intl_fmt.hydro 3308 0 0 464 8 2
-// @hydro-local _dtf_format_df_to_parts yv i32 builtin_intl_fmt.hydro 3309 0 0 472 4 2
-// @hydro-local _dtf_format_df_to_parts is_lunisolar bool builtin_intl_fmt.hydro 3311 1 3 0 1 6
-// @hydro-local _dtf_format_df_to_parts lbc [64]u8 builtin_intl_fmt.hydro 3313 0 0 776 64 2
-// @hydro-local _dtf_format_df_to_parts llc u32 builtin_intl_fmt.hydro 3314 1 3 0 4 6
-// @hydro-local _dtf_format_df_to_parts is_zh bool builtin_intl_fmt.hydro 3315 0 0 480 1 2
-// @hydro-local _dtf_format_df_to_parts stems const*u8 builtin_intl_fmt.hydro 3316 1 3 0 8 6
-// @hydro-local _dtf_format_df_to_parts branches const*u8 builtin_intl_fmt.hydro 3317 0 0 488 8 2
-// @hydro-local _dtf_format_df_to_parts idx10 i32 builtin_intl_fmt.hydro 3318 0 0 496 4 2
-// @hydro-local _dtf_format_df_to_parts idx12 i32 builtin_intl_fmt.hydro 3319 0 0 504 4 2
-// @hydro-local _dtf_format_df_to_parts gz [6]u8 builtin_intl_fmt.hydro 3320 0 0 512 6 2
-// @hydro-local _dtf_format_df_to_parts nian [3]u8 builtin_intl_fmt.hydro 3325 0 0 520 3 2
-// @hydro-local _dtf_format_df_to_parts nl u32 builtin_intl_fmt.hydro 3329 1 3 0 4 6
-// @hydro-local _dtf_format_df_to_parts s *core.JsString builtin_intl_fmt.hydro 3330 1 3 0 8 6
-// @hydro-local _dtf_format_df_to_parts nl u32 builtin_intl_fmt.hydro 3338 1 3 0 4 6
-// @hydro-local _dtf_format_df_to_parts s *core.JsString builtin_intl_fmt.hydro 3339 1 3 0 8 6
+// @hydro-local _dtf_format_df_to_parts yv i32 builtin_intl_fmt.hydro 3309 1 3 0 4 6
+// @hydro-local _dtf_format_df_to_parts is_lunisolar bool builtin_intl_fmt.hydro 3311 0 0 472 1 2
+// @hydro-local _dtf_format_df_to_parts lbc [64]u8 builtin_intl_fmt.hydro 3313 0 0 824 64 2
+// @hydro-local _dtf_format_df_to_parts llc u32 builtin_intl_fmt.hydro 3314 0 0 480 4 2
+// @hydro-local _dtf_format_df_to_parts is_zh bool builtin_intl_fmt.hydro 3315 0 0 488 1 2
+// @hydro-local _dtf_format_df_to_parts stems const*u8 builtin_intl_fmt.hydro 3316 0 0 496 8 2
+// @hydro-local _dtf_format_df_to_parts branches const*u8 builtin_intl_fmt.hydro 3317 0 0 504 8 2
+// @hydro-local _dtf_format_df_to_parts idx10 i32 builtin_intl_fmt.hydro 3318 0 0 512 4 2
+// @hydro-local _dtf_format_df_to_parts idx12 i32 builtin_intl_fmt.hydro 3319 0 0 520 4 2
+// @hydro-local _dtf_format_df_to_parts gz [6]u8 builtin_intl_fmt.hydro 3320 0 0 528 6 2
+// @hydro-local _dtf_format_df_to_parts nian [3]u8 builtin_intl_fmt.hydro 3325 0 0 536 3 2
+// @hydro-local _dtf_format_df_to_parts nl u32 builtin_intl_fmt.hydro 3329 0 0 544 4 2
+// @hydro-local _dtf_format_df_to_parts s *core.JsString builtin_intl_fmt.hydro 3330 0 0 552 8 2
+// @hydro-local _dtf_format_df_to_parts nl u32 builtin_intl_fmt.hydro 3338 0 0 560 4 2
+// @hydro-local _dtf_format_df_to_parts s *core.JsString builtin_intl_fmt.hydro 3339 0 0 568 8 2
 // @hydro-local _dtf_format_df_to_parts nl u32 builtin_intl_fmt.hydro 3342 1 3 0 4 6
 // @hydro-local _dtf_format_df_to_parts s *core.JsString builtin_intl_fmt.hydro 3343 1 3 0 8 6
-// @hydro-local _dtf_format_df_to_parts es *core.JsString builtin_intl_fmt.hydro 3356 0 0 528 8 2
+// @hydro-local _dtf_format_df_to_parts es *core.JsString builtin_intl_fmt.hydro 3356 0 0 576 8 2
 // @hydro-local _dtf_format_df_to_parts sfx const*u8 builtin_intl_fmt.hydro 3357 1 3 0 8 6
 // @hydro-local _dtf_format_df_to_parts ep const*u8 builtin_intl_fmt.hydro 3360 1 3 0 8 6
-// @hydro-local _dtf_format_df_to_parts en u32 builtin_intl_fmt.hydro 3360 0 0 536 4 2
+// @hydro-local _dtf_format_df_to_parts en u32 builtin_intl_fmt.hydro 3360 0 0 584 4 2
 // @hydro-local _dtf_format_df_to_parts fp const*u8 builtin_intl_fmt.hydro 3361 1 3 0 8 6
-// @hydro-local _dtf_format_df_to_parts fn u32 builtin_intl_fmt.hydro 3361 0 0 544 4 2
+// @hydro-local _dtf_format_df_to_parts fn u32 builtin_intl_fmt.hydro 3361 0 0 592 4 2
 // @hydro-local _dtf_format_df_to_parts has_time bool builtin_intl_fmt.hydro 3368 1 3 0 1 6
 // @hydro-local _dtf_format_df_to_parts first_t bool builtin_intl_fmt.hydro 3373 1 3 0 1 6
-// @hydro-local _dtf_format_df_to_parts hc_v u64 builtin_intl_fmt.hydro 3374 1 4 0 8 6
-// @hydro-local _dtf_format_df_to_parts hcp const*u8 builtin_intl_fmt.hydro 3376 0 0 552 8 2
-// @hydro-local _dtf_format_df_to_parts hcn u32 builtin_intl_fmt.hydro 3376 0 0 560 4 2
-// @hydro-local _dtf_format_df_to_parts lb_hc [16]u8 builtin_intl_fmt.hydro 3381 0 0 840 16 2
-// @hydro-local _dtf_format_df_to_parts ll_hc u32 builtin_intl_fmt.hydro 3382 0 0 568 4 2
-// @hydro-local _dtf_format_df_to_parts is_12h bool builtin_intl_fmt.hydro 3395 0 0 576 1 2
-// @hydro-local _dtf_format_df_to_parts hrs *core.JsString builtin_intl_fmt.hydro 3397 0 0 584 8 2
-// @hydro-local _dtf_format_df_to_parts hv i32 builtin_intl_fmt.hydro 3398 0 0 592 4 2
-// @hydro-local _dtf_format_df_to_parts hcs *core.JsString builtin_intl_fmt.hydro 3400 1 4 0 8 6
-// @hydro-local _dtf_format_df_to_parts hd u32 builtin_intl_fmt.hydro 3412 1 4 0 4 6
+// @hydro-local _dtf_format_df_to_parts hc_v u64 builtin_intl_fmt.hydro 3374 0 0 600 8 2
+// @hydro-local _dtf_format_df_to_parts hcp const*u8 builtin_intl_fmt.hydro 3376 1 4 0 8 6
+// @hydro-local _dtf_format_df_to_parts hcn u32 builtin_intl_fmt.hydro 3376 0 0 608 4 2
+// @hydro-local _dtf_format_df_to_parts lb_hc [16]u8 builtin_intl_fmt.hydro 3381 0 0 888 16 2
+// @hydro-local _dtf_format_df_to_parts ll_hc u32 builtin_intl_fmt.hydro 3382 1 4 0 4 6
+// @hydro-local _dtf_format_df_to_parts is_12h bool builtin_intl_fmt.hydro 3395 0 0 616 1 2
+// @hydro-local _dtf_format_df_to_parts hrs *core.JsString builtin_intl_fmt.hydro 3397 0 0 624 8 2
+// @hydro-local _dtf_format_df_to_parts hv i32 builtin_intl_fmt.hydro 3398 1 4 0 4 6
+// @hydro-local _dtf_format_df_to_parts hcs *core.JsString builtin_intl_fmt.hydro 3400 0 0 632 8 2
+// @hydro-local _dtf_format_df_to_parts hd u32 builtin_intl_fmt.hydro 3412 0 0 640 4 2
 // @hydro-local _dtf_format_df_to_parts nl u32 builtin_intl_fmt.hydro 3414 1 4 0 4 6
 // @hydro-local _dtf_format_df_to_parts s *core.JsString builtin_intl_fmt.hydro 3415 1 4 0 8 6
-// @hydro-local _dtf_format_df_to_parts ms *core.JsString builtin_intl_fmt.hydro 3421 0 0 600 8 2
+// @hydro-local _dtf_format_df_to_parts ms *core.JsString builtin_intl_fmt.hydro 3421 0 0 648 8 2
 // @hydro-local _dtf_format_df_to_parts md u32 builtin_intl_fmt.hydro 3422 1 4 0 4 6
 // @hydro-local _dtf_format_df_to_parts nl u32 builtin_intl_fmt.hydro 3424 1 4 0 4 6
 // @hydro-local _dtf_format_df_to_parts s *core.JsString builtin_intl_fmt.hydro 3425 1 4 0 8 6
-// @hydro-local _dtf_format_df_to_parts ss *core.JsString builtin_intl_fmt.hydro 3431 0 0 608 8 2
+// @hydro-local _dtf_format_df_to_parts ss *core.JsString builtin_intl_fmt.hydro 3431 0 0 656 8 2
 // @hydro-local _dtf_format_df_to_parts sd u32 builtin_intl_fmt.hydro 3432 1 4 0 4 6
 // @hydro-local _dtf_format_df_to_parts nl u32 builtin_intl_fmt.hydro 3434 1 4 0 4 6
 // @hydro-local _dtf_format_df_to_parts s *core.JsString builtin_intl_fmt.hydro 3435 1 4 0 8 6
-// @hydro-local _dtf_format_df_to_parts fsd i32 builtin_intl_fmt.hydro 3440 0 0 616 4 2
-// @hydro-local _dtf_format_df_to_parts adec [2]u8 builtin_intl_fmt.hydro 3443 0 0 624 2 2
-// @hydro-local _dtf_format_df_to_parts ms_v u64 builtin_intl_fmt.hydro 3450 1 4 0 8 6
-// @hydro-local _dtf_format_df_to_parts fval u64 builtin_intl_fmt.hydro 3451 0 0 632 8 2
+// @hydro-local _dtf_format_df_to_parts fsd i32 builtin_intl_fmt.hydro 3440 1 4 0 4 6
+// @hydro-local _dtf_format_df_to_parts adec [2]u8 builtin_intl_fmt.hydro 3443 0 0 664 2 2
+// @hydro-local _dtf_format_df_to_parts ms_v u64 builtin_intl_fmt.hydro 3450 0 0 672 8 2
+// @hydro-local _dtf_format_df_to_parts fval u64 builtin_intl_fmt.hydro 3451 0 0 680 8 2
 // @hydro-local _dtf_format_df_to_parts nl u32 builtin_intl_fmt.hydro 3454 1 4 0 4 6
 // @hydro-local _dtf_format_df_to_parts s *core.JsString builtin_intl_fmt.hydro 3455 1 4 0 8 6
-// @hydro-local _dtf_format_df_to_parts dps *core.JsString builtin_intl_fmt.hydro 3461 0 0 640 8 2
+// @hydro-local _dtf_format_df_to_parts dps *core.JsString builtin_intl_fmt.hydro 3461 0 0 688 8 2
 // @hydro-local _dtf_format_df_to_parts dp_cstr const*u8 builtin_intl_fmt.hydro 3462 1 4 0 8 6
 // @hydro-local _dtf_format_df_to_parts ap const*u8 builtin_intl_fmt.hydro 3473 1 4 0 8 6
-// @hydro-local _dtf_format_df_to_parts an u32 builtin_intl_fmt.hydro 3473 0 0 648 4 2
+// @hydro-local _dtf_format_df_to_parts an u32 builtin_intl_fmt.hydro 3473 0 0 696 4 2
 // @hydro-local _dtf_format_df_to_parts idx u32 builtin_intl_fmt.hydro 3474 1 3 0 4 6
 // @hydro-local _dtf_format_df_to_parts fp const*u8 builtin_intl_fmt.hydro 3476 1 3 0 8 6
 // @hydro-local _dtf_format_df_to_parts fn u32 builtin_intl_fmt.hydro 3476 1 4 0 4 6
 // @hydro-local _dtf_format_df_to_parts tzns *core.JsString builtin_intl_fmt.hydro 3485 1 4 0 8 6
-// @hydro-local _dtf_format_df_to_parts tzb [64]u8 builtin_intl_fmt.hydro 3486 0 0 856 64 2
-// @hydro-local _dtf_format_df_to_parts tzl u32 builtin_intl_fmt.hydro 3487 0 0 656 4 2
-// @hydro-local _dtf_format_df_to_parts gbuf [64]u8 builtin_intl_fmt.hydro 3488 0 0 920 64 2
+// @hydro-local _dtf_format_df_to_parts tzb [64]u8 builtin_intl_fmt.hydro 3486 0 0 904 64 2
+// @hydro-local _dtf_format_df_to_parts tzl u32 builtin_intl_fmt.hydro 3487 0 0 704 4 2
+// @hydro-local _dtf_format_df_to_parts gbuf [64]u8 builtin_intl_fmt.hydro 3488 0 0 968 64 2
 // @hydro-local _dtf_format_df_to_parts gl u32 builtin_intl_fmt.hydro 3490 1 3 0 4 6
 // @hydro-local _dtf_format_df_to_parts gl u32 builtin_intl_fmt.hydro 3493 1 3 0 4 6
-// @hydro-local _dtf_format_df_to_parts low_tz [64]u8 builtin_intl_fmt.hydro 3496 0 0 984 64 2
+// @hydro-local _dtf_format_df_to_parts low_tz [64]u8 builtin_intl_fmt.hydro 3496 0 0 1032 64 2
 // @hydro-local _dtf_format_df_to_parts ti u64 builtin_intl_fmt.hydro 3497 1 3 0 8 4
 // @hydro-local _dtf_format_df_to_parts ap const*u8 builtin_intl_fmt.hydro 3498 1 3 0 8 6
-// @hydro-local _dtf_format_df_to_parts an u32 builtin_intl_fmt.hydro 3498 0 0 664 4 2
-// @hydro-local _dtf_format_df_to_parts np const*u8 builtin_intl_fmt.hydro 3499 0 0 672 8 2
-// @hydro-local _dtf_format_df_to_parts nn u32 builtin_intl_fmt.hydro 3500 0 0 680 4 2
+// @hydro-local _dtf_format_df_to_parts an u32 builtin_intl_fmt.hydro 3498 0 0 712 4 2
+// @hydro-local _dtf_format_df_to_parts np const*u8 builtin_intl_fmt.hydro 3499 0 0 720 8 2
+// @hydro-local _dtf_format_df_to_parts nn u32 builtin_intl_fmt.hydro 3500 0 0 728 4 2
 // @hydro-local _dtf_format_df_to_parts np2 const*u8 builtin_intl_fmt.hydro 3502 1 3 0 8 6
-// @hydro-local _dtf_format_df_to_parts nn2 u32 builtin_intl_fmt.hydro 3502 0 0 688 4 2
+// @hydro-local _dtf_format_df_to_parts nn2 u32 builtin_intl_fmt.hydro 3502 0 0 736 4 2
 // @hydro-local _dtf_format_df_to_parts np2 const*u8 builtin_intl_fmt.hydro 3505 1 3 0 8 6
-// @hydro-local _dtf_format_df_to_parts nn2 u32 builtin_intl_fmt.hydro 3505 0 0 696 4 2
+// @hydro-local _dtf_format_df_to_parts nn2 u32 builtin_intl_fmt.hydro 3505 0 0 744 4 2
 // @hydro-local _dtf_format_df_to_parts fidx u32 builtin_intl_fmt.hydro 3509 1 3 0 4 6
-// @hydro-local _dtf_format_df_to_parts fp const*u8 builtin_intl_fmt.hydro 3515 0 0 704 8 2
+// @hydro-local _dtf_format_df_to_parts fp const*u8 builtin_intl_fmt.hydro 3515 0 0 752 8 2
 // @hydro-local _dtf_format_df_to_parts fn u32 builtin_intl_fmt.hydro 3515 1 3 0 4 6
 // @hydro-local _dtf_format_df_to_parts gl u32 builtin_intl_fmt.hydro 3519 1 3 0 4 6
 // @hydro-local _dtf_format_df_to_parts gl u32 builtin_intl_fmt.hydro 3523 1 3 0 4 6
@@ -23545,7 +23394,7 @@ _dtf_format_df_to_parts:
 			mov @t0, x4
 			mov @t1, x5
 		end
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, e2: u64, e3: u64, e4: u64, l3: u64, l6: u64, l7: u64, l8: u64, l9: u64, l10: u64, l11: u64, l12: u64, l13: u64, l14: u64, l16: u64, l17: u64, l18: u64, l19: u64, l20: u64, l21: u64, l22: u64, l23: u64, l24: u64, l25: u64, l26: u64, l27: u64, l28: u64, l29: u64, l30: u64, l31: u64, l32: u64, l34: u64, l35: u64, l36: u64, l37: u64, l38: u64, l39: u64, l41: u64, l44: u64, l46: u64, l48: u64, l50: u64, l51: u64, l52: u64, l53: u64, l54: u64, l56: u64, l57: u64, l58: u64, l59: u64, l60: u64, l61: u64, l62: u64, l63: u64, l64: u64, l65: u64, l68: u64, l72: u64, l73: u64, l77: u64, l79: u64, l80: u64, l81: u64, l82: u64, l83: u64, l90: u64, l93: u64, l95: u64, l99: u64, l100: u64, l102: u64, l103: u64, l104: u64, l105: u64, l110: u64, l114: u64, l118: u64, l119: u64, l121: u64, l124: u64, l127: u64, l133: u64, l140: u64, l141: u64, l142: u64, l144: u64, l146: u64, l148: u64, l15: u8[32], l40: u8[32], l75: u8[64], l101: u8[16], l132: u8[64], l134: u8[64], l137: u8[64]), outargs 48, align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, e2: u64, e3: u64, e4: u64, l3: u64, l6: u64, l7: u64, l8: u64, l9: u64, l10: u64, l11: u64, l12: u64, l13: u64, l14: u64, l16: u64, l17: u64, l18: u64, l19: u64, l20: u64, l21: u64, l22: u64, l23: u64, l24: u64, l25: u64, l26: u64, l27: u64, l28: u64, l29: u64, l30: u64, l31: u64, l32: u64, l34: u64, l35: u64, l36: u64, l37: u64, l38: u64, l39: u64, l41: u64, l44: u64, l46: u64, l48: u64, l50: u64, l51: u64, l52: u64, l53: u64, l54: u64, l56: u64, l57: u64, l58: u64, l59: u64, l60: u64, l61: u64, l62: u64, l63: u64, l64: u64, l65: u64, l68: u64, l72: u64, l74: u64, l76: u64, l77: u64, l78: u64, l79: u64, l80: u64, l81: u64, l82: u64, l83: u64, l84: u64, l85: u64, l86: u64, l87: u64, l90: u64, l93: u64, l95: u64, l98: u64, l100: u64, l103: u64, l104: u64, l106: u64, l107: u64, l110: u64, l114: u64, l119: u64, l120: u64, l121: u64, l124: u64, l127: u64, l133: u64, l140: u64, l141: u64, l142: u64, l144: u64, l146: u64, l148: u64, l15: u8[32], l40: u8[32], l75: u8[64], l101: u8[16], l132: u8[64], l134: u8[64], l137: u8[64]), outargs 48, align 16
 			r_s1 := t0
 			t0 := t1
 			r_s2 := t0
@@ -24927,14 +24776,13 @@ _dtf_format_df_to_parts:
 					t0 := r0
 					mem64[stack + frame.l72] = t0
 					// @loc builtin_intl_fmt.hydro:3309
-					t0 = mem64[stack + frame.l17]
-					mem64[stack + frame.l73] = t0
+					r_s3 = mem64[stack + frame.l17]
 					// @loc builtin_intl_fmt.hydro:3310
-					if t0 <s 0 then
-						t0 = mem64[stack + frame.l73]
+					if r_s3 <s 0 then
+						t0 := r_s3
 						t0 = -t0
 						t0 = sext32(t0)
-						mem64[stack + frame.l73] = t0
+						r_s3 := t0
 					end
 					// @loc builtin_intl_fmt.hydro:3311
 					a0 = mem64[stack + frame.l8]
@@ -24951,9 +24799,9 @@ _dtf_format_df_to_parts:
 					invoke _str_eq_cstr
 					t0 := r0
 					.L706:
-					r_s3 := t0
+					mem64[stack + frame.l74] = t0
 					// @loc builtin_intl_fmt.hydro:3312
-					if r_s3 ~= 0 then
+					if t0 ~= 0 then
 						// @loc builtin_intl_fmt.hydro:3313
 						// @loc builtin_intl_fmt.hydro:3314
 						a0 = mem64[stack + frame.l7]
@@ -24966,9 +24814,8 @@ _dtf_format_df_to_parts:
 						a2 = 64
 						invoke _str_to_ascii_buf
 						t0:32 := r0:32
-						r_s3 := t0
+						mem64[stack + frame.l76] = t0
 						// @loc builtin_intl_fmt.hydro:3315
-						t0 := r_s3
 						t1 = 2
 						if_arch aarch64
 							cmp @t0, @t1
@@ -25011,12 +24858,12 @@ _dtf_format_df_to_parts:
 						mem64[stack + frame.l77] = t0
 						// @loc builtin_intl_fmt.hydro:3316
 						addr @t0, _hstr_19608
-						r_s3 := t0
+						mem64[stack + frame.l78] = t0
 						// @loc builtin_intl_fmt.hydro:3317
 						addr @t0, _hstr_19612
 						mem64[stack + frame.l79] = t0
 						// @loc builtin_intl_fmt.hydro:3318
-						t0 = mem64[stack + frame.l73]
+						t0 := r_s3
 						t0 -= 4
 						t0 = sext32(t0)
 						t1 = 0
@@ -25063,7 +24910,7 @@ _dtf_format_df_to_parts:
 						t0 = sext32(t0)
 						mem64[stack + frame.l80] = t0
 						// @loc builtin_intl_fmt.hydro:3319
-						t0 = mem64[stack + frame.l73]
+						t0 := r_s3
 						t0 -= 4
 						t0 = sext32(t0)
 						t1 = 0
@@ -25121,7 +24968,8 @@ _dtf_format_df_to_parts:
 						t1 = 3
 						t0 *= t1
 						t0 = sext32(t0)
-						t0 = mem8[r_s3 + t0]
+						t1 = mem64[stack + frame.l78]
+						t0 = mem8[t1 + t0]
 						t1 = mem64[stack + frame.e0]
 						mem8[t1] = t0
 						addr_stack @t0, frame.l82
@@ -25136,7 +24984,8 @@ _dtf_format_df_to_parts:
 						t0 = sext32(t0)
 						t0 += 1
 						t0 = sext32(t0)
-						t0 = mem8[r_s3 + t0]
+						t1 = mem64[stack + frame.l78]
+						t0 = mem8[t1 + t0]
 						t1 = mem64[stack + frame.e0]
 						mem8[t1] = t0
 						addr_stack @t0, frame.l82
@@ -25151,7 +25000,8 @@ _dtf_format_df_to_parts:
 						t0 = sext32(t0)
 						t0 += 2
 						t0 = sext32(t0)
-						t0 = mem8[r_s3 + t0]
+						t1 = mem64[stack + frame.l78]
+						t0 = mem8[t1 + t0]
 						t1 = mem64[stack + frame.e0]
 						mem8[t1] = t0
 						// @loc builtin_intl_fmt.hydro:3322
@@ -25296,7 +25146,7 @@ _dtf_format_df_to_parts:
 							a0 := t0
 							a1 = 0
 							a2 = 32
-							t0 = mem64[stack + frame.l73]
+							t0 := r_s3
 							a3 := t0
 							t0 = 1
 							if_abi win64_x64
@@ -25308,7 +25158,7 @@ _dtf_format_df_to_parts:
 							end
 							invoke _append_u64
 							t0:32 := r0:32
-							r_s3 := t0
+							mem64[stack + frame.l84] = t0
 							// @loc builtin_intl_fmt.hydro:3330
 							a0 := r_s0
 							addr_stack @t0, frame.l40
@@ -25317,18 +25167,18 @@ _dtf_format_df_to_parts:
 							t1 = mem64[stack + frame.e0]
 							t0 += t1
 							a1 := t0
-							a2 := r_s3
+							a2 = mem64[stack + frame.l84]
 							a3 = mem64[stack + frame.l11]
 							invoke _transcode_digits_str
 							t0 := r0
-							r_s3 := t0
+							mem64[stack + frame.l85] = t0
 							// @loc builtin_intl_fmt.hydro:3331
 							addr @t0, _hstr_19785
 							mem64[stack + frame.e0] = t0
 							a0 := r_s0
 							a1 := r_s1
 							a2 = mem64[stack + frame.e0]
-							a3 := r_s3
+							a3 = mem64[stack + frame.l85]
 							t0 := r_s2
 							if_abi win64_x64
 								mov [rsp + 32], @t0
@@ -25431,7 +25281,7 @@ _dtf_format_df_to_parts:
 							mem64[stack + frame.e1] = t0
 							t0 = 32
 							mem64[stack + frame.e2] = t0
-							t0 = mem64[stack + frame.l73]
+							t0 := r_s3
 							t1 = 0
 							if t0 <s 0 then
 								t1 = 1
@@ -25467,7 +25317,7 @@ _dtf_format_df_to_parts:
 							a3 = mem64[stack + frame.e3]
 							invoke _append_u64
 							t0:32 := r0:32
-							r_s3 := t0
+							mem64[stack + frame.l86] = t0
 							// @loc builtin_intl_fmt.hydro:3339
 							a0 := r_s0
 							addr_stack @t0, frame.l40
@@ -25476,18 +25326,18 @@ _dtf_format_df_to_parts:
 							t1 = mem64[stack + frame.e0]
 							t0 += t1
 							a1 := t0
-							a2 := r_s3
+							a2 = mem64[stack + frame.l86]
 							a3 = mem64[stack + frame.l11]
 							invoke _transcode_digits_str
 							t0 := r0
-							r_s3 := t0
+							mem64[stack + frame.l87] = t0
 							// @loc builtin_intl_fmt.hydro:3340
 							addr @t0, _hstr_19856
 							mem64[stack + frame.e0] = t0
 							a0 := r_s0
 							a1 := r_s1
 							a2 = mem64[stack + frame.e0]
-							a3 := r_s3
+							a3 = mem64[stack + frame.l87]
 							t0 := r_s2
 							if_abi win64_x64
 								mov [rsp + 32], @t0
@@ -25516,7 +25366,7 @@ _dtf_format_df_to_parts:
 							a0 := t0
 							a1 = 0
 							a2 = 32
-							t0 = mem64[stack + frame.l73]
+							t0 := r_s3
 							a3 := t0
 							t0 = 1
 							if_abi win64_x64
@@ -25849,10 +25699,10 @@ _dtf_format_df_to_parts:
 				a1 = 4
 				invoke bintl.intl_slot_get
 				t0 := r0
-				r_s4 := t0
+				mem64[stack + frame.l98] = t0
 				// @loc builtin_intl_fmt.hydro:3375
-				movi @t0, 18444773748872577024
-				if r_s4 == t0 then
+				movi @t1, 18444773748872577024
+				if t0 == t1 then
 					// @loc builtin_intl_fmt.hydro:3376
 					a0 = 18
 					a1 = mem64[stack + frame.l7]
@@ -25860,11 +25710,11 @@ _dtf_format_df_to_parts:
 					a2 := t0
 					a3 = 0
 					invoke _lookup_loc_map
-					mem64[stack + frame.l99] = r0
+					r_s4 := r0
 					t0:32 := r1:32
 					mem64[stack + frame.l100] = t0
 					// @loc builtin_intl_fmt.hydro:3377
-					t0 = mem64[stack + frame.l99]
+					t0 := r_s4
 					if t0 == 0 then
 						goto .L718
 					end
@@ -25874,14 +25724,14 @@ _dtf_format_df_to_parts:
 					end
 					// @loc builtin_intl_fmt.hydro:3378
 					a0 := r_s0
-					a1 = mem64[stack + frame.l99]
+					a1 := r_s4
 					a2 = 3
 					invoke core.str_new_utf8
 					t0 := r0
 					a0 := t0
 					invoke core.val_from_str
 					t0 := r0
-					r_s4 := t0
+					mem64[stack + frame.l98] = t0
 					goto .L719
 					.L718:
 					// @loc builtin_intl_fmt.hydro:3381
@@ -25896,9 +25746,9 @@ _dtf_format_df_to_parts:
 					a2 = 16
 					invoke _str_to_ascii_buf
 					t0:32 := r0:32
-					mem64[stack + frame.l102] = t0
+					r_s4 := t0
 					// @loc builtin_intl_fmt.hydro:3383
-					if t0 <u 2 then
+					if r_s4 <u 2 then
 						goto .L720
 					end
 					addr_stack @t0, frame.l101
@@ -25912,8 +25762,7 @@ _dtf_format_df_to_parts:
 						goto .L720
 					end
 					// @loc builtin_intl_fmt.hydro:3385
-					t0 = mem64[stack + frame.l102]
-					if t0 <u 5 then
+					if r_s4 <u 5 then
 						goto .L721
 					end
 					addr_stack @t0, frame.l101
@@ -25935,7 +25784,7 @@ _dtf_format_df_to_parts:
 					a0 := t0
 					invoke core.val_from_str
 					t0 := r0
-					r_s4 := t0
+					mem64[stack + frame.l98] = t0
 					goto .L722
 					.L721:
 					// @loc builtin_intl_fmt.hydro:3388
@@ -25947,7 +25796,7 @@ _dtf_format_df_to_parts:
 					a0 := t0
 					invoke core.val_from_str
 					t0 := r0
-					r_s4 := t0
+					mem64[stack + frame.l98] = t0
 					.L722:
 					goto .L723
 					.L720:
@@ -25960,7 +25809,7 @@ _dtf_format_df_to_parts:
 					a0 := t0
 					invoke core.val_from_str
 					t0 := r0
-					r_s4 := t0
+					mem64[stack + frame.l98] = t0
 					.L723:
 					.L719:
 				end
@@ -25979,17 +25828,18 @@ _dtf_format_df_to_parts:
 					// @loc builtin_intl_fmt.hydro:3398
 					addr_stack @t0, frame.l15
 					t0 = smem32[t0 + 16]
-					mem64[stack + frame.l105] = t0
+					r_s4 := t0
 					// @loc builtin_intl_fmt.hydro:3399
-					movi @t0, 18444773748872577024
-					if r_s4 ~= t0 then
+					t0 = mem64[stack + frame.l98]
+					movi @t1, 18444773748872577024
+					if t0 ~= t1 then
 						// @loc builtin_intl_fmt.hydro:3400
-						a0 := r_s4
+						a0 = mem64[stack + frame.l98]
 						invoke core.val_as_str
 						t0 := r0
-						r_s4 := t0
+						mem64[stack + frame.l106] = t0
 						// @loc builtin_intl_fmt.hydro:3401
-						a0 := r_s4
+						a0 := t0
 						addr @t0, _hstr_20197
 						a1 := t0
 						invoke _str_eq_cstr
@@ -25999,7 +25849,7 @@ _dtf_format_df_to_parts:
 							t0 = 1
 							mem64[stack + frame.l103] = t0
 							// @loc builtin_intl_fmt.hydro:3403
-							t0 = mem64[stack + frame.l105]
+							t0 := r_s4
 							t1 = 0
 							if t0 <s 0 then
 								t1 = 1
@@ -26020,15 +25870,14 @@ _dtf_format_df_to_parts:
 								t0 = -t0
 							end
 							t0 = sext32(t0)
-							mem64[stack + frame.l105] = t0
+							r_s4 := t0
 							// @loc builtin_intl_fmt.hydro:3404
-							if t0 == 0 then
-								t0 = 12
-								mem64[stack + frame.l105] = t0
+							if r_s4 == 0 then
+								r_s4 = 12
 							end
 						else
 							// @loc builtin_intl_fmt.hydro:3405
-							a0 := r_s4
+							a0 = mem64[stack + frame.l106]
 							addr @t0, _hstr_20219
 							a1 := t0
 							invoke _str_eq_cstr
@@ -26038,7 +25887,7 @@ _dtf_format_df_to_parts:
 								t0 = 1
 								mem64[stack + frame.l103] = t0
 								// @loc builtin_intl_fmt.hydro:3407
-								t0 = mem64[stack + frame.l105]
+								t0 := r_s4
 								t1 = 0
 								if t0 <s 0 then
 									t1 = 1
@@ -26059,27 +25908,26 @@ _dtf_format_df_to_parts:
 									t0 = -t0
 								end
 								t0 = sext32(t0)
-								mem64[stack + frame.l105] = t0
+								r_s4 := t0
 							else
 								// @loc builtin_intl_fmt.hydro:3408
-								a0 := r_s4
+								a0 = mem64[stack + frame.l106]
 								addr @t0, _hstr_20233
 								a1 := t0
 								invoke _str_eq_cstr
 								t0 := r0
 								if t0 ~= 0 then
 									// @loc builtin_intl_fmt.hydro:3409
-									t0 = mem64[stack + frame.l105]
-									if t0 == 0 then
-										t0 = 24
-										mem64[stack + frame.l105] = t0
+									if r_s4 == 0 then
+										r_s4 = 24
 									end
 								end
 							end
 						end
 					end
 					// @loc builtin_intl_fmt.hydro:3412
-					r_s4 = 1
+					t0 = 1
+					mem64[stack + frame.l107] = t0
 					// @loc builtin_intl_fmt.hydro:3413
 					a0 = mem64[stack + frame.l104]
 					addr @t0, _hstr_20251
@@ -26099,7 +25947,8 @@ _dtf_format_df_to_parts:
 						goto .L724
 					end
 					.L725:
-					r_s4 = 2
+					t0 = 2
+					mem64[stack + frame.l107] = t0
 					.L724:
 					// @loc builtin_intl_fmt.hydro:3414
 					addr_stack @t0, frame.l40
@@ -26110,9 +25959,9 @@ _dtf_format_df_to_parts:
 					a0 := t0
 					a1 = 0
 					a2 = 32
-					t0 = mem64[stack + frame.l105]
-					a3 := t0
 					t0 := r_s4
+					a3 := t0
+					t0 = mem64[stack + frame.l107]
 					if_abi win64_x64
 						mov [rsp + 32], @t0
 					elseif_arch x86_64
@@ -26414,7 +26263,7 @@ _dtf_format_df_to_parts:
 					invoke core.val_as_i32
 					t0 := r0
 					t0 = sext32(t0)
-					mem64[stack + frame.l118] = t0
+					r_s4 := t0
 					// @loc builtin_intl_fmt.hydro:3441
 					if r_s3 ~= 0 then
 						goto .L735
@@ -26514,14 +26363,12 @@ _dtf_format_df_to_parts:
 					// @loc builtin_intl_fmt.hydro:3450
 					addr_stack @t0, frame.l15
 					t0 = smem32[t0 + 28]
-					r_s4 := t0
+					mem64[stack + frame.l120] = t0
 					// @loc builtin_intl_fmt.hydro:3451
-					t0 := r_s4
 					mem64[stack + frame.l121] = t0
 					// @loc builtin_intl_fmt.hydro:3452
-					t0 = mem64[stack + frame.l118]
-					if t0 == 1 then
-						t0 := r_s4
+					if r_s4 == 1 then
+						t0 = mem64[stack + frame.l120]
 						movi @t1, 5165088340638674453
 						if_arch x86
 							mov rax, @t1
@@ -26539,9 +26386,8 @@ _dtf_format_df_to_parts:
 						mem64[stack + frame.l121] = t0
 					else
 						// @loc builtin_intl_fmt.hydro:3453
-						t0 = mem64[stack + frame.l118]
-						if t0 == 2 then
-							t0 := r_s4
+						if r_s4 == 2 then
+							t0 = mem64[stack + frame.l120]
 							movi @t1, 11068046444225730970
 							if_arch x86
 								mov rax, @t1
@@ -26569,8 +26415,7 @@ _dtf_format_df_to_parts:
 					a1 = 0
 					a2 = 32
 					a3 = mem64[stack + frame.l121]
-					t0 = mem64[stack + frame.l118]
-					t0:32 := t0:32
+					t0:32 := r_s4:32
 					if_abi win64_x64
 						mov [rsp + 32], @t0
 					elseif_arch x86_64
@@ -27322,7 +27167,7 @@ _dtf_format_df_to_parts:
 // @hydro-local _dtf_val_to_utc_ms val u64 builtin_intl_fmt.hydro 3532 1 2 0 8 7
 // @hydro-local _dtf_val_to_utc_ms allow_undef_now bool builtin_intl_fmt.hydro 3532 1 3 0 1 7
 // @hydro-local _dtf_val_to_utc_ms bits u64 builtin_intl_fmt.hydro 3533 1 1 0 8 6
-// @hydro-local _dtf_val_to_utc_ms now_i i64 builtin_intl_fmt.hydro 3540 0 0 8 8 2
+// @hydro-local _dtf_val_to_utc_ms now_i i64 builtin_intl_fmt.hydro 3540 1 3 0 8 6
 // @hydro-local _dtf_val_to_utc_ms nb u64 builtin_intl_fmt.hydro 3546 1 2 0 8 6
 // @hydro-local _dtf_val_to_utc_ms ok bool builtin_intl_fmt.hydro 3546 1 3 0 1 6
 // @hydro-local _dtf_val_to_utc_ms clipped u64 builtin_intl_fmt.hydro 3550 1 1 0 8 6
@@ -27335,7 +27180,7 @@ _dtf_val_to_utc_ms:
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(e0: u64, l4: u64), align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(e0: u64), align 16
 			r_s0 := a0
 			r_s2 := a1
 			r_s3 := a2
@@ -27372,9 +27217,9 @@ _dtf_val_to_utc_ms:
 					a1 := t0
 					invoke rt.call1
 					t0 := r0
-					mem64[stack + frame.l4] = t0
+					r_s3 := t0
 					// @loc builtin_intl_fmt.hydro:3541
-					a0 := t0
+					a0 := r_s3
 					invoke rt.f64_from_i64
 					t0 := r0
 					r_s1 := t0
@@ -27448,11 +27293,11 @@ _dtf_val_to_utc_ms:
 		ret
 	end
 
-// @hydro-local _iso_wday_from_ymd y i32 builtin_intl_fmt.hydro 3559 0 0 0 4 3
-// @hydro-local _iso_wday_from_ymd m i32 builtin_intl_fmt.hydro 3559 0 0 8 4 3
-// @hydro-local _iso_wday_from_ymd d i32 builtin_intl_fmt.hydro 3559 0 0 16 4 3
-// @hydro-local _iso_wday_from_ymd ep i64 builtin_intl_fmt.hydro 3561 0 0 24 8 2
-// @hydro-local _iso_wday_from_ymd r i64 builtin_intl_fmt.hydro 3562 0 0 32 8 2
+// @hydro-local _iso_wday_from_ymd y i32 builtin_intl_fmt.hydro 3559 1 0 0 4 7
+// @hydro-local _iso_wday_from_ymd m i32 builtin_intl_fmt.hydro 3559 1 1 0 4 7
+// @hydro-local _iso_wday_from_ymd d i32 builtin_intl_fmt.hydro 3559 1 2 0 4 7
+// @hydro-local _iso_wday_from_ymd ep i64 builtin_intl_fmt.hydro 3561 1 0 0 8 6
+// @hydro-local _iso_wday_from_ymd r i64 builtin_intl_fmt.hydro 3562 1 0 0 8 6
 // @loc builtin_intl_fmt.hydro:3559
 align 4
 _iso_wday_from_ymd:
@@ -27460,29 +27305,26 @@ _iso_wday_from_ymd:
 		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
-		frame save abi.lr, locals(l0: u64, l1: u64, l2: u64, l3: u64, l4: u64), align 16
-			t0 := a0
-			t0 = sext32(t0)
-			mem64[stack + frame.l0] = t0
-			t0 := a1
-			t0 = sext32(t0)
-			mem64[stack + frame.l1] = t0
-			t0 := a2
-			t0 = sext32(t0)
-			mem64[stack + frame.l2] = t0
+		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, align 16
+			r_s0 := a0
+			r_s0 = sext32(r_s0)
+			r_s1 := a1
+			r_s1 = sext32(r_s1)
+			r_s2 := a2
+			r_s2 = sext32(r_s2)
 			// @loc builtin_intl_fmt.hydro:3561
-			t0 = mem64[stack + frame.l0]
+			t0 := r_s0
 			a0 := t0
-			t0 = mem64[stack + frame.l1]
-			t0:32 := t0:32
+			t0:32 := r_s1:32
 			a1 := t0
-			t0 = mem64[stack + frame.l2]
-			t0:32 := t0:32
+			t0:32 := r_s2:32
 			a2 := t0
 			invoke tcal.cal_iso_to_epoch
 			t0 := r0
-			mem64[stack + frame.l3] = t0
+			r_s0 := t0
 			// @loc builtin_intl_fmt.hydro:3562
+			t0 := r_s0
 			t0 += 4
 			t1 = 0
 			if t0 <s 0 then
@@ -27507,15 +27349,13 @@ _iso_wday_from_ymd:
 			if t1 ~= 0 then
 				t0 = -t0
 			end
-			mem64[stack + frame.l4] = t0
+			r_s0 := t0
 			// @loc builtin_intl_fmt.hydro:3563
-			if t0 <s 0 then
-				t0 = mem64[stack + frame.l4]
-				t0 += 7
-				mem64[stack + frame.l4] = t0
+			if r_s0 <s 0 then
+				r_s0 += 7
 			end
 			// @loc builtin_intl_fmt.hydro:3564
-			t0 = mem64[stack + frame.l4]
+			t0 := r_s0
 			t0 = sext32(t0)
 			r0 := t0
 			.L767:
@@ -27640,19 +27480,19 @@ _dtf_val_kind:
 	end
 
 // @hydro-local _dtf_instant_ms_from_obj o *core.JsObject builtin_intl_fmt.hydro 3587 1 0 0 8 7
-// @hydro-local _dtf_instant_ms_from_obj lo u64 builtin_intl_fmt.hydro 3589 1 1 0 8 6
-// @hydro-local _dtf_instant_ms_from_obj hi i64 builtin_intl_fmt.hydro 3590 0 0 32 8 2
-// @hydro-local _dtf_instant_ms_from_obj neg bool builtin_intl_fmt.hydro 3591 1 3 0 1 6
-// @hydro-local _dtf_instant_ms_from_obj alo u64 builtin_intl_fmt.hydro 3592 1 2 0 8 6
-// @hydro-local _dtf_instant_ms_from_obj ahi i64 builtin_intl_fmt.hydro 3592 0 0 40 8 2
+// @hydro-local _dtf_instant_ms_from_obj lo u64 builtin_intl_fmt.hydro 3589 1 2 0 8 6
+// @hydro-local _dtf_instant_ms_from_obj hi i64 builtin_intl_fmt.hydro 3590 1 0 0 8 6
+// @hydro-local _dtf_instant_ms_from_obj neg bool builtin_intl_fmt.hydro 3591 1 4 0 1 6
+// @hydro-local _dtf_instant_ms_from_obj alo u64 builtin_intl_fmt.hydro 3592 1 3 0 8 6
+// @hydro-local _dtf_instant_ms_from_obj ahi i64 builtin_intl_fmt.hydro 3592 1 1 0 8 6
 // @hydro-local _dtf_instant_ms_from_obj div u64 builtin_intl_fmt.hydro 3599 1 0 0 8 6
-// @hydro-local _dtf_instant_ms_from_obj qhi u64 builtin_intl_fmt.hydro 3600 0 0 48 8 2
+// @hydro-local _dtf_instant_ms_from_obj qhi u64 builtin_intl_fmt.hydro 3600 0 0 32 8 2
 // @hydro-local _dtf_instant_ms_from_obj rem u64 builtin_intl_fmt.hydro 3601 1 1 0 8 6
-// @hydro-local _dtf_instant_ms_from_obj hi32 u64 builtin_intl_fmt.hydro 3603 1 4 0 8 6
-// @hydro-local _dtf_instant_ms_from_obj q1 u64 builtin_intl_fmt.hydro 3604 0 0 56 8 2
+// @hydro-local _dtf_instant_ms_from_obj hi32 u64 builtin_intl_fmt.hydro 3603 1 2 0 8 6
+// @hydro-local _dtf_instant_ms_from_obj q1 u64 builtin_intl_fmt.hydro 3604 0 0 40 8 2
 // @hydro-local _dtf_instant_ms_from_obj lo32 u64 builtin_intl_fmt.hydro 3606 1 2 0 8 6
-// @hydro-local _dtf_instant_ms_from_obj q0 u64 builtin_intl_fmt.hydro 3607 1 4 0 8 6
-// @hydro-local _dtf_instant_ms_from_obj q i64 builtin_intl_fmt.hydro 3609 0 0 64 8 2
+// @hydro-local _dtf_instant_ms_from_obj q0 u64 builtin_intl_fmt.hydro 3607 1 3 0 8 6
+// @hydro-local _dtf_instant_ms_from_obj q i64 builtin_intl_fmt.hydro 3609 1 0 0 8 6
 // @loc builtin_intl_fmt.hydro:3587
 align 4
 _dtf_instant_ms_from_obj:
@@ -27661,7 +27501,7 @@ _dtf_instant_ms_from_obj:
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, e2: u64, e3: u64, l2: u64, l5: u64, l7: u64, l10: u64, l13: u64), align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, e2: u64, e3: u64, l7: u64, l10: u64), align 16
 			r_s0 := a0
 			// @loc builtin_intl_fmt.hydro:3589
 			t0 = mem64[r_s0 + 40]
@@ -27711,7 +27551,7 @@ _dtf_instant_ms_from_obj:
 			t1 := t0
 			t0 = mem64[stack + frame.e0]
 			t0 |= t1
-			r_s1 := t0
+			r_s2 := t0
 			// @loc builtin_intl_fmt.hydro:3590
 			t0 = mem64[r_s0 + 40]
 			mem64[stack + frame.e0] = t0
@@ -27760,8 +27600,9 @@ _dtf_instant_ms_from_obj:
 			t1 := t0
 			t0 = mem64[stack + frame.e0]
 			t0 |= t1
-			mem64[stack + frame.l2] = t0
+			r_s0 := t0
 			// @loc builtin_intl_fmt.hydro:3591
+			t0 := r_s0
 			t1 = 0
 			if_arch aarch64
 				cmp @t0, @t1
@@ -27771,33 +27612,29 @@ _dtf_instant_ms_from_obj:
 				setl r10b
 				movzx @t0:32, r10b
 			end
-			r_s3 := t0
+			r_s4 := t0
 			// @loc builtin_intl_fmt.hydro:3592
-			r_s2 := r_s1
-			t0 = mem64[stack + frame.l2]
-			mem64[stack + frame.l5] = t0
+			r_s3 := r_s2
+			r_s1 := r_s0
 			// @loc builtin_intl_fmt.hydro:3593
-			if r_s3 ~= 0 then
+			if r_s4 ~= 0 then
 				// @loc builtin_intl_fmt.hydro:3594
 				t0 = 0
-				t0 -= r_s1
-				r_s2 := t0
+				t0 -= r_s2
+				r_s3 := t0
 				// @loc builtin_intl_fmt.hydro:3595
 				t0 = 0
-				t1 = mem64[stack + frame.l2]
-				t0 -= t1
-				mem64[stack + frame.l5] = t0
+				t0 -= r_s0
+				r_s1 := t0
 				// @loc builtin_intl_fmt.hydro:3596
-				if r_s1 ~= 0 then
-					t0 = mem64[stack + frame.l5]
-					t0 -= 1
-					mem64[stack + frame.l5] = t0
+				if r_s2 ~= 0 then
+					r_s1 -= 1
 				end
 			end
 			// @loc builtin_intl_fmt.hydro:3599
 			movi @r_s0, 1000000
 			// @loc builtin_intl_fmt.hydro:3600
-			t0 = mem64[stack + frame.l5]
+			t0 := r_s1
 			t1 := r_s0
 			if t1 == 0 then
 				t0 = 0
@@ -27813,7 +27650,7 @@ _dtf_instant_ms_from_obj:
 			end
 			mem64[stack + frame.l7] = t0
 			// @loc builtin_intl_fmt.hydro:3601
-			t0 = mem64[stack + frame.l5]
+			t0 := r_s1
 			t1 := r_s0
 			if t1 == 0 then
 				t0 = 0
@@ -27833,14 +27670,14 @@ _dtf_instant_ms_from_obj:
 			t0 := r_s1
 			t0 <<= 32
 			mem64[stack + frame.e0] = t0
-			t0 := r_s2
+			t0 := r_s3
 			t0 >>= 32
 			t1 := t0
 			t0 = mem64[stack + frame.e0]
 			t0 |= t1
-			r_s4 := t0
+			r_s2 := t0
 			// @loc builtin_intl_fmt.hydro:3604
-			t0 := r_s4
+			t0 := r_s2
 			t1 := r_s0
 			if t1 == 0 then
 				t0 = 0
@@ -27856,7 +27693,7 @@ _dtf_instant_ms_from_obj:
 			end
 			mem64[stack + frame.l10] = t0
 			// @loc builtin_intl_fmt.hydro:3605
-			t0 := r_s4
+			t0 := r_s2
 			t1 := r_s0
 			if t1 == 0 then
 				t0 = 0
@@ -27876,7 +27713,7 @@ _dtf_instant_ms_from_obj:
 			t0 := r_s1
 			t0 <<= 32
 			mem64[stack + frame.e0] = t0
-			t0 := r_s2
+			t0 := r_s3
 			movi @t1, 4294967295
 			t0 &= t1
 			t1 := t0
@@ -27898,7 +27735,7 @@ _dtf_instant_ms_from_obj:
 					udiv @t0, @t0, @t1
 				end
 			end
-			r_s4 := t0
+			r_s3 := t0
 			// @loc builtin_intl_fmt.hydro:3608
 			t0 := r_s2
 			t1 := r_s0
@@ -27919,25 +27756,21 @@ _dtf_instant_ms_from_obj:
 			// @loc builtin_intl_fmt.hydro:3609
 			t0 = mem64[stack + frame.l10]
 			t0 <<= 32
-			t0 |= r_s4
-			mem64[stack + frame.l13] = t0
+			t0 |= r_s3
+			r_s0 := t0
 			// @loc builtin_intl_fmt.hydro:3610
-			if r_s3 ~= 0 then
+			if r_s4 ~= 0 then
 				// @loc builtin_intl_fmt.hydro:3611
 				t0 = 0
-				t1 = mem64[stack + frame.l13]
-				t0 -= t1
-				mem64[stack + frame.l13] = t0
+				t0 -= r_s0
+				r_s0 := t0
 				// @loc builtin_intl_fmt.hydro:3612
 				if r_s1 ~= 0 then
-					t0 = mem64[stack + frame.l13]
-					t0 -= 1
-					mem64[stack + frame.l13] = t0
+					r_s0 -= 1
 				end
 			end
 			// @loc builtin_intl_fmt.hydro:3614
-			t0 = mem64[stack + frame.l13]
-			r0 := t0
+			r0 := r_s0
 			.L773:
 		end
 		ret
@@ -27946,15 +27779,15 @@ _dtf_instant_ms_from_obj:
 // @hydro-local _dtf_check_temporal_overlap vm *core.VmState builtin_intl_fmt.hydro 3618 1 3 0 8 7
 // @hydro-local _dtf_check_temporal_overlap dtf *core.JsObject builtin_intl_fmt.hydro 3618 1 0 0 8 7
 // @hydro-local _dtf_check_temporal_overlap kind u32 builtin_intl_fmt.hydro 3618 1 1 0 4 7
-// @hydro-local _dtf_check_temporal_overlap is_exp i32 builtin_intl_fmt.hydro 3619 0 0 0 4 2
+// @hydro-local _dtf_check_temporal_overlap is_exp i32 builtin_intl_fmt.hydro 3619 1 2 0 4 6
 // @hydro-local _dtf_check_temporal_overlap o_ds u64 builtin_intl_fmt.hydro 3621 1 2 0 8 6
 // @hydro-local _dtf_check_temporal_overlap o_ts u64 builtin_intl_fmt.hydro 3622 1 4 0 8 6
-// @hydro-local _dtf_check_temporal_overlap has_wd bool builtin_intl_fmt.hydro 3634 0 0 8 1 2
+// @hydro-local _dtf_check_temporal_overlap has_wd bool builtin_intl_fmt.hydro 3634 0 0 0 1 2
 // @hydro-local _dtf_check_temporal_overlap has_era bool builtin_intl_fmt.hydro 3635 1 4 0 1 6
-// @hydro-local _dtf_check_temporal_overlap has_yr bool builtin_intl_fmt.hydro 3636 0 0 16 1 2
+// @hydro-local _dtf_check_temporal_overlap has_yr bool builtin_intl_fmt.hydro 3636 0 0 8 1 2
 // @hydro-local _dtf_check_temporal_overlap has_mo bool builtin_intl_fmt.hydro 3637 1 2 0 1 6
-// @hydro-local _dtf_check_temporal_overlap has_day bool builtin_intl_fmt.hydro 3638 0 0 24 1 2
-// @hydro-local _dtf_check_temporal_overlap has_time bool builtin_intl_fmt.hydro 3639 0 0 32 1 2
+// @hydro-local _dtf_check_temporal_overlap has_day bool builtin_intl_fmt.hydro 3638 0 0 16 1 2
+// @hydro-local _dtf_check_temporal_overlap has_time bool builtin_intl_fmt.hydro 3639 0 0 24 1 2
 // @hydro-local _dtf_check_temporal_overlap ok bool builtin_intl_fmt.hydro 3644 1 0 0 1 6
 // @loc builtin_intl_fmt.hydro:3618
 align 4
@@ -27964,7 +27797,7 @@ _dtf_check_temporal_overlap:
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l3: u64, l6: u64, l8: u64, l10: u64, l11: u64), align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l6: u64, l8: u64, l10: u64, l11: u64), align 16
 			r_s3 := a0
 			r_s0 := a1
 			r_s1:32 := a2:32
@@ -27977,9 +27810,9 @@ _dtf_check_temporal_overlap:
 			invoke core.val_as_i32
 			t0 := r0
 			t0 = sext32(t0)
-			mem64[stack + frame.l3] = t0
+			r_s2 := t0
 			// @loc builtin_intl_fmt.hydro:3620
-			if t0 == 0 then
+			if r_s2 == 0 then
 				r0 = 1
 				goto .L778
 			end
@@ -28331,9 +28164,9 @@ _dtf_check_temporal_overlap:
 // @hydro-local _dtf_prepare_val dtf_cal *core.JsString builtin_intl_fmt.hydro 3660 0 0 48 8 2
 // @hydro-local _dtf_prepare_val o *core.JsObject builtin_intl_fmt.hydro 3662 1 1 0 8 6
 // @hydro-local _dtf_prepare_val cid u32 builtin_intl_fmt.hydro 3663 1 3 0 4 6
-// @hydro-local _dtf_prepare_val ms i64 builtin_intl_fmt.hydro 3669 0 0 56 8 2
-// @hydro-local _dtf_prepare_val off_sec i32 builtin_intl_fmt.hydro 3670 0 0 64 4 2
-// @hydro-local _dtf_prepare_val is_dst bool builtin_intl_fmt.hydro 3670 1 4 0 1 6
+// @hydro-local _dtf_prepare_val ms i64 builtin_intl_fmt.hydro 3669 1 4 0 8 6
+// @hydro-local _dtf_prepare_val off_sec i32 builtin_intl_fmt.hydro 3670 0 0 56 4 2
+// @hydro-local _dtf_prepare_val is_dst bool builtin_intl_fmt.hydro 3670 0 0 64 1 2
 // @hydro-local _dtf_prepare_val _ bool builtin_intl_fmt.hydro 3671 0 0 72 1 2
 // @hydro-local _dtf_prepare_val kind u32 builtin_intl_fmt.hydro 3678 1 4 0 4 6
 // @hydro-local _dtf_prepare_val tcal_s *core.JsString builtin_intl_fmt.hydro 3679 0 0 80 8 2
@@ -28341,11 +28174,11 @@ _dtf_check_temporal_overlap:
 // @hydro-local _dtf_prepare_val y i32 builtin_intl_fmt.hydro 3709 0 0 96 4 2
 // @hydro-local _dtf_prepare_val m i32 builtin_intl_fmt.hydro 3710 0 0 104 4 2
 // @hydro-local _dtf_prepare_val d i32 builtin_intl_fmt.hydro 3711 0 0 112 4 2
-// @hydro-local _dtf_prepare_val utc_ms i64 builtin_intl_fmt.hydro 3725 0 0 120 8 2
-// @hydro-local _dtf_prepare_val ok bool builtin_intl_fmt.hydro 3725 1 1 0 1 6
-// @hydro-local _dtf_prepare_val off_sec i32 builtin_intl_fmt.hydro 3727 0 0 128 4 2
-// @hydro-local _dtf_prepare_val is_dst bool builtin_intl_fmt.hydro 3727 1 1 0 1 6
-// @hydro-local _dtf_prepare_val _ bool builtin_intl_fmt.hydro 3728 0 0 136 1 2
+// @hydro-local _dtf_prepare_val utc_ms i64 builtin_intl_fmt.hydro 3725 1 1 0 8 6
+// @hydro-local _dtf_prepare_val ok bool builtin_intl_fmt.hydro 3725 1 3 0 1 6
+// @hydro-local _dtf_prepare_val off_sec i32 builtin_intl_fmt.hydro 3727 1 3 0 4 6
+// @hydro-local _dtf_prepare_val is_dst bool builtin_intl_fmt.hydro 3727 1 4 0 1 6
+// @hydro-local _dtf_prepare_val _ bool builtin_intl_fmt.hydro 3728 0 0 120 1 2
 // @loc builtin_intl_fmt.hydro:3658
 align 4
 _dtf_prepare_val:
@@ -28364,7 +28197,7 @@ _dtf_prepare_val:
 			mov @t0, x4
 			mov @t1, x5
 		end
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, l0: u64, l1: u64, l2: u64, l3: u64, l6: u64, l7: u64, l10: u64, l11: u64, l13: u64, l15: u64, l16: u64, l17: u64, l18: u64, l19: u64, l20: u64, l22: u64, l24: u64), align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, l0: u64, l1: u64, l2: u64, l3: u64, l6: u64, l7: u64, l11: u64, l12: u64, l13: u64, l15: u64, l16: u64, l17: u64, l18: u64, l19: u64, l24: u64), align 16
 			r_s0 := t0
 			t0 := t1
 			r_s2 := t0
@@ -28432,22 +28265,22 @@ _dtf_prepare_val:
 					a0 := r_s1
 					invoke _dtf_instant_ms_from_obj
 					t0 := r0
-					mem64[stack + frame.l10] = t0
+					r_s4 := t0
 					// @loc builtin_intl_fmt.hydro:3670
 					a0 = mem64[stack + frame.l0]
 					a1 = mem64[stack + frame.l6]
-					a2 = mem64[stack + frame.l10]
+					a2 := r_s4
 					invoke _tz_get_offset
 					t0 := r0
 					t0 = sext32(t0)
 					mem64[stack + frame.l11] = t0
-					r_s4 := r1
+					mem64[stack + frame.l12] = r1
 					// @loc builtin_intl_fmt.hydro:3671
 					t0 = mem64[stack + frame.l11]
 					t1 = 1000
 					t0 *= t1
 					t1 := t0
-					t0 = mem64[stack + frame.l10]
+					t0 := r_s4
 					t0 += t1
 					a0 := t0
 					invoke rt.f64_from_i64
@@ -28460,12 +28293,13 @@ _dtf_prepare_val:
 					t0 := r0
 					mem64[stack + frame.l13] = t0
 					// @loc builtin_intl_fmt.hydro:3672
-					t0 = mem64[stack + frame.l10]
+					t0 := r_s4
 					mem64[r_s2] = t0
 					t0 = mem64[stack + frame.l11]
 					mem64[r_s2 + 8] = t0
 					// @loc builtin_intl_fmt.hydro:3673
-					if r_s4 ~= 0 then
+					t0 = mem64[stack + frame.l12]
+					if t0 ~= 0 then
 						t0 = 1
 						mem64[r_s2 + 16] = t0
 					else
@@ -28802,10 +28636,10 @@ _dtf_prepare_val:
 			a1 = mem64[stack + frame.l2]
 			a2 = mem64[stack + frame.l3]
 			invoke _dtf_val_to_utc_ms
-			mem64[stack + frame.l20] = r0
-			r_s1 := r1
+			r_s1 := r0
+			r_s3 := r1
 			// @loc builtin_intl_fmt.hydro:3726
-			if r_s1 ~= 0 then
+			if r_s3 ~= 0 then
 				goto .L810
 			end
 			t0 = 0
@@ -28818,18 +28652,18 @@ _dtf_prepare_val:
 			// @loc builtin_intl_fmt.hydro:3727
 			a0 = mem64[stack + frame.l0]
 			a1 = mem64[stack + frame.l6]
-			a2 = mem64[stack + frame.l20]
+			a2 := r_s1
 			invoke _tz_get_offset
 			t0 := r0
 			t0 = sext32(t0)
-			mem64[stack + frame.l22] = t0
-			r_s1 := r1
+			r_s3 := t0
+			r_s4 := r1
 			// @loc builtin_intl_fmt.hydro:3728
-			t0 = mem64[stack + frame.l22]
+			t0 := r_s3
 			t1 = 1000
 			t0 *= t1
 			t1 := t0
-			t0 = mem64[stack + frame.l20]
+			t0 := r_s1
 			t0 += t1
 			a0 := t0
 			invoke rt.f64_from_i64
@@ -28842,12 +28676,12 @@ _dtf_prepare_val:
 			t0 := r0
 			mem64[stack + frame.l24] = t0
 			// @loc builtin_intl_fmt.hydro:3729
-			t0 = mem64[stack + frame.l20]
+			t0 := r_s1
 			mem64[r_s2] = t0
-			t0 = mem64[stack + frame.l22]
+			t0 := r_s3
 			mem64[r_s2 + 8] = t0
 			// @loc builtin_intl_fmt.hydro:3730
-			if r_s1 ~= 0 then
+			if r_s4 ~= 0 then
 				t0 = 1
 				mem64[r_s2 + 16] = t0
 			else
@@ -32955,34 +32789,34 @@ _singular_reltime_unit:
 // @hydro-local _rtf_format_impl style_s *core.JsString builtin_intl_fmt.hydro 4271 1 4 0 8 6
 // @hydro-local _rtf_format_impl num_s *core.JsString builtin_intl_fmt.hydro 4272 0 0 56 8 2
 // @hydro-local _rtf_format_impl nu_s *core.JsString builtin_intl_fmt.hydro 4273 0 0 64 8 2
-// @hydro-local _rtf_format_impl sb [16]u8 builtin_intl_fmt.hydro 4275 0 0 184 16 2
+// @hydro-local _rtf_format_impl sb [16]u8 builtin_intl_fmt.hydro 4275 0 0 144 16 2
 // @hydro-local _rtf_format_impl sl u32 builtin_intl_fmt.hydro 4276 1 4 0 4 6
-// @hydro-local _rtf_format_impl sfx [64]u8 builtin_intl_fmt.hydro 4277 0 0 200 64 2
+// @hydro-local _rtf_format_impl sfx [64]u8 builtin_intl_fmt.hydro 4277 0 0 160 64 2
 // @hydro-local _rtf_format_impl sfxl u32 builtin_intl_fmt.hydro 4278 1 1 0 4 6
 // @hydro-local _rtf_format_impl rp const*u8 builtin_intl_fmt.hydro 4282 0 0 72 8 2
 // @hydro-local _rtf_format_impl rn u32 builtin_intl_fmt.hydro 4282 0 0 80 4 2
 // @hydro-local _rtf_format_impl parts *core.JsObject builtin_intl_fmt.hydro 4284 1 4 0 8 6
 // @hydro-local _rtf_format_impl is_neg bool builtin_intl_fmt.hydro 4288 0 0 88 1 2
-// @hydro-local _rtf_format_impl iv i64 builtin_intl_fmt.hydro 4290 0 0 96 8 2
-// @hydro-local _rtf_format_impl ridx i32 builtin_intl_fmt.hydro 4291 0 0 104 4 2
+// @hydro-local _rtf_format_impl iv i64 builtin_intl_fmt.hydro 4290 1 2 0 8 6
+// @hydro-local _rtf_format_impl ridx i32 builtin_intl_fmt.hydro 4291 1 1 0 4 6
 // @hydro-local _rtf_format_impl fp const*u8 builtin_intl_fmt.hydro 4298 1 2 0 8 6
 // @hydro-local _rtf_format_impl fn u32 builtin_intl_fmt.hydro 4298 1 1 0 4 6
 // @hydro-local _rtf_format_impl rs *core.JsString builtin_intl_fmt.hydro 4302 1 1 0 8 6
 // @hydro-local _rtf_format_impl nf *core.JsObject builtin_intl_fmt.hydro 4310 1 2 0 8 6
-// @hydro-local _rtf_format_impl d DecNum builtin_intl_fmt.hydro 4330 0 0 264 144 2
-// @hydro-local _rtf_format_impl is_int bool builtin_intl_fmt.hydro 4332 0 0 112 1 2
-// @hydro-local _rtf_format_impl is_one bool builtin_intl_fmt.hydro 4333 0 0 120 1 2
-// @hydro-local _rtf_format_impl is_few bool builtin_intl_fmt.hydro 4334 0 0 128 1 2
-// @hydro-local _rtf_format_impl iv_a i64 builtin_intl_fmt.hydro 4336 0 0 136 8 2
-// @hydro-local _rtf_format_impl m10 i64 builtin_intl_fmt.hydro 4337 0 0 144 8 2
-// @hydro-local _rtf_format_impl m100 i64 builtin_intl_fmt.hydro 4338 0 0 152 8 2
+// @hydro-local _rtf_format_impl d DecNum builtin_intl_fmt.hydro 4330 0 0 224 144 2
+// @hydro-local _rtf_format_impl is_int bool builtin_intl_fmt.hydro 4332 0 0 96 1 2
+// @hydro-local _rtf_format_impl is_one bool builtin_intl_fmt.hydro 4333 0 0 104 1 2
+// @hydro-local _rtf_format_impl is_few bool builtin_intl_fmt.hydro 4334 0 0 112 1 2
+// @hydro-local _rtf_format_impl iv_a i64 builtin_intl_fmt.hydro 4336 1 1 0 8 6
+// @hydro-local _rtf_format_impl m10 i64 builtin_intl_fmt.hydro 4337 1 3 0 8 6
+// @hydro-local _rtf_format_impl m100 i64 builtin_intl_fmt.hydro 4338 1 1 0 8 6
 // @hydro-local _rtf_format_impl pidx u32 builtin_intl_fmt.hydro 4343 1 1 0 4 6
 // @hydro-local _rtf_format_impl pat_p const*u8 builtin_intl_fmt.hydro 4355 1 3 0 8 6
-// @hydro-local _rtf_format_impl pat_n u32 builtin_intl_fmt.hydro 4355 0 0 160 4 2
+// @hydro-local _rtf_format_impl pat_n u32 builtin_intl_fmt.hydro 4355 0 0 120 4 2
 // @hydro-local _rtf_format_impl fi_fb u32 builtin_intl_fmt.hydro 4357 1 1 0 4 6
 // @hydro-local _rtf_format_impl pp2 const*u8 builtin_intl_fmt.hydro 4359 1 1 0 8 6
-// @hydro-local _rtf_format_impl pn2 u32 builtin_intl_fmt.hydro 4359 0 0 168 4 2
-// @hydro-local _rtf_format_impl zpos i32 builtin_intl_fmt.hydro 4364 0 0 176 4 2
+// @hydro-local _rtf_format_impl pn2 u32 builtin_intl_fmt.hydro 4359 0 0 128 4 2
+// @hydro-local _rtf_format_impl zpos i32 builtin_intl_fmt.hydro 4364 0 0 136 4 2
 // @hydro-local _rtf_format_impl pi u32 builtin_intl_fmt.hydro 4365 1 1 0 4 6
 // @hydro-local _rtf_format_impl tail_off u32 builtin_intl_fmt.hydro 4377 1 1 0 4 6
 // @hydro-local _rtf_format_impl s *core.JsString builtin_intl_fmt.hydro 4385 1 1 0 8 6
@@ -33001,7 +32835,7 @@ _rtf_format_impl:
 		elseif_arch aarch64
 			mov @t0, x4
 		end
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, e2: u64, l4: u64, l5: u64, l10: u64, l11: u64, l13: u64, l14: u64, l19: u64, l20: u64, l22: u64, l23: u64, l24: u64, l30: u64, l31: u64, l32: u64, l33: u64, l34: u64, l35: u64, l38: u64, l41: u64, l42: u64, l15: u8[16], l17: u8[64], l29: u8[144]), outargs 48, align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, e2: u64, l4: u64, l5: u64, l10: u64, l11: u64, l13: u64, l14: u64, l19: u64, l20: u64, l22: u64, l30: u64, l31: u64, l32: u64, l38: u64, l41: u64, l42: u64, l15: u8[16], l17: u8[64], l29: u8[144]), outargs 48, align 16
 			mem64[stack + frame.l4] = t0
 			r_s0 := a0
 			r_s1 := a1
@@ -33288,54 +33122,41 @@ _rtf_format_impl:
 			a0 := r_s2
 			invoke rt.f64_to_i64
 			t0 := r0
-			mem64[stack + frame.l23] = t0
+			r_s2 := t0
 			// @loc builtin_intl_fmt.hydro:4291
-			movi @t0, 18446744073709551615
-			mem64[stack + frame.l24] = t0
+			movi @r_s1, 18446744073709551615
 			// @loc builtin_intl_fmt.hydro:4292
-			t0 = mem64[stack + frame.l23]
-			movi @t1, 18446744073709551614
-			if t0 == t1 then
-				t0 = 4
-				mem64[stack + frame.l24] = t0
+			movi @t0, 18446744073709551614
+			if r_s2 == t0 then
+				r_s1 = 4
 			else
 				// @loc builtin_intl_fmt.hydro:4293
-				t0 = mem64[stack + frame.l23]
-				movi @t1, 18446744073709551615
-				if t0 == t1 then
-					t0 = 5
-					mem64[stack + frame.l24] = t0
+				movi @t0, 18446744073709551615
+				if r_s2 == t0 then
+					r_s1 = 5
 				else
 					// @loc builtin_intl_fmt.hydro:4294
-					t0 = mem64[stack + frame.l23]
-					if t0 == 0 then
-						t0 = 6
-						mem64[stack + frame.l24] = t0
+					if r_s2 == 0 then
+						r_s1 = 6
 					else
 						// @loc builtin_intl_fmt.hydro:4295
-						t0 = mem64[stack + frame.l23]
-						if t0 == 1 then
-							t0 = 7
-							mem64[stack + frame.l24] = t0
+						if r_s2 == 1 then
+							r_s1 = 7
 						else
 							// @loc builtin_intl_fmt.hydro:4296
-							t0 = mem64[stack + frame.l23]
-							if t0 == 2 then
-								t0 = 8
-								mem64[stack + frame.l24] = t0
+							if r_s2 == 2 then
+								r_s1 = 8
 							end
 						end
 					end
 				end
 			end
 			// @loc builtin_intl_fmt.hydro:4297
-			t0 = mem64[stack + frame.l24]
-			if t0 >=s 0 then
+			if r_s1 >=s 0 then
 				// @loc builtin_intl_fmt.hydro:4298
 				a0 = mem64[stack + frame.l19]
 				a1 = mem64[stack + frame.l20]
-				t0 = mem64[stack + frame.l24]
-				t0:32 := t0:32
+				t0:32 := r_s1:32
 				a2 := t0
 				invoke _pipe_field
 				r_s2 := r0
@@ -33739,8 +33560,9 @@ _rtf_format_impl:
 				a0 := r_s3
 				invoke rt.f64_to_i64
 				t0 := r0
-				mem64[stack + frame.l33] = t0
+				r_s1 := t0
 				// @loc builtin_intl_fmt.hydro:4337
+				t0 := r_s1
 				t1 = 0
 				if t0 <s 0 then
 					t1 = 1
@@ -33764,9 +33586,9 @@ _rtf_format_impl:
 				if t1 ~= 0 then
 					t0 = -t0
 				end
-				mem64[stack + frame.l34] = t0
+				r_s3 := t0
 				// @loc builtin_intl_fmt.hydro:4338
-				t0 = mem64[stack + frame.l33]
+				t0 := r_s1
 				t1 = 0
 				if t0 <s 0 then
 					t1 = 1
@@ -33790,22 +33612,18 @@ _rtf_format_impl:
 				if t1 ~= 0 then
 					t0 = -t0
 				end
-				mem64[stack + frame.l35] = t0
+				r_s1 := t0
 				// @loc builtin_intl_fmt.hydro:4339
-				t0 = mem64[stack + frame.l34]
-				if t0 <s 2 then
+				if r_s3 <s 2 then
 					goto .L940
 				end
-				t0 = mem64[stack + frame.l34]
-				if t0 >s 4 then
+				if r_s3 >s 4 then
 					goto .L940
 				end
-				t0 = mem64[stack + frame.l35]
-				if t0 <s 12 then
+				if r_s1 <s 12 then
 					goto .L941
 				end
-				t0 = mem64[stack + frame.l35]
-				if t0 <=s 14 then
+				if r_s1 <=s 14 then
 					goto .L940
 				end
 				.L941:
@@ -34289,7 +34107,7 @@ _dur_disp_name:
 // @hydro-local _durf_ctor opts *core.JsObject builtin_intl_fmt.hydro 4446 0 0 48 8 2
 // @hydro-local _durf_ctor _ *core.JsString builtin_intl_fmt.hydro 4450 0 0 56 8 2
 // @hydro-local _durf_ctor opt_nu *core.JsString builtin_intl_fmt.hydro 4453 0 0 64 8 2
-// @hydro-local _durf_ctor nb [64]u8 builtin_intl_fmt.hydro 4457 0 0 160 64 2
+// @hydro-local _durf_ctor nb [64]u8 builtin_intl_fmt.hydro 4457 0 0 152 64 2
 // @hydro-local _durf_ctor nl u32 builtin_intl_fmt.hydro 4458 1 1 0 4 6
 // @hydro-local _durf_ctor nok bool builtin_intl_fmt.hydro 4458 1 2 0 1 6
 // @hydro-local _durf_ctor style_s *core.JsString builtin_intl_fmt.hydro 4466 0 0 72 8 2
@@ -34304,17 +34122,17 @@ _dur_disp_name:
 // @hydro-local _durf_ctor ds *core.JsString builtin_intl_fmt.hydro 4487 1 3 0 8 6
 // @hydro-local _durf_ctor us_v u64 builtin_intl_fmt.hydro 4540 0 0 120 8 2
 // @hydro-local _durf_ctor ds_v u64 builtin_intl_fmt.hydro 4542 1 2 0 8 6
-// @hydro-local _durf_ctor fd i32 builtin_intl_fmt.hydro 4548 0 0 128 4 2
+// @hydro-local _durf_ctor fd i32 builtin_intl_fmt.hydro 4548 1 1 0 4 6
 // @hydro-local _durf_ctor base_loc *core.JsString builtin_intl_fmt.hydro 4552 1 1 0 8 6
-// @hydro-local _durf_ctor full_tag *core.JsString builtin_intl_fmt.hydro 4552 0 0 136 8 2
+// @hydro-local _durf_ctor full_tag *core.JsString builtin_intl_fmt.hydro 4552 0 0 128 8 2
 // @hydro-local _durf_ctor res_nu *core.JsString builtin_intl_fmt.hydro 4554 1 2 0 8 6
-// @hydro-local _durf_ctor ub [64]u8 builtin_intl_fmt.hydro 4555 0 0 224 64 2
+// @hydro-local _durf_ctor ub [64]u8 builtin_intl_fmt.hydro 4555 0 0 216 64 2
 // @hydro-local _durf_ctor nu_from_opt bool builtin_intl_fmt.hydro 4556 1 3 0 1 6
-// @hydro-local _durf_ctor nl u32 builtin_intl_fmt.hydro 4558 0 0 144 4 2
-// @hydro-local _durf_ctor tbuf [256]u8 builtin_intl_fmt.hydro 4565 0 0 288 256 2
+// @hydro-local _durf_ctor nl u32 builtin_intl_fmt.hydro 4558 0 0 136 4 2
+// @hydro-local _durf_ctor tbuf [256]u8 builtin_intl_fmt.hydro 4565 0 0 280 256 2
 // @hydro-local _durf_ctor tlen u32 builtin_intl_fmt.hydro 4566 1 3 0 4 6
 // @hydro-local _durf_ctor ul u32 builtin_intl_fmt.hydro 4567 1 3 0 4 6
-// @hydro-local _durf_ctor uf bool builtin_intl_fmt.hydro 4567 0 0 152 1 2
+// @hydro-local _durf_ctor uf bool builtin_intl_fmt.hydro 4567 0 0 144 1 2
 // @loc builtin_intl_fmt.hydro:4433
 align 4
 _durf_ctor:
@@ -34323,7 +34141,7 @@ _durf_ctor:
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, e2: u64, e3: u64, l6: u64, l7: u64, l8: u64, l9: u64, l10: u64, l14: u64, l15: u64, l16: u64, l17: u64, l18: u64, l22: u64, l24: u64, l26: u64, l28: u64, l32: u64, l36: u64, l11: u8[64], l30: u8[64], l33: u8[256]), outargs 48, align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, e2: u64, e3: u64, l6: u64, l7: u64, l8: u64, l9: u64, l10: u64, l14: u64, l15: u64, l16: u64, l17: u64, l18: u64, l22: u64, l24: u64, l28: u64, l32: u64, l36: u64, l11: u8[64], l30: u8[64], l33: u8[256]), outargs 48, align 16
 			r_s0 := a0
 			r_s1 := a1
 			r_s2:32 := a2:32
@@ -35134,7 +34952,7 @@ _durf_ctor:
 			invoke bintl.intl_get_number_option
 			t0 := r0
 			t0 = sext32(t0)
-			mem64[stack + frame.l26] = t0
+			r_s1 := t0
 			// @loc builtin_intl_fmt.hydro:4549
 			t0 = mem32[r_s0 + 224]
 			if t0 ~= 0 then
@@ -35145,15 +34963,14 @@ _durf_ctor:
 				goto .L953
 			end
 			// @loc builtin_intl_fmt.hydro:4550
-			t0 = mem64[stack + frame.l26]
-			if t0 >=s 0 then
+			if r_s1 >=s 0 then
 				t0 := r_s0
 				mem64[stack + frame.e0] = t0
 				t0 = mem64[stack + frame.l16]
 				mem64[stack + frame.e1] = t0
 				t0 = 23
 				mem64[stack + frame.e2] = t0
-				a0 = mem64[stack + frame.l26]
+				a0 := r_s1
 				invoke core.val_from_i32
 				t0 := r0
 				a3 := t0
@@ -35809,10 +35626,10 @@ _u128_mul_u64:
 
 // @hydro-local _u128_from_f64_abs fb u64 builtin_intl_fmt.hydro 4632 2 2 0 8 7
 // @hydro-local _u128_from_f64_abs abs_b u64 builtin_intl_fmt.hydro 4633 2 2 0 8 6
-// @hydro-local _u128_from_f64_abs exp i32 builtin_intl_fmt.hydro 4635 0 0 8 4 2
-// @hydro-local _u128_from_f64_abs mant u64 builtin_intl_fmt.hydro 4637 2 2 0 8 6
-// @hydro-local _u128_from_f64_abs shift i32 builtin_intl_fmt.hydro 4638 0 0 16 4 2
-// @hydro-local _u128_from_f64_abs s u64 builtin_intl_fmt.hydro 4642 2 1 0 8 6
+// @hydro-local _u128_from_f64_abs exp i32 builtin_intl_fmt.hydro 4635 1 0 0 4 6
+// @hydro-local _u128_from_f64_abs mant u64 builtin_intl_fmt.hydro 4637 2 1 0 8 6
+// @hydro-local _u128_from_f64_abs shift i32 builtin_intl_fmt.hydro 4638 2 2 0 4 6
+// @hydro-local _u128_from_f64_abs s u64 builtin_intl_fmt.hydro 4642 1 0 0 8 6
 // @loc builtin_intl_fmt.hydro:4632
 align 4
 _u128_from_f64_abs:
@@ -35820,8 +35637,8 @@ _u128_from_f64_abs:
 		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
-		let r_s6 @ abi.arg1, r_s7 @ abi.arg2
-		frame locals(e0: u64, l2: u64, l4: u64), align 16
+		let r_s0 @ abi.s0, r_s6 @ abi.arg1, r_s7 @ abi.arg2
+		frame save abi.s0, locals(e0: u64), align 16
 			r_s7 := a0
 			// @loc builtin_intl_fmt.hydro:4633
 			t0 := r_s7
@@ -35844,9 +35661,9 @@ _u128_from_f64_abs:
 			t0 = sext32(t0)
 			t0 -= 1023
 			t0 = sext32(t0)
-			mem64[stack + frame.l2] = t0
+			r_s0 := t0
 			// @loc builtin_intl_fmt.hydro:4636
-			if t0 <s 0 then
+			if r_s0 <s 0 then
 				t0 = 0
 				mem64[stack + frame.e0] = t0
 				t0 = 0
@@ -35860,22 +35677,22 @@ _u128_from_f64_abs:
 			t0 &= t1
 			movi @t1, 4503599627370496
 			t0 |= t1
-			r_s7 := t0
+			r_s6 := t0
 			// @loc builtin_intl_fmt.hydro:4638
-			t0 = mem64[stack + frame.l2]
+			t0 := r_s0
 			t0 -= 52
 			t0 = sext32(t0)
-			mem64[stack + frame.l4] = t0
+			r_s7 := t0
 			// @loc builtin_intl_fmt.hydro:4639
-			if t0 <=s 0 then
+			if r_s7 <=s 0 then
 				// @loc builtin_intl_fmt.hydro:4640
 				t0 = 0
 				mem64[stack + frame.e0] = t0
-				t0 = mem64[stack + frame.l4]
+				t0 := r_s7
 				t0 = -t0
 				t0 = sext32(t0)
 				t1 := t0
-				t0 := r_s7
+				t0 := r_s6
 				if_arch x86
 					mov rcx, @t1
 					shr @t0, cl
@@ -35886,16 +35703,15 @@ _u128_from_f64_abs:
 				r0 = mem64[stack + frame.e0]
 			else
 				// @loc builtin_intl_fmt.hydro:4641
-				t0 = mem64[stack + frame.l4]
-				if t0 <s 64 then
+				if r_s7 <s 64 then
 					// @loc builtin_intl_fmt.hydro:4642
-					t0 = mem64[stack + frame.l4]
-					r_s6 := t0
+					t0 := r_s7
+					r_s0 := t0
 					// @loc builtin_intl_fmt.hydro:4643
 					t0 = 64
-					t0 -= r_s6
+					t0 -= r_s0
 					t1 := t0
-					t0 := r_s7
+					t0 := r_s6
 					if_arch x86
 						mov rcx, @t1
 						shr @t0, cl
@@ -35903,8 +35719,8 @@ _u128_from_f64_abs:
 						lsrv @t0, @t0, @t1
 					end
 					mem64[stack + frame.e0] = t0
-					t0 := r_s7
-					t1 := r_s6
+					t0 := r_s6
+					t1 := r_s0
 					if_arch x86
 						mov rcx, @t1
 						shl @t0, cl
@@ -35915,11 +35731,11 @@ _u128_from_f64_abs:
 					r0 = mem64[stack + frame.e0]
 				else
 					// @loc builtin_intl_fmt.hydro:4645
-					t0 = mem64[stack + frame.l4]
+					t0 := r_s7
 					t0 -= 64
 					t0 = sext32(t0)
 					t1 := t0
-					t0 := r_s7
+					t0 := r_s6
 					if_arch x86
 						mov rcx, @t1
 						shl @t0, cl
@@ -36134,7 +35950,6 @@ _dur_str_to_ascii:
 					if r_s7 <u 128 then
 						// @loc builtin_intl_fmt.hydro:4684
 						t0 := r_s7
-						t0 = zext8(t0)
 						mem8[r_s6 + r_s8] = t0
 					else
 						// @loc builtin_intl_fmt.hydro:4686
@@ -36185,12 +36000,12 @@ _dur_str_to_ascii:
 // @hydro-local _parse_iso_dur_str frac_ns u64 builtin_intl_fmt.hydro 4739 1 3 0 8 6
 // @hydro-local _parse_iso_dur_str dcnt u32 builtin_intl_fmt.hydro 4743 1 4 0 4 6
 // @hydro-local _parse_iso_dur_str mul u64 builtin_intl_fmt.hydro 4744 0 0 104 8 2
-// @hydro-local _parse_iso_dur_str des u8 builtin_intl_fmt.hydro 4756 1 4 0 1 6
-// @hydro-local _parse_iso_dur_str idx i32 builtin_intl_fmt.hydro 4759 0 0 112 4 2
-// @hydro-local _parse_iso_dur_str idx i32 builtin_intl_fmt.hydro 4769 0 0 120 4 2
-// @hydro-local _parse_iso_dur_str total_ns u64 builtin_intl_fmt.hydro 4779 1 4 0 8 6
-// @hydro-local _parse_iso_dur_str r1 u64 builtin_intl_fmt.hydro 4781 1 4 0 8 6
-// @hydro-local _parse_iso_dur_str r2 u64 builtin_intl_fmt.hydro 4783 1 4 0 8 6
+// @hydro-local _parse_iso_dur_str des u8 builtin_intl_fmt.hydro 4756 0 0 112 1 2
+// @hydro-local _parse_iso_dur_str idx i32 builtin_intl_fmt.hydro 4759 1 4 0 4 6
+// @hydro-local _parse_iso_dur_str idx i32 builtin_intl_fmt.hydro 4769 1 4 0 4 6
+// @hydro-local _parse_iso_dur_str total_ns u64 builtin_intl_fmt.hydro 4779 0 0 120 8 2
+// @hydro-local _parse_iso_dur_str r1 u64 builtin_intl_fmt.hydro 4781 0 0 128 8 2
+// @hydro-local _parse_iso_dur_str r2 u64 builtin_intl_fmt.hydro 4783 0 0 136 8 2
 // @hydro-local _parse_iso_dur_str total_ns u64 builtin_intl_fmt.hydro 4788 1 4 0 8 6
 // @hydro-local _parse_iso_dur_str r2 u64 builtin_intl_fmt.hydro 4790 1 4 0 8 6
 // @hydro-local _parse_iso_dur_str i u64 builtin_intl_fmt.hydro 4805 1 0 0 8 4
@@ -36202,7 +36017,7 @@ _parse_iso_dur_str:
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, l0: u64, l2: u64, l6: u64, l7: u64, l8: u64, l9: u64, l10: u64, l11: u64, l13: u64, l14: u64, l15: u64, l22: u64, l24: u64, l25: u64), align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, l0: u64, l2: u64, l6: u64, l7: u64, l8: u64, l9: u64, l10: u64, l11: u64, l13: u64, l14: u64, l15: u64, l22: u64, l23: u64, l26: u64, l27: u64, l28: u64), align 16
 			mem64[stack + frame.l0] = a0
 			r_s1 := a1
 			t0:32 := a2:32
@@ -36565,7 +36380,7 @@ _parse_iso_dur_str:
 			.L1042:
 			t0 = mem64[stack + frame.e0]
 			.L1041:
-			r_s4 := t0
+			mem64[stack + frame.l23] = t0
 			// @loc builtin_intl_fmt.hydro:4757
 			r_s0:32 += 1
 			// @loc builtin_intl_fmt.hydro:4758
@@ -36574,27 +36389,26 @@ _parse_iso_dur_str:
 				goto .L1043
 			end
 			// @loc builtin_intl_fmt.hydro:4759
-			movi @t0, 18446744073709551615
-			mem64[stack + frame.l24] = t0
+			movi @r_s4, 18446744073709551615
 			// @loc builtin_intl_fmt.hydro:4760
-			if r_s4 == 121 then
-				t0 = 0
-				mem64[stack + frame.l24] = t0
+			t0 = mem64[stack + frame.l23]
+			if t0 == 121 then
+				r_s4 = 0
 			else
 				// @loc builtin_intl_fmt.hydro:4761
-				if r_s4 == 109 then
-					t0 = 1
-					mem64[stack + frame.l24] = t0
+				t0 = mem64[stack + frame.l23]
+				if t0 == 109 then
+					r_s4 = 1
 				else
 					// @loc builtin_intl_fmt.hydro:4762
-					if r_s4 == 119 then
-						t0 = 2
-						mem64[stack + frame.l24] = t0
+					t0 = mem64[stack + frame.l23]
+					if t0 == 119 then
+						r_s4 = 2
 					else
 						// @loc builtin_intl_fmt.hydro:4763
-						if r_s4 == 100 then
-							t0 = 3
-							mem64[stack + frame.l24] = t0
+						t0 = mem64[stack + frame.l23]
+						if t0 == 100 then
+							r_s4 = 3
 						else
 							// @loc builtin_intl_fmt.hydro:4764
 							r0 = 0
@@ -36604,39 +36418,37 @@ _parse_iso_dur_str:
 				end
 			end
 			// @loc builtin_intl_fmt.hydro:4765
-			t0 = mem64[stack + frame.l24]
-			t1 = mem64[stack + frame.l9]
-			if t0 <=s t1 then
+			t0 = mem64[stack + frame.l9]
+			if r_s4 <=s t0 then
 				r0 = 0
 				goto .L1016
 			end
 			// @loc builtin_intl_fmt.hydro:4766
-			t0 = mem64[stack + frame.l24]
+			t0 := r_s4
 			mem64[stack + frame.l9] = t0
 			// @loc builtin_intl_fmt.hydro:4767
-			t0 = mem64[stack + frame.l24]
+			t0 := r_s4
 			t1 := t0
 			t0 = mem64[stack + frame.l15]
 			mem64[r_s2 + t1 * 8] = t0
 			goto .L1044
 			.L1043:
 			// @loc builtin_intl_fmt.hydro:4769
-			movi @t0, 18446744073709551615
-			mem64[stack + frame.l25] = t0
+			movi @r_s4, 18446744073709551615
 			// @loc builtin_intl_fmt.hydro:4770
-			if r_s4 == 104 then
-				t0 = 0
-				mem64[stack + frame.l25] = t0
+			t0 = mem64[stack + frame.l23]
+			if t0 == 104 then
+				r_s4 = 0
 			else
 				// @loc builtin_intl_fmt.hydro:4771
-				if r_s4 == 109 then
-					t0 = 1
-					mem64[stack + frame.l25] = t0
+				t0 = mem64[stack + frame.l23]
+				if t0 == 109 then
+					r_s4 = 1
 				else
 					// @loc builtin_intl_fmt.hydro:4772
-					if r_s4 == 115 then
-						t0 = 2
-						mem64[stack + frame.l25] = t0
+					t0 = mem64[stack + frame.l23]
+					if t0 == 115 then
+						r_s4 = 2
 					else
 						// @loc builtin_intl_fmt.hydro:4773
 						r0 = 0
@@ -36645,17 +36457,16 @@ _parse_iso_dur_str:
 				end
 			end
 			// @loc builtin_intl_fmt.hydro:4774
-			t0 = mem64[stack + frame.l25]
-			t1 = mem64[stack + frame.l10]
-			if t0 <=s t1 then
+			t0 = mem64[stack + frame.l10]
+			if r_s4 <=s t0 then
 				r0 = 0
 				goto .L1016
 			end
 			// @loc builtin_intl_fmt.hydro:4775
-			t0 = mem64[stack + frame.l25]
+			t0 := r_s4
 			mem64[stack + frame.l10] = t0
 			// @loc builtin_intl_fmt.hydro:4776
-			t0 = mem64[stack + frame.l25]
+			t0 := r_s4
 			t0 += 4
 			t0 = sext32(t0)
 			t1 := t0
@@ -36665,15 +36476,13 @@ _parse_iso_dur_str:
 			t0 = mem64[stack + frame.l11]
 			if t0 ~= 0 then
 				// @loc builtin_intl_fmt.hydro:4778
-				t0 = mem64[stack + frame.l25]
-				if t0 == 0 then
+				if r_s4 == 0 then
 					// @loc builtin_intl_fmt.hydro:4779
 					t0 := r_s3
 					t1 = 3600
 					t0 *= t1
-					r_s4 := t0
+					mem64[stack + frame.l26] = t0
 					// @loc builtin_intl_fmt.hydro:4780
-					t0 := r_s4
 					movi @t1, 2680765930094271743
 					if_arch x86
 						mov rax, @t1
@@ -36693,7 +36502,7 @@ _parse_iso_dur_str:
 					t0 := r0
 					mem64[r_s2 + 40] = t0
 					// @loc builtin_intl_fmt.hydro:4781
-					t0 := r_s4
+					t0 = mem64[stack + frame.l26]
 					movi @t1, 2680765930094271743
 					if_arch x86
 						mov rax, @t1
@@ -36710,9 +36519,8 @@ _parse_iso_dur_str:
 					movi @t1, 60000000000
 					r0 *= t1
 					t0 -= r0
-					r_s4 := t0
+					mem64[stack + frame.l27] = t0
 					// @loc builtin_intl_fmt.hydro:4782
-					t0 := r_s4
 					movi @t1, 1360296554856532783
 					if_arch x86
 						mov rax, @t1
@@ -36732,7 +36540,7 @@ _parse_iso_dur_str:
 					t0 := r0
 					mem64[r_s2 + 48] = t0
 					// @loc builtin_intl_fmt.hydro:4783
-					t0 := r_s4
+					t0 = mem64[stack + frame.l27]
 					movi @t1, 1360296554856532783
 					if_arch x86
 						mov rax, @t1
@@ -36749,9 +36557,8 @@ _parse_iso_dur_str:
 					movi @t1, 1000000000
 					r0 *= t1
 					t0 -= r0
-					r_s4 := t0
+					mem64[stack + frame.l28] = t0
 					// @loc builtin_intl_fmt.hydro:4784
-					t0 := r_s4
 					movi @t1, 896069040124515180
 					if_arch x86
 						mov rax, @t1
@@ -36771,7 +36578,7 @@ _parse_iso_dur_str:
 					t0 := r0
 					mem64[r_s2 + 56] = t0
 					// @loc builtin_intl_fmt.hydro:4785
-					t0 := r_s4
+					t0 = mem64[stack + frame.l28]
 					movi @t1, 442721857769029239
 					if_arch x86
 						mov rax, @t1
@@ -36807,7 +36614,7 @@ _parse_iso_dur_str:
 					t0 := r0
 					mem64[r_s2 + 64] = t0
 					// @loc builtin_intl_fmt.hydro:4786
-					t0 := r_s4
+					t0 = mem64[stack + frame.l28]
 					movi @t1, 442721857769029239
 					if_arch x86
 						mov rax, @t1
@@ -36830,8 +36637,7 @@ _parse_iso_dur_str:
 					mem64[r_s2 + 72] = t0
 				else
 					// @loc builtin_intl_fmt.hydro:4787
-					t0 = mem64[stack + frame.l25]
-					if t0 == 1 then
+					if r_s4 == 1 then
 						// @loc builtin_intl_fmt.hydro:4788
 						t0 := r_s3
 						t1 = 60
@@ -37089,7 +36895,7 @@ _parse_iso_dur_str:
 // @hydro-local _read_duration_record fvals *u64 builtin_intl_fmt.hydro 4814 0 0 40 8 3
 // @hydro-local _read_duration_record mark u32 builtin_intl_fmt.hydro 4815 1 2 0 4 6
 // @hydro-local _read_duration_record s *core.JsString builtin_intl_fmt.hydro 4823 1 1 0 8 6
-// @hydro-local _read_duration_record sbuf [256]u8 builtin_intl_fmt.hydro 4824 0 0 200 256 2
+// @hydro-local _read_duration_record sbuf [256]u8 builtin_intl_fmt.hydro 4824 0 0 184 256 2
 // @hydro-local _read_duration_record slen u32 builtin_intl_fmt.hydro 4825 1 1 0 4 6
 // @hydro-local _read_duration_record sok bool builtin_intl_fmt.hydro 4825 1 3 0 1 6
 // @hydro-local _read_duration_record lim_2p32 u64 builtin_intl_fmt.hydro 4831 0 0 48 8 2
@@ -37098,44 +36904,44 @@ _parse_iso_dur_str:
 // @hydro-local _read_duration_record fb u64 builtin_intl_fmt.hydro 4834 0 0 56 8 2
 // @hydro-local _read_duration_record abs_b u64 builtin_intl_fmt.hydro 4835 0 0 64 8 2
 // @hydro-local _read_duration_record unit_lim u64 builtin_intl_fmt.hydro 4836 1 3 0 8 6
-// @hydro-local _read_duration_record iv i64 builtin_intl_fmt.hydro 4849 0 0 72 8 2
-// @hydro-local _read_duration_record t_hi u64 builtin_intl_fmt.hydro 4858 0 0 80 8 2
-// @hydro-local _read_duration_record t_lo u64 builtin_intl_fmt.hydro 4859 0 0 88 8 2
-// @hydro-local _read_duration_record mults [7]u64 builtin_intl_fmt.hydro 4860 0 0 456 56 2
+// @hydro-local _read_duration_record iv i64 builtin_intl_fmt.hydro 4849 1 3 0 8 6
+// @hydro-local _read_duration_record t_hi u64 builtin_intl_fmt.hydro 4858 0 0 72 8 2
+// @hydro-local _read_duration_record t_lo u64 builtin_intl_fmt.hydro 4859 0 0 80 8 2
+// @hydro-local _read_duration_record mults [7]u64 builtin_intl_fmt.hydro 4860 0 0 440 56 2
 // @hydro-local _read_duration_record k u64 builtin_intl_fmt.hydro 4868 1 1 0 8 4
 // @hydro-local _read_duration_record fb_u u64 builtin_intl_fmt.hydro 4869 1 3 0 8 6
 // @hydro-local _read_duration_record u_hi u64 builtin_intl_fmt.hydro 4871 1 3 0 8 6
 // @hydro-local _read_duration_record u_lo u64 builtin_intl_fmt.hydro 4871 1 4 0 8 6
-// @hydro-local _read_duration_record m_hi u64 builtin_intl_fmt.hydro 4873 0 0 96 8 2
-// @hydro-local _read_duration_record m_lo u64 builtin_intl_fmt.hydro 4873 0 0 104 8 2
+// @hydro-local _read_duration_record m_hi u64 builtin_intl_fmt.hydro 4873 0 0 88 8 2
+// @hydro-local _read_duration_record m_lo u64 builtin_intl_fmt.hydro 4873 0 0 96 8 2
 // @hydro-local _read_duration_record nt_hi u64 builtin_intl_fmt.hydro 4876 1 3 0 8 6
 // @hydro-local _read_duration_record nt_lo u64 builtin_intl_fmt.hydro 4876 1 4 0 8 6
-// @hydro-local _read_duration_record o *core.JsObject builtin_intl_fmt.hydro 4888 0 0 112 8 2
+// @hydro-local _read_duration_record o *core.JsObject builtin_intl_fmt.hydro 4888 0 0 104 8 2
 // @hydro-local _read_duration_record i u64 builtin_intl_fmt.hydro 4890 1 1 0 8 4
 // @hydro-local _read_duration_record fb u64 builtin_intl_fmt.hydro 4891 1 3 0 8 6
-// @hydro-local _read_duration_record any_defined bool builtin_intl_fmt.hydro 4898 0 0 120 1 2
-// @hydro-local _read_duration_record sign i32 builtin_intl_fmt.hydro 4899 0 0 128 4 2
-// @hydro-local _read_duration_record order [10]u32 builtin_intl_fmt.hydro 4901 0 0 512 40 2
+// @hydro-local _read_duration_record any_defined bool builtin_intl_fmt.hydro 4898 0 0 112 1 2
+// @hydro-local _read_duration_record sign i32 builtin_intl_fmt.hydro 4899 0 0 120 4 2
+// @hydro-local _read_duration_record order [10]u32 builtin_intl_fmt.hydro 4901 0 0 496 40 2
 // @hydro-local _read_duration_record i u64 builtin_intl_fmt.hydro 4913 1 1 0 8 4
-// @hydro-local _read_duration_record k u64 builtin_intl_fmt.hydro 4915 0 0 136 8 0
+// @hydro-local _read_duration_record k u64 builtin_intl_fmt.hydro 4915 0 0 128 8 0
 // @hydro-local _read_duration_record ui u32 builtin_intl_fmt.hydro 4916 1 1 0 4 6
 // @hydro-local _read_duration_record pv u64 builtin_intl_fmt.hydro 4917 1 3 0 8 6
 // @hydro-local _read_duration_record fb u64 builtin_intl_fmt.hydro 4921 1 4 0 8 6
 // @hydro-local _read_duration_record ok bool builtin_intl_fmt.hydro 4921 1 3 0 1 6
-// @hydro-local _read_duration_record abs_b u64 builtin_intl_fmt.hydro 4923 0 0 144 8 2
+// @hydro-local _read_duration_record abs_b u64 builtin_intl_fmt.hydro 4923 0 0 136 8 2
 // @hydro-local _read_duration_record lim_2p32 u64 builtin_intl_fmt.hydro 4935 1 3 0 8 6
-// @hydro-local _read_duration_record lim_2p53 u64 builtin_intl_fmt.hydro 4936 0 0 152 8 2
+// @hydro-local _read_duration_record lim_2p53 u64 builtin_intl_fmt.hydro 4936 0 0 144 8 2
 // @hydro-local _read_duration_record unit_lim u64 builtin_intl_fmt.hydro 4937 1 3 0 8 6
-// @hydro-local _read_duration_record iv i64 builtin_intl_fmt.hydro 4968 0 0 160 8 2
-// @hydro-local _read_duration_record t_hi u64 builtin_intl_fmt.hydro 4987 0 0 168 8 2
-// @hydro-local _read_duration_record t_lo u64 builtin_intl_fmt.hydro 4988 0 0 176 8 2
-// @hydro-local _read_duration_record mults [7]u64 builtin_intl_fmt.hydro 4989 0 0 552 56 2
+// @hydro-local _read_duration_record iv i64 builtin_intl_fmt.hydro 4968 1 3 0 8 6
+// @hydro-local _read_duration_record t_hi u64 builtin_intl_fmt.hydro 4987 0 0 152 8 2
+// @hydro-local _read_duration_record t_lo u64 builtin_intl_fmt.hydro 4988 0 0 160 8 2
+// @hydro-local _read_duration_record mults [7]u64 builtin_intl_fmt.hydro 4989 0 0 536 56 2
 // @hydro-local _read_duration_record k u64 builtin_intl_fmt.hydro 4997 1 1 0 8 4
 // @hydro-local _read_duration_record fb_u u64 builtin_intl_fmt.hydro 4998 1 3 0 8 6
 // @hydro-local _read_duration_record u_hi u64 builtin_intl_fmt.hydro 5000 1 3 0 8 6
 // @hydro-local _read_duration_record u_lo u64 builtin_intl_fmt.hydro 5000 1 4 0 8 6
-// @hydro-local _read_duration_record m_hi u64 builtin_intl_fmt.hydro 5002 0 0 184 8 2
-// @hydro-local _read_duration_record m_lo u64 builtin_intl_fmt.hydro 5002 0 0 192 8 2
+// @hydro-local _read_duration_record m_hi u64 builtin_intl_fmt.hydro 5002 0 0 168 8 2
+// @hydro-local _read_duration_record m_lo u64 builtin_intl_fmt.hydro 5002 0 0 176 8 2
 // @hydro-local _read_duration_record nt_hi u64 builtin_intl_fmt.hydro 5005 1 3 0 8 6
 // @hydro-local _read_duration_record nt_lo u64 builtin_intl_fmt.hydro 5005 1 4 0 8 6
 // @loc builtin_intl_fmt.hydro:4814
@@ -37146,7 +36952,7 @@ _read_duration_record:
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, e2: u64, l1: u64, l2: u64, l3: u64, l9: u64, l12: u64, l13: u64, l15: u64, l16: u64, l17: u64, l23: u64, l24: u64, l27: u64, l30: u64, l31: u64, l34: u64, l39: u64, l41: u64, l43: u64, l44: u64, l45: u64, l51: u64, l52: u64, l6: u8[256], l18: u8[56], l32: u8[40], l46: u8[56]), align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, e2: u64, l1: u64, l2: u64, l3: u64, l9: u64, l12: u64, l13: u64, l16: u64, l17: u64, l23: u64, l24: u64, l27: u64, l30: u64, l31: u64, l34: u64, l39: u64, l41: u64, l44: u64, l45: u64, l51: u64, l52: u64, l6: u8[256], l18: u8[56], l32: u8[40], l46: u8[56]), align 16
 			r_s0 := a0
 			mem64[stack + frame.l1] = a1
 			mem64[stack + frame.l2] = a2
@@ -37361,8 +37167,7 @@ _read_duration_record:
 			goto .L1049
 			.L1057:
 			// @loc builtin_intl_fmt.hydro:4849
-			t0 = 0
-			mem64[stack + frame.l15] = t0
+			r_s3 = 0
 			// @loc builtin_intl_fmt.hydro:4850
 			a0 = mem64[stack + frame.l13]
 			a1 := r_s4
@@ -37373,22 +37178,20 @@ _read_duration_record:
 				a0 = mem64[stack + frame.l12]
 				invoke rt.f64_to_i64
 				t0 := r0
-				mem64[stack + frame.l15] = t0
+				r_s3 := t0
 			else
 				// @loc builtin_intl_fmt.hydro:4853
 				t0 = mem64[stack + frame.l12]
 				t0 >>= 63
 				t0 &= 1
 				if t0 ~= 0 then
-					movi @t0, 18437736874454810625
-					mem64[stack + frame.l15] = t0
+					movi @r_s3, 18437736874454810625
 				else
-					movi @t0, 9007199254740991
-					mem64[stack + frame.l15] = t0
+					movi @r_s3, 9007199254740991
 				end
 			end
 			// @loc builtin_intl_fmt.hydro:4855
-			t0 = mem64[stack + frame.l15]
+			t0 := r_s3
 			t1 = mem64[stack + frame.l2]
 			mem64[t1 + r_s1 * 8] = t0
 			.L1055:
@@ -38007,8 +37810,7 @@ _read_duration_record:
 					end
 				end
 				// @loc builtin_intl_fmt.hydro:4968
-				t0 = 0
-				mem64[stack + frame.l43] = t0
+				r_s3 = 0
 				// @loc builtin_intl_fmt.hydro:4969
 				t0 = mem64[stack + frame.l39]
 				mem64[stack + frame.e0] = t0
@@ -38024,18 +37826,16 @@ _read_duration_record:
 					a0 := r_s4
 					invoke rt.f64_to_i64
 					t0 := r0
-					mem64[stack + frame.l43] = t0
+					r_s3 := t0
 				else
 					// @loc builtin_intl_fmt.hydro:4973
 					t0 := r_s4
 					t0 >>= 63
 					t0 &= 1
 					if t0 ~= 0 then
-						movi @t0, 18437736874454810625
-						mem64[stack + frame.l43] = t0
+						movi @r_s3, 18437736874454810625
 					else
-						movi @t0, 9007199254740991
-						mem64[stack + frame.l43] = t0
+						movi @r_s3, 9007199254740991
 					end
 				end
 				// @loc builtin_intl_fmt.hydro:4975
@@ -38044,7 +37844,7 @@ _read_duration_record:
 				t1 = mem64[stack + frame.l2]
 				t0 += t1
 				t1 := t0
-				t0 = mem64[stack + frame.l43]
+				t0 := r_s3
 				mem64[t1] = t0
 				// @loc builtin_intl_fmt.hydro:4976
 				t0 := r_s1
@@ -38578,32 +38378,32 @@ _durf_push_list_sep:
 // @hydro-local _durf_fold_sec_sub nf *core.JsObject builtin_intl_fmt.hydro 5052 1 2 0 8 7
 // @hydro-local _durf_fold_sec_sub fvals *u64 builtin_intl_fmt.hydro 5052 1 0 0 8 7
 // @hydro-local _durf_fold_sec_sub av i64 builtin_intl_fmt.hydro 5052 0 0 8 8 3
-// @hydro-local _durf_fold_sec_sub d *DecNum builtin_intl_fmt.hydro 5052 1 4 0 8 7
-// @hydro-local _durf_fold_sec_sub ms_us *core.JsString builtin_intl_fmt.hydro 5053 0 0 16 8 2
-// @hydro-local _durf_fold_sec_sub r7_hi u64 builtin_intl_fmt.hydro 5055 0 0 24 8 2
-// @hydro-local _durf_fold_sec_sub r7_lo u64 builtin_intl_fmt.hydro 5055 0 0 32 8 2
-// @hydro-local _durf_fold_sec_sub s7_hi u64 builtin_intl_fmt.hydro 5056 0 0 40 8 2
-// @hydro-local _durf_fold_sec_sub s7_lo u64 builtin_intl_fmt.hydro 5056 0 0 48 8 2
-// @hydro-local _durf_fold_sec_sub r8_hi u64 builtin_intl_fmt.hydro 5057 0 0 56 8 2
-// @hydro-local _durf_fold_sec_sub r8_lo u64 builtin_intl_fmt.hydro 5057 0 0 64 8 2
-// @hydro-local _durf_fold_sec_sub s8_hi u64 builtin_intl_fmt.hydro 5058 0 0 72 8 2
-// @hydro-local _durf_fold_sec_sub s8_lo u64 builtin_intl_fmt.hydro 5058 0 0 80 8 2
+// @hydro-local _durf_fold_sec_sub d *DecNum builtin_intl_fmt.hydro 5052 0 0 16 8 3
+// @hydro-local _durf_fold_sec_sub ms_us *core.JsString builtin_intl_fmt.hydro 5053 1 4 0 8 6
+// @hydro-local _durf_fold_sec_sub r7_hi u64 builtin_intl_fmt.hydro 5055 1 4 0 8 6
+// @hydro-local _durf_fold_sec_sub r7_lo u64 builtin_intl_fmt.hydro 5055 0 0 24 8 2
+// @hydro-local _durf_fold_sec_sub s7_hi u64 builtin_intl_fmt.hydro 5056 1 4 0 8 6
+// @hydro-local _durf_fold_sec_sub s7_lo u64 builtin_intl_fmt.hydro 5056 0 0 32 8 2
+// @hydro-local _durf_fold_sec_sub r8_hi u64 builtin_intl_fmt.hydro 5057 0 0 40 8 2
+// @hydro-local _durf_fold_sec_sub r8_lo u64 builtin_intl_fmt.hydro 5057 0 0 48 8 2
+// @hydro-local _durf_fold_sec_sub s8_hi u64 builtin_intl_fmt.hydro 5058 0 0 56 8 2
+// @hydro-local _durf_fold_sec_sub s8_lo u64 builtin_intl_fmt.hydro 5058 0 0 64 8 2
 // @hydro-local _durf_fold_sec_sub s9_hi u64 builtin_intl_fmt.hydro 5059 1 0 0 8 6
-// @hydro-local _durf_fold_sec_sub s9_lo u64 builtin_intl_fmt.hydro 5059 0 0 88 8 2
-// @hydro-local _durf_fold_sec_sub a_hi u64 builtin_intl_fmt.hydro 5060 0 0 96 8 2
-// @hydro-local _durf_fold_sec_sub a_lo u64 builtin_intl_fmt.hydro 5060 0 0 104 8 2
+// @hydro-local _durf_fold_sec_sub s9_lo u64 builtin_intl_fmt.hydro 5059 0 0 72 8 2
+// @hydro-local _durf_fold_sec_sub a_hi u64 builtin_intl_fmt.hydro 5060 1 4 0 8 6
+// @hydro-local _durf_fold_sec_sub a_lo u64 builtin_intl_fmt.hydro 5060 0 0 80 8 2
 // @hydro-local _durf_fold_sec_sub sub_hi u64 builtin_intl_fmt.hydro 5061 1 0 0 8 6
-// @hydro-local _durf_fold_sec_sub sub_lo u64 builtin_intl_fmt.hydro 5061 0 0 112 8 2
-// @hydro-local _durf_fold_sec_sub sub_nz bool builtin_intl_fmt.hydro 5062 0 0 120 1 2
+// @hydro-local _durf_fold_sec_sub sub_lo u64 builtin_intl_fmt.hydro 5061 0 0 88 8 2
+// @hydro-local _durf_fold_sec_sub sub_nz bool builtin_intl_fmt.hydro 5062 0 0 96 1 2
 // @hydro-local _durf_fold_sec_sub fd_v u64 builtin_intl_fmt.hydro 5063 1 3 0 8 6
-// @hydro-local _durf_fold_sec_sub fdig i32 builtin_intl_fmt.hydro 5064 0 0 128 4 2
-// @hydro-local _durf_fold_sec_sub neg u32 builtin_intl_fmt.hydro 5071 0 0 136 4 2
+// @hydro-local _durf_fold_sec_sub fdig i32 builtin_intl_fmt.hydro 5064 1 4 0 4 6
+// @hydro-local _durf_fold_sec_sub neg u32 builtin_intl_fmt.hydro 5071 0 0 104 4 2
 // @hydro-local _durf_fold_sec_sub carry_s u64 builtin_intl_fmt.hydro 5072 1 0 0 8 6
-// @hydro-local _durf_fold_sec_sub rem_ns u64 builtin_intl_fmt.hydro 5072 0 0 144 8 2
+// @hydro-local _durf_fold_sec_sub rem_ns u64 builtin_intl_fmt.hydro 5072 0 0 112 8 2
 // @hydro-local _durf_fold_sec_sub total_s u64 builtin_intl_fmt.hydro 5073 1 0 0 8 6
-// @hydro-local _durf_fold_sec_sub fbuf [64]u8 builtin_intl_fmt.hydro 5074 0 0 160 64 2
+// @hydro-local _durf_fold_sec_sub fbuf [64]u8 builtin_intl_fmt.hydro 5074 0 0 128 64 2
 // @hydro-local _durf_fold_sec_sub fl u32 builtin_intl_fmt.hydro 5075 1 0 0 4 6
-// @hydro-local _durf_fold_sec_sub _ bool builtin_intl_fmt.hydro 5080 0 0 152 1 2
+// @hydro-local _durf_fold_sec_sub _ bool builtin_intl_fmt.hydro 5080 0 0 120 1 2
 // @hydro-local _durf_fold_sec_sub fv u64 builtin_intl_fmt.hydro 5083 1 0 0 8 6
 // @loc builtin_intl_fmt.hydro:5052
 align 4
@@ -38623,10 +38423,10 @@ _durf_fold_sec_sub:
 			mov @t0, x4
 			mov @t1, x5
 		end
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, l4: u64, l6: u64, l7: u64, l8: u64, l9: u64, l10: u64, l11: u64, l12: u64, l13: u64, l14: u64, l16: u64, l17: u64, l18: u64, l20: u64, l21: u64, l23: u64, l24: u64, l26: u64, l30: u64, l28: u8[64]), outargs 48, align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, l4: u64, l5: u64, l8: u64, l10: u64, l11: u64, l12: u64, l13: u64, l14: u64, l16: u64, l18: u64, l20: u64, l21: u64, l24: u64, l26: u64, l30: u64, l28: u8[64]), outargs 48, align 16
 			mem64[stack + frame.l4] = t0
 			t0 := t1
-			r_s4 := t0
+			mem64[stack + frame.l5] = t0
 			r_s1 := a0
 			r_s3 := a1
 			r_s2 := a2
@@ -38638,9 +38438,9 @@ _durf_fold_sec_sub:
 			t0 := r0
 			movi @t1, 281474976710655
 			t0 &= t1
-			mem64[stack + frame.l6] = t0
+			r_s4 := t0
 			// @loc builtin_intl_fmt.hydro:5054
-			a0 := t0
+			a0 := r_s4
 			addr @t0, _hstr_30517
 			a1 := t0
 			invoke _str_eq_cstr
@@ -38654,14 +38454,14 @@ _durf_fold_sec_sub:
 			t0 = mem64[r_s0 + 56]
 			a0 := t0
 			invoke _u128_from_f64_abs
-			mem64[stack + frame.l7] = r0
+			r_s4 := r0
 			mem64[stack + frame.l8] = r1
 			// @loc builtin_intl_fmt.hydro:5056
-			a0 = mem64[stack + frame.l7]
+			a0 := r_s4
 			a1 = mem64[stack + frame.l8]
 			movi @a2, 1000000
 			invoke _u128_mul_u64
-			mem64[stack + frame.l9] = r0
+			r_s4 := r0
 			mem64[stack + frame.l10] = r1
 			// @loc builtin_intl_fmt.hydro:5057
 			t0 = mem64[r_s0 + 64]
@@ -38683,15 +38483,15 @@ _durf_fold_sec_sub:
 			r_s0 := r0
 			mem64[stack + frame.l16] = r1
 			// @loc builtin_intl_fmt.hydro:5060
-			a0 = mem64[stack + frame.l9]
+			a0 := r_s4
 			a1 = mem64[stack + frame.l10]
 			a2 = mem64[stack + frame.l13]
 			a3 = mem64[stack + frame.l14]
 			invoke _u128_add
-			mem64[stack + frame.l17] = r0
+			r_s4 := r0
 			mem64[stack + frame.l18] = r1
 			// @loc builtin_intl_fmt.hydro:5061
-			a0 = mem64[stack + frame.l17]
+			a0 := r_s4
 			a1 = mem64[stack + frame.l18]
 			a2 := r_s0
 			a3 = mem64[stack + frame.l16]
@@ -38731,27 +38531,24 @@ _durf_fold_sec_sub:
 			t0 := r0
 			r_s3 := t0
 			// @loc builtin_intl_fmt.hydro:5064
-			t0 = 0
-			mem64[stack + frame.l23] = t0
+			r_s4 = 0
 			// @loc builtin_intl_fmt.hydro:5065
 			movi @t0, 18444773748872577024
 			if r_s3 ~= t0 then
 				// @loc builtin_intl_fmt.hydro:5066
 				t0:32 := r_s3:32
 				t0 = sext32(t0)
-				mem64[stack + frame.l23] = t0
+				r_s4 := t0
 			else
 				// @loc builtin_intl_fmt.hydro:5067
 				t0 = mem64[stack + frame.l21]
 				if t0 ~= 0 then
 					// @loc builtin_intl_fmt.hydro:5068
-					t0 = 9
-					mem64[stack + frame.l23] = t0
+					r_s4 = 9
 				end
 			end
 			// @loc builtin_intl_fmt.hydro:5070
-			t0 = mem64[stack + frame.l23]
-			if t0 >s 0 then
+			if r_s4 >s 0 then
 				goto .L1098
 			end
 			t0 = mem64[stack + frame.l21]
@@ -38760,7 +38557,8 @@ _durf_fold_sec_sub:
 			end
 			.L1098:
 			// @loc builtin_intl_fmt.hydro:5071
-			t0 = mem32[r_s4]
+			t0 = mem64[stack + frame.l5]
+			t0 = mem32[t0]
 			mem64[stack + frame.l24] = t0
 			// @loc builtin_intl_fmt.hydro:5072
 			a0 := r_s0
@@ -38849,19 +38647,20 @@ _durf_fold_sec_sub:
 			t0 += t1
 			a0 := t0
 			a1 := r_s0
-			a2 := r_s4
+			a2 = mem64[stack + frame.l5]
 			invoke _dec_parse_str_bytes
 			t0 := r0
 			mem64[stack + frame.l30] = t0
 			// @loc builtin_intl_fmt.hydro:5081
+			t0 = mem64[stack + frame.l5]
+			t1 := t0
 			t0 = mem64[stack + frame.l24]
-			mem32[r_s4] = t0
+			mem32[t1] = t0
 			// @loc builtin_intl_fmt.hydro:5082
 			movi @t0, 18444773748872577024
 			if r_s3 ~= t0 then
 				// @loc builtin_intl_fmt.hydro:5083
-				t0 = mem64[stack + frame.l23]
-				t0:32 := t0:32
+				t0:32 := r_s4:32
 				movi @t1, 18445055223849287680
 				t0 |= t1
 				r_s0 := t0
@@ -38900,22 +38699,22 @@ _durf_fold_sec_sub:
 // @hydro-local _durf_fold_ms_us_sub vm *core.VmState builtin_intl_fmt.hydro 5093 1 1 0 8 7
 // @hydro-local _durf_fold_ms_us_sub dur *core.JsObject builtin_intl_fmt.hydro 5093 0 0 8 8 3
 // @hydro-local _durf_fold_ms_us_sub nf *core.JsObject builtin_intl_fmt.hydro 5093 1 2 0 8 7
-// @hydro-local _durf_fold_ms_us_sub vals *i64 builtin_intl_fmt.hydro 5093 1 0 0 8 7
-// @hydro-local _durf_fold_ms_us_sub ui u32 builtin_intl_fmt.hydro 5093 1 3 0 4 7
-// @hydro-local _durf_fold_ms_us_sub d *DecNum builtin_intl_fmt.hydro 5093 1 4 0 8 7
-// @hydro-local _durf_fold_ms_us_sub next_st *core.JsString builtin_intl_fmt.hydro 5094 0 0 16 8 2
-// @hydro-local _durf_fold_ms_us_sub av i64 builtin_intl_fmt.hydro 5096 0 0 24 8 2
-// @hydro-local _durf_fold_ms_us_sub sub_ns i64 builtin_intl_fmt.hydro 5098 0 0 32 8 2
-// @hydro-local _durf_fold_ms_us_sub divisor i64 builtin_intl_fmt.hydro 5099 0 0 40 8 2
-// @hydro-local _durf_fold_ms_us_sub pad u32 builtin_intl_fmt.hydro 5100 0 0 48 4 2
+// @hydro-local _durf_fold_ms_us_sub vals *i64 builtin_intl_fmt.hydro 5093 1 3 0 8 7
+// @hydro-local _durf_fold_ms_us_sub ui u32 builtin_intl_fmt.hydro 5093 0 0 16 4 3
+// @hydro-local _durf_fold_ms_us_sub d *DecNum builtin_intl_fmt.hydro 5093 0 0 24 8 3
+// @hydro-local _durf_fold_ms_us_sub next_st *core.JsString builtin_intl_fmt.hydro 5094 1 0 0 8 6
+// @hydro-local _durf_fold_ms_us_sub av i64 builtin_intl_fmt.hydro 5096 1 4 0 8 6
+// @hydro-local _durf_fold_ms_us_sub sub_ns i64 builtin_intl_fmt.hydro 5098 1 0 0 8 6
+// @hydro-local _durf_fold_ms_us_sub divisor i64 builtin_intl_fmt.hydro 5099 0 0 32 8 2
+// @hydro-local _durf_fold_ms_us_sub pad u32 builtin_intl_fmt.hydro 5100 0 0 40 4 2
 // @hydro-local _durf_fold_ms_us_sub fd_v u64 builtin_intl_fmt.hydro 5109 1 3 0 8 6
-// @hydro-local _durf_fold_ms_us_sub neg u32 builtin_intl_fmt.hydro 5111 0 0 56 4 2
-// @hydro-local _durf_fold_ms_us_sub c i64 builtin_intl_fmt.hydro 5112 0 0 64 8 2
-// @hydro-local _durf_fold_ms_us_sub r i64 builtin_intl_fmt.hydro 5113 0 0 72 8 2
-// @hydro-local _durf_fold_ms_us_sub fbuf [64]u8 builtin_intl_fmt.hydro 5114 0 0 96 64 2
+// @hydro-local _durf_fold_ms_us_sub neg u32 builtin_intl_fmt.hydro 5111 0 0 48 4 2
+// @hydro-local _durf_fold_ms_us_sub c i64 builtin_intl_fmt.hydro 5112 0 0 56 8 2
+// @hydro-local _durf_fold_ms_us_sub r i64 builtin_intl_fmt.hydro 5113 0 0 64 8 2
+// @hydro-local _durf_fold_ms_us_sub fbuf [64]u8 builtin_intl_fmt.hydro 5114 0 0 80 64 2
 // @hydro-local _durf_fold_ms_us_sub fl u32 builtin_intl_fmt.hydro 5115 1 0 0 4 6
-// @hydro-local _durf_fold_ms_us_sub _ bool builtin_intl_fmt.hydro 5120 0 0 80 1 2
-// @hydro-local _durf_fold_ms_us_sub f i32 builtin_intl_fmt.hydro 5123 0 0 88 4 2
+// @hydro-local _durf_fold_ms_us_sub _ bool builtin_intl_fmt.hydro 5120 0 0 72 1 2
+// @hydro-local _durf_fold_ms_us_sub f i32 builtin_intl_fmt.hydro 5123 1 0 0 4 6
 // @hydro-local _durf_fold_ms_us_sub fv u64 builtin_intl_fmt.hydro 5124 1 0 0 8 6
 // @loc builtin_intl_fmt.hydro:5093
 align 4
@@ -38935,18 +38734,18 @@ _durf_fold_ms_us_sub:
 			mov @t0, x4
 			mov @t1, x5
 		end
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, l1: u64, l6: u64, l7: u64, l8: u64, l9: u64, l10: u64, l12: u64, l13: u64, l14: u64, l17: u64, l18: u64, l15: u8[64]), outargs 48, align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, l1: u64, l4: u64, l5: u64, l9: u64, l10: u64, l12: u64, l13: u64, l14: u64, l17: u64, l15: u8[64]), outargs 48, align 16
 			t0:32 := t0:32
-			r_s3 := t0
+			mem64[stack + frame.l4] = t0
 			t0 := t1
-			r_s4 := t0
+			mem64[stack + frame.l5] = t0
 			r_s1 := a0
 			mem64[stack + frame.l1] = a1
 			r_s2 := a2
-			r_s0 := a3
+			r_s3 := a3
 			// @loc builtin_intl_fmt.hydro:5094
 			a0 = mem64[stack + frame.l1]
-			t0 := r_s3
+			t0 = mem64[stack + frame.l4]
 			t0:32 += 3
 			t0:32 += 1
 			a1 := t0
@@ -38954,9 +38753,9 @@ _durf_fold_ms_us_sub:
 			t0 := r0
 			movi @t1, 281474976710655
 			t0 &= t1
-			mem64[stack + frame.l6] = t0
+			r_s0 := t0
 			// @loc builtin_intl_fmt.hydro:5095
-			a0 := t0
+			a0 := r_s0
 			addr @t0, _hstr_30787
 			a1 := t0
 			invoke _str_eq_cstr
@@ -38967,18 +38766,17 @@ _durf_fold_ms_us_sub:
 			goto .L1101
 			.L1102:
 			// @loc builtin_intl_fmt.hydro:5096
-			t0 := r_s3
-			t0 = mem64[r_s0 + t0 * 8]
-			mem64[stack + frame.l7] = t0
+			t0 = mem64[stack + frame.l4]
+			t0 = mem64[r_s3 + t0 * 8]
+			r_s4 := t0
 			// @loc builtin_intl_fmt.hydro:5097
-			if t0 <s 0 then
-				t0 = mem64[stack + frame.l7]
+			if r_s4 <s 0 then
+				t0 := r_s4
 				t0 = -t0
-				mem64[stack + frame.l7] = t0
+				r_s4 := t0
 			end
 			// @loc builtin_intl_fmt.hydro:5098
-			t0 = 0
-			mem64[stack + frame.l8] = t0
+			r_s0 = 0
 			// @loc builtin_intl_fmt.hydro:5099
 			t0 = 1000
 			mem64[stack + frame.l9] = t0
@@ -38986,14 +38784,15 @@ _durf_fold_ms_us_sub:
 			t0 = 3
 			mem64[stack + frame.l10] = t0
 			// @loc builtin_intl_fmt.hydro:5101
-			if r_s3 == 7 then
+			t0 = mem64[stack + frame.l4]
+			if t0 == 7 then
 				// @loc builtin_intl_fmt.hydro:5102
-				t0 = mem64[r_s0 + 64]
+				t0 = mem64[r_s3 + 64]
 				t1 = 1000
 				t0 *= t1
-				t1 = mem64[r_s0 + 72]
+				t1 = mem64[r_s3 + 72]
 				t0 += t1
-				mem64[stack + frame.l8] = t0
+				r_s0 := t0
 				// @loc builtin_intl_fmt.hydro:5103
 				movi @t0, 1000000
 				mem64[stack + frame.l9] = t0
@@ -39002,15 +38801,14 @@ _durf_fold_ms_us_sub:
 				mem64[stack + frame.l10] = t0
 			else
 				// @loc builtin_intl_fmt.hydro:5106
-				t0 = mem64[r_s0 + 72]
-				mem64[stack + frame.l8] = t0
+				t0 = mem64[r_s3 + 72]
+				r_s0 := t0
 			end
 			// @loc builtin_intl_fmt.hydro:5108
-			t0 = mem64[stack + frame.l8]
-			if t0 <s 0 then
-				t0 = mem64[stack + frame.l8]
+			if r_s0 <s 0 then
+				t0 := r_s0
 				t0 = -t0
-				mem64[stack + frame.l8] = t0
+				r_s0 := t0
 			end
 			// @loc builtin_intl_fmt.hydro:5109
 			a0 = mem64[stack + frame.l1]
@@ -39019,8 +38817,7 @@ _durf_fold_ms_us_sub:
 			t0 := r0
 			r_s3 := t0
 			// @loc builtin_intl_fmt.hydro:5110
-			t0 = mem64[stack + frame.l8]
-			if t0 ~= 0 then
+			if r_s0 ~= 0 then
 				goto .L1104
 			end
 			movi @t0, 18444773748872577024
@@ -39029,10 +38826,11 @@ _durf_fold_ms_us_sub:
 			end
 			.L1104:
 			// @loc builtin_intl_fmt.hydro:5111
-			t0 = mem32[r_s4]
+			t0 = mem64[stack + frame.l5]
+			t0 = mem32[t0]
 			mem64[stack + frame.l12] = t0
 			// @loc builtin_intl_fmt.hydro:5112
-			t0 = mem64[stack + frame.l8]
+			t0 := r_s0
 			t1 = mem64[stack + frame.l9]
 			if t1 == 0 then
 				t0 = 0
@@ -39054,7 +38852,7 @@ _durf_fold_ms_us_sub:
 			end
 			mem64[stack + frame.l13] = t0
 			// @loc builtin_intl_fmt.hydro:5113
-			t0 = mem64[stack + frame.l8]
+			t0 := r_s0
 			t1 = mem64[stack + frame.l9]
 			if t1 == 0 then
 				t0 = 0
@@ -39086,7 +38884,7 @@ _durf_fold_ms_us_sub:
 			a0 := t0
 			a1 = 0
 			a2 = 64
-			t0 = mem64[stack + frame.l7]
+			t0 := r_s4
 			t1 = mem64[stack + frame.l13]
 			t0 += t1
 			a3 := t0
@@ -39156,22 +38954,24 @@ _durf_fold_ms_us_sub:
 			t0 += t1
 			a0 := t0
 			a1 := r_s0
-			a2 := r_s4
+			a2 = mem64[stack + frame.l5]
 			invoke _dec_parse_str_bytes
 			t0 := r0
 			mem64[stack + frame.l17] = t0
 			// @loc builtin_intl_fmt.hydro:5121
+			t0 = mem64[stack + frame.l5]
+			t1 := t0
 			t0 = mem64[stack + frame.l12]
-			mem32[r_s4] = t0
+			mem32[t1] = t0
 			// @loc builtin_intl_fmt.hydro:5122
 			movi @t0, 18444773748872577024
 			if r_s3 ~= t0 then
 				// @loc builtin_intl_fmt.hydro:5123
 				t0:32 := r_s3:32
 				t0 = sext32(t0)
-				mem64[stack + frame.l18] = t0
+				r_s0 := t0
 				// @loc builtin_intl_fmt.hydro:5124
-				t0:32 := t0:32
+				t0:32 := r_s0:32
 				movi @t1, 18445055223849287680
 				t0 |= t1
 				r_s0 := t0
@@ -39214,9 +39014,9 @@ _durf_fold_ms_us_sub:
 // @hydro-local _durf_emit_unit st *DurfState builtin_intl_fmt.hydro 5134 1 2 0 8 7
 // @hydro-local _durf_emit_unit ui u32 builtin_intl_fmt.hydro 5134 1 3 0 4 7
 // @hydro-local _durf_emit_unit us *core.JsString builtin_intl_fmt.hydro 5134 0 0 40 8 3
-// @hydro-local _durf_emit_unit is_num_style bool builtin_intl_fmt.hydro 5134 1 4 0 1 7
+// @hydro-local _durf_emit_unit is_num_style bool builtin_intl_fmt.hydro 5134 0 0 48 1 3
 // @hydro-local _durf_emit_unit d DecNum builtin_intl_fmt.hydro 5135 0 0 80 144 2
-// @hydro-local _durf_emit_unit av i64 builtin_intl_fmt.hydro 5136 0 0 48 8 2
+// @hydro-local _durf_emit_unit av i64 builtin_intl_fmt.hydro 5136 1 4 0 8 6
 // @hydro-local _durf_emit_unit neg u32 builtin_intl_fmt.hydro 5138 0 0 56 4 2
 // @hydro-local _durf_emit_unit nbuf [32]u8 builtin_intl_fmt.hydro 5143 0 0 224 32 2
 // @hydro-local _durf_emit_unit nl u32 builtin_intl_fmt.hydro 5144 1 1 0 4 6
@@ -39238,8 +39038,8 @@ _durf_emit_unit:
 		elseif_arch aarch64
 			mov @t0, x4
 		end
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, e2: u64, e3: u64, e4: u64, l3: u64, l6: u64, l7: u64, l10: u64, l12: u64, l5: u8[144], l8: u8[32]), outargs 48, align 16
-			r_s4 := t0
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, e2: u64, e3: u64, e4: u64, l3: u64, l4: u64, l7: u64, l10: u64, l12: u64, l5: u8[144], l8: u8[32]), outargs 48, align 16
+			mem64[stack + frame.l4] = t0
 			r_s0 := a0
 			r_s2 := a1
 			r_s3:32 := a2:32
@@ -39253,12 +39053,12 @@ _durf_emit_unit:
 			t1 = mem64[stack + frame.e0]
 			t0 += t1
 			t0 = mem64[t0]
-			mem64[stack + frame.l6] = t0
+			r_s4 := t0
 			// @loc builtin_intl_fmt.hydro:5137
-			if t0 <s 0 then
-				t0 = mem64[stack + frame.l6]
+			if r_s4 <s 0 then
+				t0 := r_s4
 				t0 = -t0
-				mem64[stack + frame.l6] = t0
+				r_s4 := t0
 			end
 			// @loc builtin_intl_fmt.hydro:5138
 			t0 = 0
@@ -39289,7 +39089,7 @@ _durf_emit_unit:
 			a0 := t0
 			a1 = 0
 			a2 = 32
-			t0 = mem64[stack + frame.l6]
+			t0 := r_s4
 			a3 := t0
 			t0 = 1
 			if_abi win64_x64
@@ -39339,7 +39139,8 @@ _durf_emit_unit:
 			if t0 == 0 then
 				goto .L1113
 			end
-			if r_s4 == 0 then
+			t0 = mem64[stack + frame.l4]
+			if t0 == 0 then
 				goto .L1113
 			end
 			if r_s3 == 5 then
@@ -39376,7 +39177,8 @@ _durf_emit_unit:
 			movi @a3, 18445055223849287680
 			invoke bintl.intl_slot_set
 			// @loc builtin_intl_fmt.hydro:5154
-			if r_s4 ~= 0 then
+			t0 = mem64[stack + frame.l4]
+			if t0 ~= 0 then
 				// @loc builtin_intl_fmt.hydro:5155
 				a0 := r_s0
 				a1 := r_s1
@@ -39475,7 +39277,8 @@ _durf_emit_unit:
 				invoke bintl.intl_slot_set
 			end
 			// @loc builtin_intl_fmt.hydro:5165
-			if r_s4 ~= 0 then
+			t0 = mem64[stack + frame.l4]
+			if t0 ~= 0 then
 				// @loc builtin_intl_fmt.hydro:5166
 				t0 := r_s0
 				mem64[stack + frame.e0] = t0
@@ -39513,7 +39316,7 @@ _durf_emit_unit:
 					a2 := r_s1
 					t0 = mem64[r_s2 + 8]
 					a3 := t0
-					t0 = mem64[stack + frame.l6]
+					t0 := r_s4
 					if_abi win64_x64
 						mov [rsp + 32], @t0
 					elseif_arch x86_64
@@ -46142,31 +45945,33 @@ _hstr_35181:
 	byte "toLocaleTimeString", 0
 end
 // @hydro-provenance v1
-// @hydro-tool ver=0.1.0 commit=dev blake3=e704382df72e62efd6e573efeba5455a8dc8b244fb94ae854d05b5a91a1e6a95 target=portable
+// @hydro-tool ver=0.1.0 commit=dev blake3=3a58ef24e544f816dcc339a577226d3e2e6fd3e21d197f2b8363e88d816966e7 target=portable
 // @hydro-input kind=hydro path=builtin_intl_fmt.hydro ver=1.0.0 blake3=7dd80c49070d0be6ce01fae342608e39434c59a37910b1c17ac18719c0f20867
-// @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=2451eb3fc53ab55f729734a9a33fd50b942645341aacf5b63b038b20bcc0d334
-// @hydro-input kind=asm path=espresso/builtin_intl.asm ver=1.0.0 blake3=37bfff943eed1256fa2a72b304dc180c8e7fa3b8700753128c8b09d55b00b8aa
-// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=8dd11ec540f0b6d9c95329f24bd31f2ebecc14f6cd374495880a442773c9c17b
-// @hydro-input kind=asm path=espresso/date.asm ver=1.0.0 blake3=a538140bfc4e311be6fb8cb737aa1092499e317165b4f63aad91f2ba1810f959
+// @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=f15e73645ed64c28570c2b66b6cfa5e79ba35564466de23fd51c9e715b59ec1b
+// @hydro-input kind=asm path=espresso/builtin_intl.asm ver=1.0.0 blake3=0d1f32b2a1fe415aab6a9bd3038f3cdccadbe7fdb9ae5947dadea02dfdfbb63e
+// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=8ff56b4f3fa9fa2d09ba8ad08daf737de8baddc80b12e8ef7f51b454b983bf69
+// @hydro-input kind=asm path=espresso/date.asm ver=1.0.0 blake3=863ecb5a6118ea19d95743c19dd851f0365d18245f3c96855e818806f02faa3a
 // @hydro-input kind=asm path=espresso/intl_data.asm ver=1.0.0 blake3=17767925e15925c82defafca958657e2bc36b0bb91f6be9cef617c30f22e519b
-// @hydro-input kind=asm path=espresso/obj.asm ver=1.0.0 blake3=c27091972e400174fdfd684785758ddac8044fd2c293bbfd1c42f99a4a3e7746
-// @hydro-input kind=asm path=espresso/rt.asm ver=1.0.0 blake3=4cb2daf54910da1d82d51051be60308a6ecb4d26b35881802cbb6eb1b49e1abb
-// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=2c078d61c68f800ce76fb8281f83758b39e84e3b09439e66775f23feae4aeb0f
-// @hydro-input kind=asm path=espresso/temporal_cal.asm ver=1.0.0 blake3=10128870f732f05d99415df003a37e37216faffbf727a4eb6cb1093a0a39da95
-// @hydro-input kind=asm path=espresso/unorm.asm ver=1.0.0 blake3=db40cfad3826a4d5b634dddb0cc0a06ac4dfb397e3ab20e616923a6d555aa0ec
-// @hydro-input kind=asm path=std/arch/cpu.asm ver=1.0.0 blake3=e2f96b74f91092632d74929a7c6d37362a1155814cb44423aa49f5048cf792e6
+// @hydro-input kind=asm path=espresso/obj.asm ver=1.0.0 blake3=5f5ba8cda34f3db61bd0b3365b76e48cf4c9ade5dd8b7bca9f6e063951a42544
+// @hydro-input kind=asm path=espresso/rt.asm ver=1.0.0 blake3=691d24b4b5d4fde237258e71c6d78f69272a2b9c79c1d9018561f97dc9ecf671
+// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=c695d49fa510376d72ef20728eccd08aebffb3eced3522505bfa837ab89ab9cd
+// @hydro-input kind=asm path=espresso/temporal_cal.asm ver=1.0.0 blake3=185e286e458b1d6e51caa953bc38cd7140b5bfb03c540d7c27839dc1de2585f5
+// @hydro-input kind=asm path=std/arch/cpu.asm ver=1.0.0 blake3=711d68858fc723053fc0b9b9aebff073a81d779bde75819981264e9e84dc57d7
 // @hydro-input kind=asm path=std/arch/dispatch.asm ver=1.0.0 blake3=5e52c40841a74fa719575362e7a5bc8205b16be1238c0efce8a1d330a09fdf62
-// @hydro-input kind=asm path=std/fmt_float.asm ver=1.0.0 blake3=8042697b58ad273cf06625f996fb4850c51b6133685aad3e72cc2bad539e3488
+// @hydro-input kind=asm path=std/atomic.asm ver=1.0.0 blake3=32230b72f648b0296a7d48170198cae5680eb94bb2bbd0ad0035318f22ec920d
+// @hydro-input kind=asm path=std/fmt_float.asm ver=1.0.0 blake3=2b19f21796768dc2b4f7faadbc31bcbe71780c3447155610fc99af7378605c03
 // @hydro-input kind=asm path=std/hash/xxhash.asm ver=1.0.0 blake3=11f48fdc91dac6d193e7054631e299fb627aca1e9dfc3ec5518f49bb3ac1a315
-// @hydro-input kind=asm path=std/math/f16.asm ver=1.0.0 blake3=3af433b50f1538d2df2719412c423bdef0d0fbabe0fa62d6b10f7b9c65dff9b3
-// @hydro-input kind=asm path=std/math/f64_bits.asm ver=1.0.0 blake3=68906101a9837d13835a955c0d5c460b5a3500f70147502cb0dc6879bec129ad
-// @hydro-input kind=asm path=std/math/float64.asm ver=1.0.0 blake3=49fa3d7bd6488ed9df8b2ce6c99968c867ccd0e7420eacc17045f9cabb08ba54
-// @hydro-input kind=asm path=std/math/ops.asm ver=1.0.0 blake3=a7af4e5ce58a6841e5e280fe98bf36e92974640e0ea4351a04d789c5d5927a76
+// @hydro-input kind=asm path=std/math/f16.asm ver=1.0.0 blake3=8709c75fe6a8e271441973fd26ac43b20407763054160d80f60855f4736357c0
+// @hydro-input kind=asm path=std/math/f64_bits.asm ver=1.0.0 blake3=075415dd388caa00f0dc0f200b48f6faa99294a3422b8007877319cef464099d
+// @hydro-input kind=asm path=std/math/float64.asm ver=1.0.0 blake3=157362031564c263410e824d49d6a0f003ee96688811a618846200cf83c8debf
+// @hydro-input kind=asm path=std/math/ops.asm ver=1.0.0 blake3=c5f3d5144c95ba59fc6a3eb762d5285685be1c3f74f3e17108675a0b0ddd9b64
 // @hydro-input kind=asm path=std/mem.asm ver=1.0.0 blake3=fd1f6813a4ebc53f61a3d3b344443c6f9a4699fafd712cd1757ffbb641b735e3
-// @hydro-input kind=asm path=std/mem_simd.asm ver=1.0.0 blake3=5a82bf84b14c900aecec743e46b8a9cf58a0318cb3b6fdd513a0432d87a2f337
+// @hydro-input kind=asm path=std/mem_simd.asm ver=1.0.0 blake3=2106466fe1f81f4e590e7d8aef63834a4ce2239f931fb3f0ee6bd8d456ae5976
 // @hydro-input kind=asm path=std/regex.asm ver=1.0.0 blake3=bcfbbb23012f1802b65fa3a9d975bea9787c0b59ae1338b73d6e30eb6ac46fb5
 // @hydro-input kind=asm path=std/regex/compile.asm ver=1.0.0 blake3=eb613e62f11cd2051781dc0fd2807a5b610c04981a6cb8c988a3b7d1c8f6afb3
 // @hydro-input kind=asm path=std/regex/exec.asm ver=1.0.0 blake3=317e4d0684e1a86ed48adcd79cfbf625b57425a67ce48d2b0b687d80fb2337f3
 // @hydro-input kind=asm path=std/regex/types.asm ver=1.0.0 blake3=d6045fdf649b9569ea6f1241a94c81b5b508e318a9a3d6c3841afba7e558bf75
-// @hydro-input kind=asm path=std/scan.asm ver=1.0.0 blake3=d0f8a949371ca8801df1ef57c83b6909804bb6a20af8ff8fbd45a0f0cc568267
+// @hydro-input kind=asm path=std/scan.asm ver=1.0.0 blake3=d0e5036b765aad2a6d67d99221813a36ceb1e6c11c07b70ca31f8ef6f4810624
+// @hydro-input kind=asm path=std/unicode/case.asm ver=1.0.0 blake3=c3bba5998a804ce3385283613e73802507d24c703dedce2841d7e3a330a4c545
+// @hydro-input kind=asm path=std/unicode/norm.asm ver=1.0.0 blake3=9605617d7a2e03277a90645cc982b028e29e84e20c0b294682346379853e5e0d
 // @hydro-provenance-end

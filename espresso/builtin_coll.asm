@@ -868,8 +868,8 @@ _arg:
 // @hydro-local _add_method target *core.JsObject builtin_coll.hydro 153 1 1 0 8 7
 // @hydro-local _add_method name const*u8 builtin_coll.hydro 153 1 2 0 8 7
 // @hydro-local _add_method nid u32 builtin_coll.hydro 153 1 3 0 4 7
-// @hydro-local _add_method arity i32 builtin_coll.hydro 153 0 0 32 4 3
-// @hydro-local _add_method mark u32 builtin_coll.hydro 154 1 4 0 4 6
+// @hydro-local _add_method arity i32 builtin_coll.hydro 153 1 4 0 4 7
+// @hydro-local _add_method mark u32 builtin_coll.hydro 154 0 0 32 4 2
 // @hydro-local _add_method fn_o *core.JsObject builtin_coll.hydro 156 1 3 0 8 6
 // @loc builtin_coll.hydro:153
 align 4
@@ -886,9 +886,9 @@ _add_method:
 		elseif_arch aarch64
 			mov @t0, x4
 		end
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, e2: u64, e3: u64, l4: u64), outargs 48, align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, e2: u64, e3: u64, l5: u64), outargs 48, align 16
 			t0 = sext32(t0)
-			mem64[stack + frame.l4] = t0
+			r_s4 := t0
 			r_s0 := a0
 			r_s1 := a1
 			r_s2 := a2
@@ -897,7 +897,7 @@ _add_method:
 			a0 := r_s0
 			invoke core.gc_root_mark
 			t0:32 := r0:32
-			r_s4 := t0
+			mem64[stack + frame.l5] = t0
 			// @loc builtin_coll.hydro:155
 			a0 := r_s0
 			a1 := r_s1
@@ -906,7 +906,7 @@ _add_method:
 			a0 := r_s0
 			a1 := r_s3
 			a2 := r_s2
-			a3 = mem64[stack + frame.l4]
+			a3 := r_s4
 			t0 = 0
 			if_abi win64_x64
 				mov [rsp + 32], @t0
@@ -949,7 +949,7 @@ _add_method:
 			end
 			// @loc builtin_coll.hydro:160
 			a0 := r_s0
-			a1 := r_s4
+			a1 = mem64[stack + frame.l5]
 			invoke core.gc_root_restore
 			.L1:
 		end
@@ -3165,14 +3165,14 @@ _mapdata_find:
 // @hydro-local _mapdata_set h u32 builtin_coll.hydro 561 1 3 0 4 6
 // @hydro-local _mapdata_set v32 u32 builtin_coll.hydro 565 0 0 32 4 2
 // @hydro-local _mapdata_set hh u32 builtin_coll.hydro 569 0 0 40 4 2
-// @hydro-local _mapdata_set existing i32 builtin_coll.hydro 579 0 0 48 4 2
-// @hydro-local _mapdata_set idx u32 builtin_coll.hydro 588 0 0 56 4 2
-// @hydro-local _mapdata_set mask u64 builtin_coll.hydro 598 0 0 64 8 2
+// @hydro-local _mapdata_set existing i32 builtin_coll.hydro 579 1 1 0 4 6
+// @hydro-local _mapdata_set idx u32 builtin_coll.hydro 588 0 0 48 4 2
+// @hydro-local _mapdata_set mask u64 builtin_coll.hydro 598 0 0 56 8 2
 // @hydro-local _mapdata_set slot u64 builtin_coll.hydro 599 1 1 0 8 6
-// @hydro-local _mapdata_set mark u32 builtin_coll.hydro 607 0 0 72 4 2
+// @hydro-local _mapdata_set mark u32 builtin_coll.hydro 607 0 0 64 4 2
 // @hydro-local _mapdata_set ncap u32 builtin_coll.hydro 620 1 1 0 4 6
-// @hydro-local _mapdata_set np *u8 builtin_coll.hydro 624 0 0 80 8 2
-// @hydro-local _mapdata_set idx u32 builtin_coll.hydro 634 0 0 88 4 2
+// @hydro-local _mapdata_set np *u8 builtin_coll.hydro 624 0 0 72 8 2
+// @hydro-local _mapdata_set idx u32 builtin_coll.hydro 634 0 0 80 4 2
 // @hydro-local _mapdata_set mask u64 builtin_coll.hydro 648 1 4 0 8 6
 // @hydro-local _mapdata_set slot u64 builtin_coll.hydro 649 1 1 0 8 6
 // @hydro-local _mapdata_set mask u64 builtin_coll.hydro 656 1 4 0 8 6
@@ -3192,7 +3192,7 @@ _mapdata_set:
 		elseif_arch aarch64
 			mov @t0, x4
 		end
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, l1: u64, l4: u64, l5: u64, l8: u64, l9: u64, l10: u64, l11: u64, l12: u64, l14: u64, l16: u64, l17: u64), align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, l1: u64, l4: u64, l5: u64, l8: u64, l9: u64, l11: u64, l12: u64, l14: u64, l16: u64, l17: u64), align 16
 			mem64[stack + frame.l4] = t0
 			r_s2 := a0
 			mem64[stack + frame.l1] = a1
@@ -3290,13 +3290,13 @@ _mapdata_set:
 				invoke _mapdata_find_h
 				t0 := r0
 				t0 = sext32(t0)
-				mem64[stack + frame.l10] = t0
+				r_s1 := t0
 				// @loc builtin_coll.hydro:580
-				if t0 >=s 0 then
+				if r_s1 >=s 0 then
 					// @loc builtin_coll.hydro:581
 					t0 = mem64[r_s0 + 16]
 					mem64[stack + frame.e0] = t0
-					t0 = mem64[stack + frame.l10]
+					t0 := r_s1
 					t1 = 24
 					t0 *= t1
 					t1 = mem64[stack + frame.e0]
@@ -3775,9 +3775,9 @@ _mapdata_set:
 
 // @hydro-local _mapdata_delete md *core.JsMapData builtin_coll.hydro 667 1 1 0 8 7
 // @hydro-local _mapdata_delete key_in u64 builtin_coll.hydro 667 1 0 0 8 7
-// @hydro-local _mapdata_delete idx i32 builtin_coll.hydro 668 0 0 8 4 2
+// @hydro-local _mapdata_delete idx i32 builtin_coll.hydro 668 1 3 0 4 6
 // @hydro-local _mapdata_delete me *core.MapEntry builtin_coll.hydro 672 1 0 0 8 6
-// @hydro-local _mapdata_delete h u32 builtin_coll.hydro 673 1 3 0 4 6
+// @hydro-local _mapdata_delete h u32 builtin_coll.hydro 673 1 4 0 4 6
 // @hydro-local _mapdata_delete mask u64 builtin_coll.hydro 681 1 2 0 8 6
 // @hydro-local _mapdata_delete slot u64 builtin_coll.hydro 682 1 0 0 8 6
 // @hydro-local _mapdata_delete target u32 builtin_coll.hydro 683 1 3 0 4 6
@@ -3788,8 +3788,8 @@ _mapdata_delete:
 		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
-		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(e0: u64, l2: u64), align 16
+		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64), align 16
 			r_s1 := a0
 			r_s0 := a1
 			// @loc builtin_coll.hydro:668
@@ -3798,9 +3798,9 @@ _mapdata_delete:
 			invoke _mapdata_find
 			t0 := r0
 			t0 = sext32(t0)
-			mem64[stack + frame.l2] = t0
+			r_s3 := t0
 			// @loc builtin_coll.hydro:669
-			if t0 <s 0 then
+			if r_s3 <s 0 then
 				// @loc builtin_coll.hydro:670
 				r0 = 0
 				goto .L82
@@ -3808,7 +3808,7 @@ _mapdata_delete:
 			// @loc builtin_coll.hydro:672
 			t0 = mem64[r_s1 + 16]
 			mem64[stack + frame.e0] = t0
-			t0 = mem64[stack + frame.l2]
+			t0 := r_s3
 			t1 = 24
 			t0 *= t1
 			t1 = mem64[stack + frame.e0]
@@ -3816,7 +3816,7 @@ _mapdata_delete:
 			r_s0 := t0
 			// @loc builtin_coll.hydro:673
 			t0 = mem32[r_s0 + 20]
-			r_s3 := t0
+			r_s4 := t0
 			// @loc builtin_coll.hydro:674
 			t0 = 0
 			mem32[r_s0 + 16] = t0
@@ -3848,12 +3848,11 @@ _mapdata_delete:
 			t0:32 -= 1
 			r_s2 := t0
 			// @loc builtin_coll.hydro:682
-			t0 := r_s3
+			t0 := r_s4
 			t0 &= r_s2
 			r_s0 := t0
 			// @loc builtin_coll.hydro:683
-			t0 = mem64[stack + frame.l2]
-			t0:32 := t0:32
+			t0:32 := r_s3:32
 			t0:32 += 1
 			r_s3 := t0
 			// @loc builtin_coll.hydro:684
@@ -13964,11 +13963,11 @@ _fa_close_on_err:
 
 // @hydro-local _fa_finish vm *core.VmState builtin_coll.hydro 2549 1 0 0 8 7
 // @hydro-local _fa_finish st *core.JsObject builtin_coll.hydro 2549 1 1 0 8 7
-// @hydro-local _fa_finish final_len i64 builtin_coll.hydro 2549 0 0 40 8 3
+// @hydro-local _fa_finish final_len i64 builtin_coll.hydro 2549 1 3 0 8 7
 // @hydro-local _fa_finish out_prom *core.JsObject builtin_coll.hydro 2550 1 2 0 8 6
 // @hydro-local _fa_finish a_val u64 builtin_coll.hydro 2551 1 1 0 8 6
-// @hydro-local _fa_finish a_obj *core.JsObject builtin_coll.hydro 2552 1 3 0 8 6
-// @hydro-local _fa_finish lkey u64 builtin_coll.hydro 2553 1 4 0 8 6
+// @hydro-local _fa_finish a_obj *core.JsObject builtin_coll.hydro 2552 1 4 0 8 6
+// @hydro-local _fa_finish lkey u64 builtin_coll.hydro 2553 0 0 40 8 2
 // @hydro-local _fa_finish exc u64 builtin_coll.hydro 2555 1 3 0 8 6
 // @loc builtin_coll.hydro:2549
 align 4
@@ -13978,10 +13977,10 @@ _fa_finish:
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, e2: u64, e3: u64, e4: u64, l2: u64), outargs 48, align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, e2: u64, e3: u64, e4: u64, l6: u64), outargs 48, align 16
 			r_s0 := a0
 			r_s1 := a1
-			mem64[stack + frame.l2] = a2
+			r_s3 := a2
 			// @loc builtin_coll.hydro:2550
 			t0 = mem64[r_s1 + 32]
 			t0 = mem64[t0]
@@ -13997,7 +13996,7 @@ _fa_finish:
 			a0 := r_s1
 			invoke core.val_as_obj
 			t0 := r0
-			r_s3 := t0
+			r_s4 := t0
 			// @loc builtin_coll.hydro:2553
 			a0 := r_s0
 			addr @t0, _hstr_12837
@@ -14007,15 +14006,15 @@ _fa_finish:
 			a0 := t0
 			invoke core.val_from_str
 			t0 := r0
-			r_s4 := t0
+			mem64[stack + frame.l6] = t0
 			// @loc builtin_coll.hydro:2554
 			t0 := r_s0
 			mem64[stack + frame.e0] = t0
-			t0 := r_s3
-			mem64[stack + frame.e1] = t0
 			t0 := r_s4
+			mem64[stack + frame.e1] = t0
+			t0 = mem64[stack + frame.l6]
 			mem64[stack + frame.e2] = t0
-			a0 = mem64[stack + frame.l2]
+			a0 := r_s3
 			invoke core.val_from_i64
 			t0 := r0
 			mem64[stack + frame.e3] = t0
@@ -14074,34 +14073,34 @@ _fa_finish:
 // @hydro-local _fa_step mark u32 builtin_coll.hydro 2563 1 2 0 4 6
 // @hydro-local _fa_step out_prom *core.JsObject builtin_coll.hydro 2565 1 3 0 8 6
 // @hydro-local _fa_step mode i32 builtin_coll.hydro 2566 0 0 8 4 2
-// @hydro-local _fa_step k_v u64 builtin_coll.hydro 2567 1 4 0 8 6
-// @hydro-local _fa_step k i64 builtin_coll.hydro 2568 0 0 16 8 2
-// @hydro-local _fa_step exc u64 builtin_coll.hydro 2576 1 4 0 8 6
-// @hydro-local _fa_step iter u64 builtin_coll.hydro 2584 0 0 24 8 2
-// @hydro-local _fa_step next_fn u64 builtin_coll.hydro 2585 1 4 0 8 6
-// @hydro-local _fa_step exc u64 builtin_coll.hydro 2588 0 0 32 8 2
-// @hydro-local _fa_step nr u64 builtin_coll.hydro 2593 1 4 0 8 6
-// @hydro-local _fa_step exc u64 builtin_coll.hydro 2595 0 0 40 8 2
-// @hydro-local _fa_step iter u64 builtin_coll.hydro 2606 0 0 48 8 2
-// @hydro-local _fa_step next_fn u64 builtin_coll.hydro 2607 1 4 0 8 6
-// @hydro-local _fa_step exc u64 builtin_coll.hydro 2610 0 0 56 8 2
-// @hydro-local _fa_step nr u64 builtin_coll.hydro 2615 1 4 0 8 6
-// @hydro-local _fa_step exc u64 builtin_coll.hydro 2617 0 0 64 8 2
-// @hydro-local _fa_step exc u64 builtin_coll.hydro 2624 0 0 72 8 2
-// @hydro-local _fa_step nro *core.JsObject builtin_coll.hydro 2630 0 0 80 8 2
-// @hydro-local _fa_step dkey u64 builtin_coll.hydro 2631 0 0 88 8 2
-// @hydro-local _fa_step dv u64 builtin_coll.hydro 2632 0 0 96 8 2
-// @hydro-local _fa_step exc u64 builtin_coll.hydro 2634 0 0 104 8 2
-// @hydro-local _fa_step vkey u64 builtin_coll.hydro 2644 0 0 112 8 2
-// @hydro-local _fa_step vv u64 builtin_coll.hydro 2645 1 4 0 8 6
-// @hydro-local _fa_step exc u64 builtin_coll.hydro 2647 0 0 120 8 2
-// @hydro-local _fa_step len_v u64 builtin_coll.hydro 2658 1 4 0 8 6
-// @hydro-local _fa_step len i64 builtin_coll.hydro 2659 0 0 128 8 2
-// @hydro-local _fa_step al_val u64 builtin_coll.hydro 2670 1 4 0 8 6
-// @hydro-local _fa_step al_obj *core.JsObject builtin_coll.hydro 2671 0 0 136 8 2
-// @hydro-local _fa_step kk u64 builtin_coll.hydro 2672 0 0 144 8 2
+// @hydro-local _fa_step k_v u64 builtin_coll.hydro 2567 0 0 16 8 2
+// @hydro-local _fa_step k i64 builtin_coll.hydro 2568 1 4 0 8 6
+// @hydro-local _fa_step exc u64 builtin_coll.hydro 2576 0 0 24 8 2
+// @hydro-local _fa_step iter u64 builtin_coll.hydro 2584 0 0 32 8 2
+// @hydro-local _fa_step next_fn u64 builtin_coll.hydro 2585 0 0 40 8 2
+// @hydro-local _fa_step exc u64 builtin_coll.hydro 2588 0 0 48 8 2
+// @hydro-local _fa_step nr u64 builtin_coll.hydro 2593 0 0 56 8 2
+// @hydro-local _fa_step exc u64 builtin_coll.hydro 2595 0 0 64 8 2
+// @hydro-local _fa_step iter u64 builtin_coll.hydro 2606 0 0 72 8 2
+// @hydro-local _fa_step next_fn u64 builtin_coll.hydro 2607 0 0 80 8 2
+// @hydro-local _fa_step exc u64 builtin_coll.hydro 2610 0 0 88 8 2
+// @hydro-local _fa_step nr u64 builtin_coll.hydro 2615 0 0 96 8 2
+// @hydro-local _fa_step exc u64 builtin_coll.hydro 2617 0 0 104 8 2
+// @hydro-local _fa_step exc u64 builtin_coll.hydro 2624 0 0 112 8 2
+// @hydro-local _fa_step nro *core.JsObject builtin_coll.hydro 2630 0 0 120 8 2
+// @hydro-local _fa_step dkey u64 builtin_coll.hydro 2631 0 0 128 8 2
+// @hydro-local _fa_step dv u64 builtin_coll.hydro 2632 0 0 136 8 2
+// @hydro-local _fa_step exc u64 builtin_coll.hydro 2634 0 0 144 8 2
+// @hydro-local _fa_step vkey u64 builtin_coll.hydro 2644 0 0 152 8 2
+// @hydro-local _fa_step vv u64 builtin_coll.hydro 2645 0 0 160 8 2
+// @hydro-local _fa_step exc u64 builtin_coll.hydro 2647 0 0 168 8 2
+// @hydro-local _fa_step len_v u64 builtin_coll.hydro 2658 0 0 176 8 2
+// @hydro-local _fa_step len i64 builtin_coll.hydro 2659 0 0 184 8 2
+// @hydro-local _fa_step al_val u64 builtin_coll.hydro 2670 0 0 192 8 2
+// @hydro-local _fa_step al_obj *core.JsObject builtin_coll.hydro 2671 0 0 200 8 2
+// @hydro-local _fa_step kk u64 builtin_coll.hydro 2672 1 4 0 8 6
 // @hydro-local _fa_step kv u64 builtin_coll.hydro 2673 1 4 0 8 6
-// @hydro-local _fa_step exc u64 builtin_coll.hydro 2675 0 0 152 8 2
+// @hydro-local _fa_step exc u64 builtin_coll.hydro 2675 0 0 208 8 2
 // @loc builtin_coll.hydro:2562
 align 4
 _fa_step:
@@ -14110,7 +14109,7 @@ _fa_step:
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, l4: u64, l6: u64, l8: u64, l10: u64, l12: u64, l13: u64, l15: u64, l17: u64, l18: u64, l19: u64, l20: u64, l21: u64, l22: u64, l23: u64, l25: u64, l27: u64, l29: u64, l30: u64, l32: u64), outargs 48, align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, l4: u64, l5: u64, l7: u64, l8: u64, l9: u64, l10: u64, l11: u64, l12: u64, l13: u64, l14: u64, l15: u64, l16: u64, l17: u64, l18: u64, l19: u64, l20: u64, l21: u64, l22: u64, l23: u64, l24: u64, l25: u64, l26: u64, l27: u64, l28: u64, l29: u64, l32: u64), outargs 48, align 16
 			r_s0 := a0
 			r_s1 := a1
 			// @loc builtin_coll.hydro:2563
@@ -14140,32 +14139,30 @@ _fa_step:
 			// @loc builtin_coll.hydro:2567
 			t0 = mem64[r_s1 + 32]
 			t0 = mem64[t0 + 48]
-			r_s4 := t0
+			mem64[stack + frame.l5] = t0
 			// @loc builtin_coll.hydro:2568
-			t0 = 0
-			mem64[stack + frame.l6] = t0
+			r_s4 = 0
 			// @loc builtin_coll.hydro:2569
-			a0 := r_s4
+			a0 = mem64[stack + frame.l5]
 			invoke core.val_is_int32
 			t0 := r0
 			if t0 ~= 0 then
 				// @loc builtin_coll.hydro:2570
-				a0 := r_s4
+				a0 = mem64[stack + frame.l5]
 				invoke core.val_as_i32
 				t0 := r0
 				t0 = sext32(t0)
-				mem64[stack + frame.l6] = t0
+				r_s4 := t0
 			else
 				// @loc builtin_coll.hydro:2572
-				a0 := r_s4
+				a0 = mem64[stack + frame.l5]
 				invoke rt.f64_to_i64
 				t0 := r0
-				mem64[stack + frame.l6] = t0
+				r_s4 := t0
 			end
 			// @loc builtin_coll.hydro:2574
-			t0 = mem64[stack + frame.l6]
-			movi @t1, 9007199254740991
-			if t0 >=s t1 then
+			movi @t0, 9007199254740991
+			if r_s4 >=s t0 then
 				// @loc builtin_coll.hydro:2575
 				a0 := r_s0
 				addr @t0, _hstr_12947
@@ -14176,11 +14173,11 @@ _fa_step:
 				a0 := r_s0
 				invoke core.vm_clear_exception
 				t0 := r0
-				r_s4 := t0
+				mem64[stack + frame.l7] = t0
 				// @loc builtin_coll.hydro:2577
 				a0 := r_s0
 				a1 := r_s1
-				a2 := r_s4
+				a2 = mem64[stack + frame.l7]
 				invoke _fa_close_on_err
 				// @loc builtin_coll.hydro:2578
 				a0 := r_s0
@@ -14199,9 +14196,9 @@ _fa_step:
 				// @loc builtin_coll.hydro:2585
 				t0 = mem64[r_s1 + 32]
 				t0 = mem64[t0 + 40]
-				r_s4 := t0
+				mem64[stack + frame.l9] = t0
 				// @loc builtin_coll.hydro:2586
-				a0 := r_s4
+				a0 := t0
 				invoke obj.val_is_callable
 				t0 := r0
 				if t0 ~= 0 then
@@ -14232,7 +14229,7 @@ _fa_step:
 				.L288:
 				// @loc builtin_coll.hydro:2593
 				a0 := r_s0
-				a1 := r_s4
+				a1 = mem64[stack + frame.l9]
 				a2 = mem64[stack + frame.l8]
 				t0 = 0
 				a3 := t0
@@ -14246,10 +14243,10 @@ _fa_step:
 				end
 				invoke core.vm_call
 				t0 := r0
-				r_s4 := t0
+				mem64[stack + frame.l11] = t0
 				// @loc builtin_coll.hydro:2594
-				movi @t0, 18444773748872577030
-				if r_s4 == t0 then
+				movi @t1, 18444773748872577030
+				if t0 == t1 then
 					// @loc builtin_coll.hydro:2595
 					a0 := r_s0
 					invoke core.vm_clear_exception
@@ -14283,7 +14280,7 @@ _fa_step:
 				// @loc builtin_coll.hydro:2601
 				a0 := r_s0
 				a1 := r_s1
-				a2 := r_s4
+				a2 = mem64[stack + frame.l11]
 				invoke _fa_await
 				// @loc builtin_coll.hydro:2602
 				a0 := r_s0
@@ -14301,9 +14298,9 @@ _fa_step:
 					// @loc builtin_coll.hydro:2607
 					t0 = mem64[r_s1 + 32]
 					t0 = mem64[t0 + 40]
-					r_s4 := t0
+					mem64[stack + frame.l14] = t0
 					// @loc builtin_coll.hydro:2608
-					a0 := r_s4
+					a0 := t0
 					invoke obj.val_is_callable
 					t0 := r0
 					if t0 ~= 0 then
@@ -14334,7 +14331,7 @@ _fa_step:
 					.L289:
 					// @loc builtin_coll.hydro:2615
 					a0 := r_s0
-					a1 := r_s4
+					a1 = mem64[stack + frame.l14]
 					a2 = mem64[stack + frame.l13]
 					t0 = 0
 					a3 := t0
@@ -14348,10 +14345,10 @@ _fa_step:
 					end
 					invoke core.vm_call
 					t0 := r0
-					r_s4 := t0
+					mem64[stack + frame.l16] = t0
 					// @loc builtin_coll.hydro:2616
-					movi @t0, 18444773748872577030
-					if r_s4 == t0 then
+					movi @t1, 18444773748872577030
+					if t0 == t1 then
 						// @loc builtin_coll.hydro:2617
 						a0 := r_s0
 						invoke core.vm_clear_exception
@@ -14370,7 +14367,7 @@ _fa_step:
 						goto .L287
 					end
 					// @loc builtin_coll.hydro:2622
-					a0 := r_s4
+					a0 = mem64[stack + frame.l16]
 					invoke core.val_is_obj
 					t0 := r0
 					if t0 ~= 0 then
@@ -14401,10 +14398,10 @@ _fa_step:
 					.L290:
 					// @loc builtin_coll.hydro:2629
 					a0 := r_s0
-					a1 := r_s4
+					a1 = mem64[stack + frame.l16]
 					invoke core.gc_root_push
 					// @loc builtin_coll.hydro:2630
-					a0 := r_s4
+					a0 = mem64[stack + frame.l16]
 					invoke core.val_as_obj
 					t0 := r0
 					mem64[stack + frame.l19] = t0
@@ -14422,7 +14419,7 @@ _fa_step:
 					a0 := r_s0
 					a1 = mem64[stack + frame.l19]
 					a2 = mem64[stack + frame.l20]
-					a3 := r_s4
+					a3 = mem64[stack + frame.l16]
 					invoke obj.obj_get
 					t0 := r0
 					mem64[stack + frame.l21] = t0
@@ -14454,7 +14451,7 @@ _fa_step:
 						// @loc builtin_coll.hydro:2640
 						a0 := r_s0
 						a1 := r_s1
-						a2 = mem64[stack + frame.l6]
+						a2 := r_s4
 						invoke _fa_finish
 						// @loc builtin_coll.hydro:2641
 						a0 := r_s0
@@ -14477,13 +14474,13 @@ _fa_step:
 					a0 := r_s0
 					a1 = mem64[stack + frame.l19]
 					a2 = mem64[stack + frame.l23]
-					a3 := r_s4
+					a3 = mem64[stack + frame.l16]
 					invoke obj.obj_get
 					t0 := r0
-					r_s4 := t0
+					mem64[stack + frame.l24] = t0
 					// @loc builtin_coll.hydro:2646
-					movi @t0, 18444773748872577030
-					if r_s4 == t0 then
+					movi @t1, 18444773748872577030
+					if t0 == t1 then
 						// @loc builtin_coll.hydro:2647
 						a0 := r_s0
 						invoke core.vm_clear_exception
@@ -14517,7 +14514,7 @@ _fa_step:
 					// @loc builtin_coll.hydro:2653
 					a0 := r_s0
 					a1 := r_s1
-					a2 := r_s4
+					a2 = mem64[stack + frame.l24]
 					invoke _fa_await
 					// @loc builtin_coll.hydro:2654
 					a0 := r_s0
@@ -14528,32 +14525,31 @@ _fa_step:
 					// @loc builtin_coll.hydro:2658
 					t0 = mem64[r_s1 + 32]
 					t0 = mem64[t0 + 40]
-					r_s4 := t0
+					mem64[stack + frame.l26] = t0
 					// @loc builtin_coll.hydro:2659
 					t0 = 0
 					mem64[stack + frame.l27] = t0
 					// @loc builtin_coll.hydro:2660
-					a0 := r_s4
+					a0 = mem64[stack + frame.l26]
 					invoke core.val_is_int32
 					t0 := r0
 					if t0 ~= 0 then
 						// @loc builtin_coll.hydro:2661
-						a0 := r_s4
+						a0 = mem64[stack + frame.l26]
 						invoke core.val_as_i32
 						t0 := r0
 						t0 = sext32(t0)
 						mem64[stack + frame.l27] = t0
 					else
 						// @loc builtin_coll.hydro:2663
-						a0 := r_s4
+						a0 = mem64[stack + frame.l26]
 						invoke rt.f64_to_i64
 						t0 := r0
 						mem64[stack + frame.l27] = t0
 					end
 					// @loc builtin_coll.hydro:2665
-					t0 = mem64[stack + frame.l6]
-					t1 = mem64[stack + frame.l27]
-					if t0 >=s t1 then
+					t0 = mem64[stack + frame.l27]
+					if r_s4 >=s t0 then
 						// @loc builtin_coll.hydro:2666
 						a0 := r_s0
 						a1 := r_s1
@@ -14569,9 +14565,9 @@ _fa_step:
 					// @loc builtin_coll.hydro:2670
 					t0 = mem64[r_s1 + 32]
 					t0 = mem64[t0 + 32]
-					r_s4 := t0
+					mem64[stack + frame.l28] = t0
 					// @loc builtin_coll.hydro:2671
-					a0 := r_s4
+					a0 := t0
 					invoke core.val_as_obj
 					t0 := r0
 					mem64[stack + frame.l29] = t0
@@ -14579,7 +14575,7 @@ _fa_step:
 					t0 := r_s0
 					mem64[stack + frame.e0] = t0
 					a0 := r_s0
-					a1 = mem64[stack + frame.l6]
+					a1 := r_s4
 					invoke jstr.i64_to_str
 					t0 := r0
 					a1 := t0
@@ -14589,12 +14585,12 @@ _fa_step:
 					a0 := t0
 					invoke core.val_from_str
 					t0 := r0
-					mem64[stack + frame.l30] = t0
+					r_s4 := t0
 					// @loc builtin_coll.hydro:2673
 					a0 := r_s0
 					a1 = mem64[stack + frame.l29]
-					a2 = mem64[stack + frame.l30]
-					a3 := r_s4
+					a2 := r_s4
+					a3 = mem64[stack + frame.l28]
 					invoke obj.obj_get
 					t0 := r0
 					r_s4 := t0
@@ -14650,16 +14646,16 @@ _fa_step:
 
 // @hydro-local _fa_store_and_next vm *core.VmState builtin_coll.hydro 2687 1 0 0 8 7
 // @hydro-local _fa_store_and_next st *core.JsObject builtin_coll.hydro 2687 1 1 0 8 7
-// @hydro-local _fa_store_and_next val u64 builtin_coll.hydro 2687 1 3 0 8 7
-// @hydro-local _fa_store_and_next k_v u64 builtin_coll.hydro 2688 1 2 0 8 6
-// @hydro-local _fa_store_and_next k i64 builtin_coll.hydro 2689 0 0 8 8 2
-// @hydro-local _fa_store_and_next a_obj *core.JsObject builtin_coll.hydro 2695 1 2 0 8 6
-// @hydro-local _fa_store_and_next kk u64 builtin_coll.hydro 2696 1 4 0 8 6
+// @hydro-local _fa_store_and_next val u64 builtin_coll.hydro 2687 1 4 0 8 7
+// @hydro-local _fa_store_and_next k_v u64 builtin_coll.hydro 2688 1 3 0 8 6
+// @hydro-local _fa_store_and_next k i64 builtin_coll.hydro 2689 1 2 0 8 6
+// @hydro-local _fa_store_and_next a_obj *core.JsObject builtin_coll.hydro 2695 1 3 0 8 6
+// @hydro-local _fa_store_and_next kk u64 builtin_coll.hydro 2696 0 0 8 8 2
 // @hydro-local _fa_store_and_next packed u64 builtin_coll.hydro 2697 0 0 16 8 2
-// @hydro-local _fa_store_and_next ok bool builtin_coll.hydro 2698 1 2 0 1 6
-// @hydro-local _fa_store_and_next no_exc bool builtin_coll.hydro 2698 1 3 0 1 6
-// @hydro-local _fa_store_and_next exc u64 builtin_coll.hydro 2700 1 3 0 8 6
-// @hydro-local _fa_store_and_next exc u64 builtin_coll.hydro 2706 1 2 0 8 6
+// @hydro-local _fa_store_and_next ok bool builtin_coll.hydro 2698 1 3 0 1 6
+// @hydro-local _fa_store_and_next no_exc bool builtin_coll.hydro 2698 1 4 0 1 6
+// @hydro-local _fa_store_and_next exc u64 builtin_coll.hydro 2700 1 4 0 8 6
+// @hydro-local _fa_store_and_next exc u64 builtin_coll.hydro 2706 1 3 0 8 6
 // @loc builtin_coll.hydro:2687
 align 4
 _fa_store_and_next:
@@ -14668,34 +14664,33 @@ _fa_store_and_next:
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, l4: u64, l7: u64), outargs 48, align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, l6: u64, l7: u64), outargs 48, align 16
 			r_s0 := a0
 			r_s1 := a1
-			r_s3 := a2
+			r_s4 := a2
 			// @loc builtin_coll.hydro:2688
 			t0 = mem64[r_s1 + 32]
 			t0 = mem64[t0 + 48]
-			r_s2 := t0
+			r_s3 := t0
 			// @loc builtin_coll.hydro:2689
-			t0 = 0
-			mem64[stack + frame.l4] = t0
+			r_s2 = 0
 			// @loc builtin_coll.hydro:2690
-			a0 := r_s2
+			a0 := r_s3
 			invoke core.val_is_int32
 			t0 := r0
 			if t0 ~= 0 then
 				// @loc builtin_coll.hydro:2691
-				a0 := r_s2
+				a0 := r_s3
 				invoke core.val_as_i32
 				t0 := r0
 				t0 = sext32(t0)
-				mem64[stack + frame.l4] = t0
+				r_s2 := t0
 			else
 				// @loc builtin_coll.hydro:2693
-				a0 := r_s2
+				a0 := r_s3
 				invoke rt.f64_to_i64
 				t0 := r0
-				mem64[stack + frame.l4] = t0
+				r_s2 := t0
 			end
 			// @loc builtin_coll.hydro:2695
 			t0 = mem64[r_s1 + 32]
@@ -14703,12 +14698,12 @@ _fa_store_and_next:
 			a0 := t0
 			invoke core.val_as_obj
 			t0 := r0
-			r_s2 := t0
+			r_s3 := t0
 			// @loc builtin_coll.hydro:2696
 			t0 := r_s0
 			mem64[stack + frame.e0] = t0
 			a0 := r_s0
-			a1 = mem64[stack + frame.l4]
+			a1 := r_s2
 			invoke jstr.i64_to_str
 			t0 := r0
 			a1 := t0
@@ -14718,7 +14713,7 @@ _fa_store_and_next:
 			a0 := t0
 			invoke core.val_from_str
 			t0 := r0
-			r_s4 := t0
+			mem64[stack + frame.l6] = t0
 			// @loc builtin_coll.hydro:2697
 			t0 = 51
 			t0 <<= 32
@@ -14730,9 +14725,9 @@ _fa_store_and_next:
 			mem64[stack + frame.l7] = t0
 			// @loc builtin_coll.hydro:2698
 			a0 := r_s0
-			a1 := r_s2
-			a2 := r_s4
-			a3 := r_s3
+			a1 := r_s3
+			a2 = mem64[stack + frame.l6]
+			a3 := r_s4
 			movi @t0, 18444773748872577024
 			if_abi win64_x64
 				mov [rsp + 32], @t0
@@ -14750,27 +14745,27 @@ _fa_store_and_next:
 				mov x5, @t0
 			end
 			invoke obj.obj_define_own_prop
-			r_s2 := r0
-			r_s3 := r1
+			r_s3 := r0
+			r_s4 := r1
 			// @loc builtin_coll.hydro:2699
-			if r_s3 ~= 0 then
+			if r_s4 ~= 0 then
 				goto .L292
 			end
 			// @loc builtin_coll.hydro:2700
 			a0 := r_s0
 			invoke core.vm_clear_exception
 			t0 := r0
-			r_s3 := t0
+			r_s4 := t0
 			// @loc builtin_coll.hydro:2701
 			a0 := r_s0
 			a1 := r_s1
-			a2 := r_s3
+			a2 := r_s4
 			invoke _fa_close_on_err
 			// @loc builtin_coll.hydro:2702
 			goto .L291
 			.L292:
 			// @loc builtin_coll.hydro:2704
-			if r_s2 ~= 0 then
+			if r_s3 ~= 0 then
 				goto .L293
 			end
 			// @loc builtin_coll.hydro:2705
@@ -14783,11 +14778,11 @@ _fa_store_and_next:
 			a0 := r_s0
 			invoke core.vm_clear_exception
 			t0 := r0
-			r_s2 := t0
+			r_s3 := t0
 			// @loc builtin_coll.hydro:2707
 			a0 := r_s0
 			a1 := r_s1
-			a2 := r_s2
+			a2 := r_s3
 			invoke _fa_close_on_err
 			// @loc builtin_coll.hydro:2708
 			goto .L291
@@ -14800,7 +14795,7 @@ _fa_store_and_next:
 			t1 = mem64[stack + frame.e0]
 			t0 += t1
 			mem64[stack + frame.e0] = t0
-			t0 = mem64[stack + frame.l4]
+			t0 := r_s2
 			t0 += 1
 			a0 := t0
 			invoke core.val_from_i64
@@ -20282,18 +20277,18 @@ _disp_async_await_val:
 
 // @hydro-local _disp_async_step vm *core.VmState builtin_coll.hydro 3426 1 1 0 8 7
 // @hydro-local _disp_async_step st *core.JsObject builtin_coll.hydro 3426 1 0 0 8 7
-// @hydro-local _disp_async_step mark u32 builtin_coll.hydro 3427 1 4 0 4 6
-// @hydro-local _disp_async_step out_prom *core.JsObject builtin_coll.hydro 3429 0 0 16 8 2
+// @hydro-local _disp_async_step mark u32 builtin_coll.hydro 3427 0 0 16 4 2
+// @hydro-local _disp_async_step out_prom *core.JsObject builtin_coll.hydro 3429 0 0 24 8 2
 // @hydro-local _disp_async_step buf_v u64 builtin_coll.hydro 3430 1 2 0 8 6
-// @hydro-local _disp_async_step buf *core.JsObject builtin_coll.hydro 3431 1 3 0 8 6
-// @hydro-local _disp_async_step idx i32 builtin_coll.hydro 3436 0 0 24 4 2
-// @hydro-local _disp_async_step flg i32 builtin_coll.hydro 3437 0 0 32 4 2
-// @hydro-local _disp_async_step slot u64 builtin_coll.hydro 3453 1 2 0 8 6
+// @hydro-local _disp_async_step buf *core.JsObject builtin_coll.hydro 3431 1 4 0 8 6
+// @hydro-local _disp_async_step idx i32 builtin_coll.hydro 3436 1 3 0 4 6
+// @hydro-local _disp_async_step flg i32 builtin_coll.hydro 3437 1 2 0 4 6
+// @hydro-local _disp_async_step slot u64 builtin_coll.hydro 3453 0 0 32 8 2
 // @hydro-local _disp_async_step rval u64 builtin_coll.hydro 3454 0 0 40 8 2
 // @hydro-local _disp_async_step rmethod u64 builtin_coll.hydro 3455 0 0 48 8 2
 // @hydro-local _disp_async_step rflags i32 builtin_coll.hydro 3456 0 0 56 4 2
 // @hydro-local _disp_async_step is_async_e bool builtin_coll.hydro 3457 0 0 64 1 2
-// @hydro-local _disp_async_step res u64 builtin_coll.hydro 3469 1 2 0 8 6
+// @hydro-local _disp_async_step res u64 builtin_coll.hydro 3469 1 3 0 8 6
 // @hydro-local _disp_async_step cargs [1]u64 builtin_coll.hydro 3471 0 0 72 8 2
 // @hydro-local _disp_async_step ne u64 builtin_coll.hydro 3478 0 0 80 8 2
 // @hydro-local _disp_async_step await_v u64 builtin_coll.hydro 3490 1 2 0 8 6
@@ -20305,14 +20300,14 @@ _disp_async_step:
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, l3: u64, l6: u64, l7: u64, l9: u64, l10: u64, l11: u64, l12: u64, l14: u64, l15: u64), outargs 48, align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, l2: u64, l3: u64, l8: u64, l9: u64, l10: u64, l11: u64, l12: u64, l14: u64, l15: u64), outargs 48, align 16
 			r_s1 := a0
 			r_s0 := a1
 			// @loc builtin_coll.hydro:3427
 			a0 := r_s1
 			invoke core.gc_root_mark
 			t0:32 := r0:32
-			r_s4 := t0
+			mem64[stack + frame.l2] = t0
 			// @loc builtin_coll.hydro:3428
 			a0 := r_s1
 			a1 := r_s0
@@ -20330,7 +20325,7 @@ _disp_async_step:
 			r_s2 := t0
 			// @loc builtin_coll.hydro:3431
 			t0 = 0
-			r_s3 := t0
+			r_s4 := t0
 			// @loc builtin_coll.hydro:3432
 			a0 := r_s2
 			invoke core.val_is_obj
@@ -20340,7 +20335,7 @@ _disp_async_step:
 				a0 := r_s2
 				invoke core.val_as_obj
 				t0 := r0
-				r_s3 := t0
+				r_s4 := t0
 			end
 			// @loc builtin_coll.hydro:3435
 			.L338:
@@ -20351,7 +20346,7 @@ _disp_async_step:
 			invoke core.val_as_i32
 			t0 := r0
 			t0 = sext32(t0)
-			mem64[stack + frame.l6] = t0
+			r_s3 := t0
 			// @loc builtin_coll.hydro:3437
 			t0 = mem64[r_s0 + 32]
 			t0 = mem64[t0 + 24]
@@ -20359,25 +20354,24 @@ _disp_async_step:
 			invoke core.val_as_i32
 			t0 := r0
 			t0 = sext32(t0)
-			mem64[stack + frame.l7] = t0
+			r_s2 := t0
 			// @loc builtin_coll.hydro:3438
-			t0 = mem64[stack + frame.l6]
-			if t0 <=s 0 then
+			if r_s3 <=s 0 then
 				goto .L341
 			end
-			t0 := r_s3
+			t0 := r_s4
 			if t0 ~= 0 then
 				goto .L340
 			end
 			.L341:
 			// @loc builtin_coll.hydro:3439
-			t0 = mem64[stack + frame.l7]
+			t0 := r_s2
 			t1 = 2
 			t0 &= t1
 			if t0 == 0 then
 				goto .L342
 			end
-			t0 = mem64[stack + frame.l7]
+			t0 := r_s2
 			t1 = 4
 			t0 &= t1
 			if t0 ~= 0 then
@@ -20391,7 +20385,7 @@ _disp_async_step:
 			t1 = mem64[stack + frame.e0]
 			t0 += t1
 			mem64[stack + frame.e0] = t0
-			t0 = mem64[stack + frame.l7]
+			t0 := r_s2
 			movi @t1, 18446744073709551613
 			t0 &= t1
 			t1 = 4
@@ -20408,13 +20402,13 @@ _disp_async_step:
 			invoke _disp_async_await_val
 			// @loc builtin_coll.hydro:3442
 			a0 := r_s1
-			a1 := r_s4
+			a1 = mem64[stack + frame.l2]
 			invoke core.gc_root_restore
 			// @loc builtin_coll.hydro:3443
 			goto .L337
 			.L342:
 			// @loc builtin_coll.hydro:3445
-			t0 = mem64[stack + frame.l7]
+			t0 := r_s2
 			t0 &= 1
 			t0 = sext32(t0)
 			if t0 ~= 0 then
@@ -20434,27 +20428,32 @@ _disp_async_step:
 			end
 			// @loc builtin_coll.hydro:3450
 			a0 := r_s1
-			a1 := r_s4
+			a1 = mem64[stack + frame.l2]
 			invoke core.gc_root_restore
 			// @loc builtin_coll.hydro:3451
 			goto .L337
 			.L340:
 			// @loc builtin_coll.hydro:3453
-			t0 = mem64[stack + frame.l6]
+			t0 := r_s3
 			t0 -= 1
 			t0 = sext32(t0)
 			t1 = 3
 			t0 *= t1
 			t0 = sext32(t0)
-			r_s2 := t0
+			mem64[stack + frame.l8] = t0
 			// @loc builtin_coll.hydro:3454
-			t0 = mem64[r_s3 + 32]
-			t0 = mem64[t0 + r_s2 * 8]
+			t0 = mem64[r_s4 + 32]
+			mem64[stack + frame.e0] = t0
+			t0 = mem64[stack + frame.l8]
+			t0 <<= 3
+			t1 = mem64[stack + frame.e0]
+			t0 += t1
+			t0 = mem64[t0]
 			mem64[stack + frame.l9] = t0
 			// @loc builtin_coll.hydro:3455
-			t0 = mem64[r_s3 + 32]
+			t0 = mem64[r_s4 + 32]
 			mem64[stack + frame.e0] = t0
-			t0 := r_s2
+			t0 = mem64[stack + frame.l8]
 			t0 += 1
 			t0 <<= 3
 			t1 = mem64[stack + frame.e0]
@@ -20462,9 +20461,9 @@ _disp_async_step:
 			t0 = mem64[t0]
 			mem64[stack + frame.l10] = t0
 			// @loc builtin_coll.hydro:3456
-			t0 = mem64[r_s3 + 32]
+			t0 = mem64[r_s4 + 32]
 			mem64[stack + frame.e0] = t0
-			t0 := r_s2
+			t0 = mem64[stack + frame.l8]
 			t0 += 2
 			t0 <<= 3
 			t1 = mem64[stack + frame.e0]
@@ -20492,13 +20491,13 @@ _disp_async_step:
 			if t0 ~= 0 then
 				goto .L343
 			end
-			t0 = mem64[stack + frame.l7]
+			t0 := r_s2
 			t1 = 2
 			t0 &= t1
 			if t0 == 0 then
 				goto .L343
 			end
-			t0 = mem64[stack + frame.l7]
+			t0 := r_s2
 			t1 = 4
 			t0 &= t1
 			if t0 ~= 0 then
@@ -20512,7 +20511,7 @@ _disp_async_step:
 			t1 = mem64[stack + frame.e0]
 			t0 += t1
 			mem64[stack + frame.e0] = t0
-			t0 = mem64[stack + frame.l7]
+			t0 := r_s2
 			movi @t1, 18446744073709551613
 			t0 &= t1
 			t1 = 4
@@ -20529,7 +20528,7 @@ _disp_async_step:
 			invoke _disp_async_await_val
 			// @loc builtin_coll.hydro:3461
 			a0 := r_s1
-			a1 := r_s4
+			a1 = mem64[stack + frame.l2]
 			invoke core.gc_root_restore
 			// @loc builtin_coll.hydro:3462
 			goto .L337
@@ -20542,7 +20541,7 @@ _disp_async_step:
 			t1 = mem64[stack + frame.e0]
 			t0 += t1
 			mem64[stack + frame.e0] = t0
-			t0 = mem64[stack + frame.l6]
+			t0 := r_s3
 			t0 -= 1
 			t0 = sext32(t0)
 			a0 := t0
@@ -20562,7 +20561,7 @@ _disp_async_step:
 				t1 = mem64[stack + frame.e0]
 				t0 += t1
 				mem64[stack + frame.e0] = t0
-				t0 = mem64[stack + frame.l7]
+				t0 := r_s2
 				t1 = 2
 				t0 |= t1
 				a0 := t0
@@ -20574,7 +20573,7 @@ _disp_async_step:
 				goto .L338
 			end
 			// @loc builtin_coll.hydro:3469
-			movi @r_s2, 18444773748872577024
+			movi @r_s3, 18444773748872577024
 			// @loc builtin_coll.hydro:3470
 			t0 = mem64[stack + frame.l11]
 			t1 = 2
@@ -20612,7 +20611,7 @@ _disp_async_step:
 				end
 				invoke core.vm_call
 				t0 := r0
-				r_s2 := t0
+				r_s3 := t0
 			else
 				// @loc builtin_coll.hydro:3475
 				a0 := r_s1
@@ -20630,18 +20629,18 @@ _disp_async_step:
 				end
 				invoke core.vm_call
 				t0 := r0
-				r_s2 := t0
+				r_s3 := t0
 			end
 			// @loc builtin_coll.hydro:3477
 			movi @t0, 18444773748872577030
-			if r_s2 == t0 then
+			if r_s3 == t0 then
 				// @loc builtin_coll.hydro:3478
 				a0 := r_s1
 				invoke core.vm_clear_exception
 				t0 := r0
 				mem64[stack + frame.l15] = t0
 				// @loc builtin_coll.hydro:3479
-				t0 = mem64[stack + frame.l7]
+				t0 := r_s2
 				t0 &= 1
 				t0 = sext32(t0)
 				if t0 ~= 0 then
@@ -20681,7 +20680,7 @@ _disp_async_step:
 					t1 = mem64[stack + frame.e0]
 					t0 += t1
 					mem64[stack + frame.e0] = t0
-					t0 = mem64[stack + frame.l7]
+					t0 := r_s2
 					t0 |= 1
 					t0 = sext32(t0)
 					a0 := t0
@@ -20712,7 +20711,7 @@ _disp_async_step:
 				t1 = mem64[stack + frame.e0]
 				t0 += t1
 				mem64[stack + frame.e0] = t0
-				t0 = mem64[stack + frame.l7]
+				t0 := r_s2
 				movi @t1, 18446744073709551613
 				t0 &= t1
 				t1 = 4
@@ -20723,6 +20722,7 @@ _disp_async_step:
 				t1 = mem64[stack + frame.e0]
 				mem64[t1] = t0
 				// @loc builtin_coll.hydro:3490
+				r_s2 := r_s3
 				// @loc builtin_coll.hydro:3491
 				t0 = mem64[stack + frame.l11]
 				t1 = 4
@@ -20738,7 +20738,7 @@ _disp_async_step:
 				invoke _disp_async_await_val
 				// @loc builtin_coll.hydro:3495
 				a0 := r_s1
-				a1 := r_s4
+				a1 = mem64[stack + frame.l2]
 				invoke core.gc_root_restore
 				// @loc builtin_coll.hydro:3496
 				goto .L337
@@ -20758,7 +20758,7 @@ _disp_async_step:
 // @hydro-local disp_async_drain out_prom *core.JsObject builtin_coll.hydro 3505 1 4 0 8 6
 // @hydro-local disp_async_drain st *core.JsObject builtin_coll.hydro 3508 1 1 0 8 6
 // @hydro-local disp_async_drain se *u64 builtin_coll.hydro 3511 0 0 40 8 2
-// @hydro-local disp_async_drain flg i32 builtin_coll.hydro 3524 0 0 48 4 2
+// @hydro-local disp_async_drain flg i32 builtin_coll.hydro 3524 1 2 0 4 6
 // @loc builtin_coll.hydro:3501
 align 4
 disp_async_drain:
@@ -20767,7 +20767,7 @@ disp_async_drain:
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, e2: u64, l2: u64, l3: u64, l7: u64, l8: u64), outargs 48, align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, e2: u64, l2: u64, l3: u64, l7: u64), outargs 48, align 16
 			r_s0 := a0
 			r_s2 := a1
 			mem64[stack + frame.l2] = a2
@@ -20979,13 +20979,11 @@ disp_async_drain:
 				mem64[t1] = t0
 			end
 			// @loc builtin_coll.hydro:3524
-			t0 = 0
-			mem64[stack + frame.l8] = t0
+			r_s2 = 0
 			// @loc builtin_coll.hydro:3525
 			t0 = mem64[stack + frame.l2]
 			if t0 ~= 0 then
-				t0 = 1
-				mem64[stack + frame.l8] = t0
+				r_s2 = 1
 			end
 			// @loc builtin_coll.hydro:3526
 			t0 = mem64[r_s1 + 32]
@@ -20995,7 +20993,7 @@ disp_async_drain:
 			t1 = mem64[stack + frame.e0]
 			t0 += t1
 			mem64[stack + frame.e0] = t0
-			a0 = mem64[stack + frame.l8]
+			a0 := r_s2
 			invoke core.val_from_i32
 			t0 := r0
 			t1 = mem64[stack + frame.e0]
@@ -21155,7 +21153,7 @@ _check_disp_stack:
 // @hydro-local _dispatch_erm fd *core.JsFuncData builtin_coll.hydro 3825 1 1 0 8 6
 // @hydro-local _dispatch_erm st *core.JsObject builtin_coll.hydro 3827 1 1 0 8 6
 // @hydro-local _dispatch_erm ne u64 builtin_coll.hydro 3828 1 2 0 8 6
-// @hydro-local _dispatch_erm flg i32 builtin_coll.hydro 3829 0 0 288 4 2
+// @hydro-local _dispatch_erm flg i32 builtin_coll.hydro 3829 1 3 0 4 6
 // @loc builtin_coll.hydro:3547
 align 4
 _dispatch_erm:
@@ -21174,7 +21172,7 @@ _dispatch_erm:
 			mov @t0, x4
 			mov @t1, x5
 		end
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, e2: u64, e3: u64, l4: u64, l5: u64, l6: u64, l8: u64, l10: u64, l13: u64, l15: u64, l17: u64, l18: u64, l20: u64, l22: u64, l23: u64, l24: u64, l26: u64, l28: u64, l31: u64, l32: u64, l34: u64, l35: u64, l39: u64, l41: u64, l42: u64, l44: u64, l46: u64, l47: u64, l48: u64, l50: u64, l51: u64, l52: u64, l53: u64, l55: u64, l57: u64, l64: u64), outargs 48, align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, e2: u64, e3: u64, l4: u64, l5: u64, l6: u64, l8: u64, l10: u64, l13: u64, l15: u64, l17: u64, l18: u64, l20: u64, l22: u64, l23: u64, l24: u64, l26: u64, l28: u64, l31: u64, l32: u64, l34: u64, l35: u64, l39: u64, l41: u64, l42: u64, l44: u64, l46: u64, l47: u64, l48: u64, l50: u64, l51: u64, l52: u64, l53: u64, l55: u64, l57: u64), outargs 48, align 16
 			t0:32 := t0:32
 			mem64[stack + frame.l4] = t0
 			t0 := t1
@@ -22692,8 +22690,9 @@ _dispatch_erm:
 																					invoke core.val_as_i32
 																					t0 := r0
 																					t0 = sext32(t0)
-																					mem64[stack + frame.l64] = t0
+																					r_s3 := t0
 																					// @loc builtin_coll.hydro:3830
+																					t0 := r_s3
 																					t0 &= 1
 																					t0 = sext32(t0)
 																					if t0 ~= 0 then
@@ -22733,7 +22732,7 @@ _dispatch_erm:
 																						t1 = mem64[stack + frame.e0]
 																						t0 += t1
 																						mem64[stack + frame.e0] = t0
-																						t0 = mem64[stack + frame.l64]
+																						t0 := r_s3
 																						t0 |= 1
 																						t0 = sext32(t0)
 																						a0 := t0
@@ -22794,11 +22793,11 @@ _dispatch_erm:
 // @hydro-local _map_get_or_insert md *core.JsMapData builtin_coll.hydro 3849 1 3 0 8 6
 // @hydro-local _map_get_or_insert k u64 builtin_coll.hydro 3851 1 1 0 8 6
 // @hydro-local _map_get_or_insert a1 u64 builtin_coll.hydro 3852 0 0 24 8 2
-// @hydro-local _map_get_or_insert idx i32 builtin_coll.hydro 3857 0 0 32 4 2
+// @hydro-local _map_get_or_insert idx i32 builtin_coll.hydro 3857 1 2 0 4 6
 // @hydro-local _map_get_or_insert v u64 builtin_coll.hydro 3861 1 2 0 8 6
-// @hydro-local _map_get_or_insert mark u32 builtin_coll.hydro 3863 0 0 40 4 2
-// @hydro-local _map_get_or_insert cargs [1]u64 builtin_coll.hydro 3866 0 0 48 8 2
-// @hydro-local _map_get_or_insert ok_s bool builtin_coll.hydro 3874 0 0 56 1 2
+// @hydro-local _map_get_or_insert mark u32 builtin_coll.hydro 3863 0 0 32 4 2
+// @hydro-local _map_get_or_insert cargs [1]u64 builtin_coll.hydro 3866 0 0 40 8 2
+// @hydro-local _map_get_or_insert ok_s bool builtin_coll.hydro 3874 0 0 48 1 2
 // @loc builtin_coll.hydro:3848
 align 4
 _map_get_or_insert:
@@ -22814,7 +22813,7 @@ _map_get_or_insert:
 		elseif_arch aarch64
 			mov @t0, x4
 		end
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, l3: u64, l4: u64, l8: u64, l9: u64, l11: u64, l12: u64, l13: u64), outargs 48, align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, l3: u64, l4: u64, l8: u64, l11: u64, l12: u64, l13: u64), outargs 48, align 16
 			mem64[stack + frame.l4] = t0
 			r_s0 := a0
 			r_s1 := a1
@@ -22891,13 +22890,13 @@ _map_get_or_insert:
 			invoke _mapdata_find
 			t0 := r0
 			t0 = sext32(t0)
-			mem64[stack + frame.l9] = t0
+			r_s2 := t0
 			// @loc builtin_coll.hydro:3858
-			if t0 >=s 0 then
+			if r_s2 >=s 0 then
 				// @loc builtin_coll.hydro:3859
 				t0 = mem64[r_s3 + 16]
 				mem64[stack + frame.e0] = t0
-				t0 = mem64[stack + frame.l9]
+				t0 := r_s2
 				t1 = 24
 				t0 *= t1
 				t1 = mem64[stack + frame.e0]
@@ -23044,11 +23043,11 @@ _map_get_or_insert:
 // @hydro-local _wmap_get_or_insert md *core.JsMapData builtin_coll.hydro 3884 1 3 0 8 6
 // @hydro-local _wmap_get_or_insert k u64 builtin_coll.hydro 3886 1 2 0 8 6
 // @hydro-local _wmap_get_or_insert a1 u64 builtin_coll.hydro 3887 0 0 24 8 2
-// @hydro-local _wmap_get_or_insert idx i32 builtin_coll.hydro 3894 0 0 32 4 2
+// @hydro-local _wmap_get_or_insert idx i32 builtin_coll.hydro 3894 1 1 0 4 6
 // @hydro-local _wmap_get_or_insert v u64 builtin_coll.hydro 3898 1 1 0 8 6
-// @hydro-local _wmap_get_or_insert mark u32 builtin_coll.hydro 3900 0 0 40 4 2
-// @hydro-local _wmap_get_or_insert cargs [1]u64 builtin_coll.hydro 3903 0 0 48 8 2
-// @hydro-local _wmap_get_or_insert ok_s bool builtin_coll.hydro 3911 0 0 56 1 2
+// @hydro-local _wmap_get_or_insert mark u32 builtin_coll.hydro 3900 0 0 32 4 2
+// @hydro-local _wmap_get_or_insert cargs [1]u64 builtin_coll.hydro 3903 0 0 40 8 2
+// @hydro-local _wmap_get_or_insert ok_s bool builtin_coll.hydro 3911 0 0 48 1 2
 // @loc builtin_coll.hydro:3883
 align 4
 _wmap_get_or_insert:
@@ -23064,7 +23063,7 @@ _wmap_get_or_insert:
 		elseif_arch aarch64
 			mov @t0, x4
 		end
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, l3: u64, l4: u64, l8: u64, l9: u64, l11: u64, l12: u64, l13: u64), outargs 48, align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, l3: u64, l4: u64, l8: u64, l11: u64, l12: u64, l13: u64), outargs 48, align 16
 			mem64[stack + frame.l4] = t0
 			r_s0 := a0
 			r_s2 := a1
@@ -23147,13 +23146,13 @@ _wmap_get_or_insert:
 			invoke _mapdata_find
 			t0 := r0
 			t0 = sext32(t0)
-			mem64[stack + frame.l9] = t0
+			r_s1 := t0
 			// @loc builtin_coll.hydro:3895
-			if t0 >=s 0 then
+			if r_s1 >=s 0 then
 				// @loc builtin_coll.hydro:3896
 				t0 = mem64[r_s3 + 16]
 				mem64[stack + frame.e0] = t0
-				t0 = mem64[stack + frame.l9]
+				t0 := r_s1
 				t1 = 24
 				t0 *= t1
 				t1 = mem64[stack + frame.e0]
@@ -24040,7 +24039,7 @@ _finreg_unregister:
 // @hydro-local dispatch_builtin_coll io *core.JsObject builtin_coll.hydro 4085 0 0 152 8 2
 // @hydro-local dispatch_builtin_coll ek u64 builtin_coll.hydro 4086 0 0 160 8 2
 // @hydro-local dispatch_builtin_coll ev u64 builtin_coll.hydro 4091 0 0 168 8 2
-// @hydro-local dispatch_builtin_coll sargs [2]u64 builtin_coll.hydro 4095 0 0 2416 16 2
+// @hydro-local dispatch_builtin_coll sargs [2]u64 builtin_coll.hydro 4095 0 0 2408 16 2
 // @hydro-local dispatch_builtin_coll sr u64 builtin_coll.hydro 4098 0 0 176 8 2
 // @hydro-local dispatch_builtin_coll md *core.JsMapData builtin_coll.hydro 4109 1 4 0 8 6
 // @hydro-local dispatch_builtin_coll idx i32 builtin_coll.hydro 4111 0 0 184 4 2
@@ -24056,7 +24055,7 @@ _finreg_unregister:
 // @hydro-local dispatch_builtin_coll this_arg u64 builtin_coll.hydro 4157 0 0 216 8 2
 // @hydro-local dispatch_builtin_coll mark u32 builtin_coll.hydro 4158 0 0 224 4 2
 // @hydro-local dispatch_builtin_coll i u32 builtin_coll.hydro 4162 1 4 0 4 6
-// @hydro-local dispatch_builtin_coll cargs [3]u64 builtin_coll.hydro 4165 0 0 2432 24 2
+// @hydro-local dispatch_builtin_coll cargs [3]u64 builtin_coll.hydro 4165 0 0 2424 24 2
 // @hydro-local dispatch_builtin_coll r u64 builtin_coll.hydro 4169 0 0 232 8 2
 // @hydro-local dispatch_builtin_coll mo *core.JsObject builtin_coll.hydro 4181 0 0 240 8 2
 // @hydro-local dispatch_builtin_coll md *core.JsMapData builtin_coll.hydro 4181 1 4 0 8 6
@@ -24080,372 +24079,372 @@ _finreg_unregister:
 // @hydro-local dispatch_builtin_coll next_fn u64 builtin_coll.hydro 4250 0 0 352 8 2
 // @hydro-local dispatch_builtin_coll k_idx i64 builtin_coll.hydro 4254 0 0 360 8 2
 // @hydro-local dispatch_builtin_coll item u64 builtin_coll.hydro 4256 0 0 368 8 2
-// @hydro-local dispatch_builtin_coll status i32 builtin_coll.hydro 4256 0 0 376 4 2
-// @hydro-local dispatch_builtin_coll smark u32 builtin_coll.hydro 4259 0 0 384 4 2
-// @hydro-local dispatch_builtin_coll cargs [2]u64 builtin_coll.hydro 4261 0 0 2456 16 2
-// @hydro-local dispatch_builtin_coll gk u64 builtin_coll.hydro 4264 0 0 392 8 2
-// @hydro-local dispatch_builtin_coll eidx i32 builtin_coll.hydro 4269 0 0 400 4 2
+// @hydro-local dispatch_builtin_coll status i32 builtin_coll.hydro 4256 1 4 0 4 6
+// @hydro-local dispatch_builtin_coll smark u32 builtin_coll.hydro 4259 0 0 376 4 2
+// @hydro-local dispatch_builtin_coll cargs [2]u64 builtin_coll.hydro 4261 0 0 2448 16 2
+// @hydro-local dispatch_builtin_coll gk u64 builtin_coll.hydro 4264 0 0 384 8 2
+// @hydro-local dispatch_builtin_coll eidx i32 builtin_coll.hydro 4269 0 0 392 4 2
 // @hydro-local dispatch_builtin_coll grp *core.JsObject builtin_coll.hydro 4270 1 4 0 8 6
-// @hydro-local dispatch_builtin_coll ik u64 builtin_coll.hydro 4281 0 0 408 8 2
+// @hydro-local dispatch_builtin_coll ik u64 builtin_coll.hydro 4281 0 0 400 8 2
 // @hydro-local dispatch_builtin_coll mark u32 builtin_coll.hydro 4296 1 4 0 4 6
-// @hydro-local dispatch_builtin_coll proto *core.JsObject builtin_coll.hydro 4297 0 0 416 8 2
-// @hydro-local dispatch_builtin_coll ok_p bool builtin_coll.hydro 4297 0 0 424 1 2
-// @hydro-local dispatch_builtin_coll so *core.JsObject builtin_coll.hydro 4300 0 0 432 8 2
-// @hydro-local dispatch_builtin_coll md *core.JsMapData builtin_coll.hydro 4300 0 0 440 8 2
-// @hydro-local dispatch_builtin_coll a0 u64 builtin_coll.hydro 4305 0 0 448 8 2
-// @hydro-local dispatch_builtin_coll add_fn u64 builtin_coll.hydro 4307 0 0 456 8 2
-// @hydro-local dispatch_builtin_coll iter u64 builtin_coll.hydro 4314 0 0 464 8 2
-// @hydro-local dispatch_builtin_coll next_fn u64 builtin_coll.hydro 4314 0 0 472 8 2
-// @hydro-local dispatch_builtin_coll item u64 builtin_coll.hydro 4319 0 0 480 8 2
-// @hydro-local dispatch_builtin_coll status i32 builtin_coll.hydro 4319 0 0 488 4 2
-// @hydro-local dispatch_builtin_coll ar u64 builtin_coll.hydro 4322 0 0 496 8 2
-// @hydro-local dispatch_builtin_coll so *core.JsObject builtin_coll.hydro 4332 0 0 504 8 2
+// @hydro-local dispatch_builtin_coll proto *core.JsObject builtin_coll.hydro 4297 0 0 408 8 2
+// @hydro-local dispatch_builtin_coll ok_p bool builtin_coll.hydro 4297 0 0 416 1 2
+// @hydro-local dispatch_builtin_coll so *core.JsObject builtin_coll.hydro 4300 0 0 424 8 2
+// @hydro-local dispatch_builtin_coll md *core.JsMapData builtin_coll.hydro 4300 0 0 432 8 2
+// @hydro-local dispatch_builtin_coll a0 u64 builtin_coll.hydro 4305 0 0 440 8 2
+// @hydro-local dispatch_builtin_coll add_fn u64 builtin_coll.hydro 4307 0 0 448 8 2
+// @hydro-local dispatch_builtin_coll iter u64 builtin_coll.hydro 4314 0 0 456 8 2
+// @hydro-local dispatch_builtin_coll next_fn u64 builtin_coll.hydro 4314 0 0 464 8 2
+// @hydro-local dispatch_builtin_coll item u64 builtin_coll.hydro 4319 0 0 472 8 2
+// @hydro-local dispatch_builtin_coll status i32 builtin_coll.hydro 4319 0 0 480 4 2
+// @hydro-local dispatch_builtin_coll ar u64 builtin_coll.hydro 4322 0 0 488 8 2
+// @hydro-local dispatch_builtin_coll so *core.JsObject builtin_coll.hydro 4332 0 0 496 8 2
 // @hydro-local dispatch_builtin_coll md *core.JsMapData builtin_coll.hydro 4332 1 4 0 8 6
-// @hydro-local dispatch_builtin_coll v u64 builtin_coll.hydro 4334 0 0 512 8 2
+// @hydro-local dispatch_builtin_coll v u64 builtin_coll.hydro 4334 0 0 504 8 2
 // @hydro-local dispatch_builtin_coll md *core.JsMapData builtin_coll.hydro 4339 1 4 0 8 6
 // @hydro-local dispatch_builtin_coll md *core.JsMapData builtin_coll.hydro 4344 1 4 0 8 6
 // @hydro-local dispatch_builtin_coll md *core.JsMapData builtin_coll.hydro 4349 1 4 0 8 6
 // @hydro-local dispatch_builtin_coll md *core.JsMapData builtin_coll.hydro 4355 1 4 0 8 6
 // @hydro-local dispatch_builtin_coll so *core.JsObject builtin_coll.hydro 4360 1 4 0 8 6
-// @hydro-local dispatch_builtin_coll md *core.JsMapData builtin_coll.hydro 4360 0 0 520 8 2
-// @hydro-local dispatch_builtin_coll cb u64 builtin_coll.hydro 4362 0 0 528 8 2
-// @hydro-local dispatch_builtin_coll this_arg u64 builtin_coll.hydro 4366 0 0 536 8 2
-// @hydro-local dispatch_builtin_coll mark u32 builtin_coll.hydro 4367 0 0 544 4 2
+// @hydro-local dispatch_builtin_coll md *core.JsMapData builtin_coll.hydro 4360 0 0 512 8 2
+// @hydro-local dispatch_builtin_coll cb u64 builtin_coll.hydro 4362 0 0 520 8 2
+// @hydro-local dispatch_builtin_coll this_arg u64 builtin_coll.hydro 4366 0 0 528 8 2
+// @hydro-local dispatch_builtin_coll mark u32 builtin_coll.hydro 4367 0 0 536 4 2
 // @hydro-local dispatch_builtin_coll i u32 builtin_coll.hydro 4371 1 4 0 4 6
-// @hydro-local dispatch_builtin_coll cargs [3]u64 builtin_coll.hydro 4374 0 0 2472 24 2
-// @hydro-local dispatch_builtin_coll r u64 builtin_coll.hydro 4378 0 0 552 8 2
-// @hydro-local dispatch_builtin_coll so *core.JsObject builtin_coll.hydro 4390 0 0 560 8 2
+// @hydro-local dispatch_builtin_coll cargs [3]u64 builtin_coll.hydro 4374 0 0 2464 24 2
+// @hydro-local dispatch_builtin_coll r u64 builtin_coll.hydro 4378 0 0 544 8 2
+// @hydro-local dispatch_builtin_coll so *core.JsObject builtin_coll.hydro 4390 0 0 552 8 2
 // @hydro-local dispatch_builtin_coll md *core.JsMapData builtin_coll.hydro 4390 1 4 0 8 6
 // @hydro-local dispatch_builtin_coll kind u32 builtin_coll.hydro 4392 1 4 0 4 6
-// @hydro-local dispatch_builtin_coll it *core.JsObject builtin_coll.hydro 4400 0 0 568 8 2
+// @hydro-local dispatch_builtin_coll it *core.JsObject builtin_coll.hydro 4400 0 0 560 8 2
 // @hydro-local dispatch_builtin_coll so *core.JsObject builtin_coll.hydro 4407 1 4 0 8 6
-// @hydro-local dispatch_builtin_coll md *core.JsMapData builtin_coll.hydro 4408 0 0 576 8 2
+// @hydro-local dispatch_builtin_coll md *core.JsMapData builtin_coll.hydro 4408 0 0 568 8 2
 // @hydro-local dispatch_builtin_coll idx u32 builtin_coll.hydro 4409 1 4 0 4 6
-// @hydro-local dispatch_builtin_coll ikind u32 builtin_coll.hydro 4410 0 0 584 4 2
-// @hydro-local dispatch_builtin_coll ek u64 builtin_coll.hydro 4414 0 0 592 8 2
-// @hydro-local dispatch_builtin_coll mark u32 builtin_coll.hydro 4418 0 0 600 4 2
-// @hydro-local dispatch_builtin_coll pair *core.JsObject builtin_coll.hydro 4420 0 0 608 8 2
-// @hydro-local dispatch_builtin_coll res u64 builtin_coll.hydro 4425 0 0 616 8 2
-// @hydro-local dispatch_builtin_coll so *core.JsObject builtin_coll.hydro 4438 0 0 624 8 2
-// @hydro-local dispatch_builtin_coll md *core.JsMapData builtin_coll.hydro 4438 0 0 632 8 2
-// @hydro-local dispatch_builtin_coll rec SetRecord builtin_coll.hydro 4440 0 0 2496 40 2
+// @hydro-local dispatch_builtin_coll ikind u32 builtin_coll.hydro 4410 0 0 576 4 2
+// @hydro-local dispatch_builtin_coll ek u64 builtin_coll.hydro 4414 0 0 584 8 2
+// @hydro-local dispatch_builtin_coll mark u32 builtin_coll.hydro 4418 0 0 592 4 2
+// @hydro-local dispatch_builtin_coll pair *core.JsObject builtin_coll.hydro 4420 0 0 600 8 2
+// @hydro-local dispatch_builtin_coll res u64 builtin_coll.hydro 4425 0 0 608 8 2
+// @hydro-local dispatch_builtin_coll so *core.JsObject builtin_coll.hydro 4438 0 0 616 8 2
+// @hydro-local dispatch_builtin_coll md *core.JsMapData builtin_coll.hydro 4438 0 0 624 8 2
+// @hydro-local dispatch_builtin_coll rec SetRecord builtin_coll.hydro 4440 0 0 2488 40 2
 // @hydro-local dispatch_builtin_coll mark u32 builtin_coll.hydro 4442 1 4 0 4 6
-// @hydro-local dispatch_builtin_coll iter u64 builtin_coll.hydro 4446 0 0 640 8 2
-// @hydro-local dispatch_builtin_coll next_fn u64 builtin_coll.hydro 4446 0 0 648 8 2
-// @hydro-local dispatch_builtin_coll res_o *core.JsObject builtin_coll.hydro 4450 0 0 656 8 2
-// @hydro-local dispatch_builtin_coll res_md *core.JsMapData builtin_coll.hydro 4450 0 0 664 8 2
-// @hydro-local dispatch_builtin_coll item u64 builtin_coll.hydro 4454 0 0 672 8 2
-// @hydro-local dispatch_builtin_coll status i32 builtin_coll.hydro 4454 0 0 680 4 2
-// @hydro-local dispatch_builtin_coll cv u64 builtin_coll.hydro 4457 0 0 688 8 2
-// @hydro-local dispatch_builtin_coll so *core.JsObject builtin_coll.hydro 4466 0 0 696 8 2
+// @hydro-local dispatch_builtin_coll iter u64 builtin_coll.hydro 4446 0 0 632 8 2
+// @hydro-local dispatch_builtin_coll next_fn u64 builtin_coll.hydro 4446 0 0 640 8 2
+// @hydro-local dispatch_builtin_coll res_o *core.JsObject builtin_coll.hydro 4450 0 0 648 8 2
+// @hydro-local dispatch_builtin_coll res_md *core.JsMapData builtin_coll.hydro 4450 0 0 656 8 2
+// @hydro-local dispatch_builtin_coll item u64 builtin_coll.hydro 4454 0 0 664 8 2
+// @hydro-local dispatch_builtin_coll status i32 builtin_coll.hydro 4454 0 0 672 4 2
+// @hydro-local dispatch_builtin_coll cv u64 builtin_coll.hydro 4457 0 0 680 8 2
+// @hydro-local dispatch_builtin_coll so *core.JsObject builtin_coll.hydro 4466 0 0 688 8 2
 // @hydro-local dispatch_builtin_coll md *core.JsMapData builtin_coll.hydro 4466 1 4 0 8 6
-// @hydro-local dispatch_builtin_coll rec SetRecord builtin_coll.hydro 4468 0 0 2536 40 2
-// @hydro-local dispatch_builtin_coll mark u32 builtin_coll.hydro 4470 0 0 704 4 2
-// @hydro-local dispatch_builtin_coll res_o *core.JsObject builtin_coll.hydro 4475 0 0 712 8 2
-// @hydro-local dispatch_builtin_coll res_md *core.JsMapData builtin_coll.hydro 4475 0 0 720 8 2
-// @hydro-local dispatch_builtin_coll i u32 builtin_coll.hydro 4479 0 0 728 4 2
-// @hydro-local dispatch_builtin_coll ev u64 builtin_coll.hydro 4482 0 0 736 8 2
-// @hydro-local dispatch_builtin_coll hv u64 builtin_coll.hydro 4483 0 0 744 8 2
-// @hydro-local dispatch_builtin_coll iter u64 builtin_coll.hydro 4494 0 0 752 8 2
-// @hydro-local dispatch_builtin_coll next_fn u64 builtin_coll.hydro 4494 0 0 760 8 2
-// @hydro-local dispatch_builtin_coll item u64 builtin_coll.hydro 4499 0 0 768 8 2
-// @hydro-local dispatch_builtin_coll status i32 builtin_coll.hydro 4499 0 0 776 4 2
-// @hydro-local dispatch_builtin_coll cv u64 builtin_coll.hydro 4502 0 0 784 8 2
+// @hydro-local dispatch_builtin_coll rec SetRecord builtin_coll.hydro 4468 0 0 2528 40 2
+// @hydro-local dispatch_builtin_coll mark u32 builtin_coll.hydro 4470 0 0 696 4 2
+// @hydro-local dispatch_builtin_coll res_o *core.JsObject builtin_coll.hydro 4475 0 0 704 8 2
+// @hydro-local dispatch_builtin_coll res_md *core.JsMapData builtin_coll.hydro 4475 0 0 712 8 2
+// @hydro-local dispatch_builtin_coll i u32 builtin_coll.hydro 4479 0 0 720 4 2
+// @hydro-local dispatch_builtin_coll ev u64 builtin_coll.hydro 4482 0 0 728 8 2
+// @hydro-local dispatch_builtin_coll hv u64 builtin_coll.hydro 4483 0 0 736 8 2
+// @hydro-local dispatch_builtin_coll iter u64 builtin_coll.hydro 4494 0 0 744 8 2
+// @hydro-local dispatch_builtin_coll next_fn u64 builtin_coll.hydro 4494 0 0 752 8 2
+// @hydro-local dispatch_builtin_coll item u64 builtin_coll.hydro 4499 0 0 760 8 2
+// @hydro-local dispatch_builtin_coll status i32 builtin_coll.hydro 4499 0 0 768 4 2
+// @hydro-local dispatch_builtin_coll cv u64 builtin_coll.hydro 4502 0 0 776 8 2
 // @hydro-local dispatch_builtin_coll so *core.JsObject builtin_coll.hydro 4514 1 4 0 8 6
-// @hydro-local dispatch_builtin_coll md *core.JsMapData builtin_coll.hydro 4514 0 0 792 8 2
-// @hydro-local dispatch_builtin_coll rec SetRecord builtin_coll.hydro 4516 0 0 2576 40 2
-// @hydro-local dispatch_builtin_coll mark u32 builtin_coll.hydro 4518 0 0 800 4 2
-// @hydro-local dispatch_builtin_coll res_o *core.JsObject builtin_coll.hydro 4523 0 0 808 8 2
+// @hydro-local dispatch_builtin_coll md *core.JsMapData builtin_coll.hydro 4514 0 0 784 8 2
+// @hydro-local dispatch_builtin_coll rec SetRecord builtin_coll.hydro 4516 0 0 2568 40 2
+// @hydro-local dispatch_builtin_coll mark u32 builtin_coll.hydro 4518 0 0 792 4 2
+// @hydro-local dispatch_builtin_coll res_o *core.JsObject builtin_coll.hydro 4523 0 0 800 8 2
 // @hydro-local dispatch_builtin_coll res_md *core.JsMapData builtin_coll.hydro 4523 1 4 0 8 6
-// @hydro-local dispatch_builtin_coll i u32 builtin_coll.hydro 4527 0 0 816 4 2
-// @hydro-local dispatch_builtin_coll ev u64 builtin_coll.hydro 4530 0 0 824 8 2
-// @hydro-local dispatch_builtin_coll hv u64 builtin_coll.hydro 4531 0 0 832 8 2
-// @hydro-local dispatch_builtin_coll iter u64 builtin_coll.hydro 4540 0 0 840 8 2
-// @hydro-local dispatch_builtin_coll next_fn u64 builtin_coll.hydro 4540 0 0 848 8 2
-// @hydro-local dispatch_builtin_coll item u64 builtin_coll.hydro 4545 0 0 856 8 2
-// @hydro-local dispatch_builtin_coll status i32 builtin_coll.hydro 4545 0 0 864 4 2
+// @hydro-local dispatch_builtin_coll i u32 builtin_coll.hydro 4527 0 0 808 4 2
+// @hydro-local dispatch_builtin_coll ev u64 builtin_coll.hydro 4530 0 0 816 8 2
+// @hydro-local dispatch_builtin_coll hv u64 builtin_coll.hydro 4531 0 0 824 8 2
+// @hydro-local dispatch_builtin_coll iter u64 builtin_coll.hydro 4540 0 0 832 8 2
+// @hydro-local dispatch_builtin_coll next_fn u64 builtin_coll.hydro 4540 0 0 840 8 2
+// @hydro-local dispatch_builtin_coll item u64 builtin_coll.hydro 4545 0 0 848 8 2
+// @hydro-local dispatch_builtin_coll status i32 builtin_coll.hydro 4545 0 0 856 4 2
 // @hydro-local dispatch_builtin_coll so *core.JsObject builtin_coll.hydro 4555 1 4 0 8 6
-// @hydro-local dispatch_builtin_coll md *core.JsMapData builtin_coll.hydro 4555 0 0 872 8 2
-// @hydro-local dispatch_builtin_coll rec SetRecord builtin_coll.hydro 4557 0 0 2616 40 2
-// @hydro-local dispatch_builtin_coll mark u32 builtin_coll.hydro 4559 0 0 880 4 2
-// @hydro-local dispatch_builtin_coll iter u64 builtin_coll.hydro 4563 0 0 888 8 2
-// @hydro-local dispatch_builtin_coll next_fn u64 builtin_coll.hydro 4563 0 0 896 8 2
-// @hydro-local dispatch_builtin_coll res_o *core.JsObject builtin_coll.hydro 4567 0 0 904 8 2
-// @hydro-local dispatch_builtin_coll res_md *core.JsMapData builtin_coll.hydro 4567 0 0 912 8 2
-// @hydro-local dispatch_builtin_coll item u64 builtin_coll.hydro 4571 1 4 0 8 6
-// @hydro-local dispatch_builtin_coll status i32 builtin_coll.hydro 4571 0 0 920 4 2
+// @hydro-local dispatch_builtin_coll md *core.JsMapData builtin_coll.hydro 4555 0 0 864 8 2
+// @hydro-local dispatch_builtin_coll rec SetRecord builtin_coll.hydro 4557 0 0 2608 40 2
+// @hydro-local dispatch_builtin_coll mark u32 builtin_coll.hydro 4559 0 0 872 4 2
+// @hydro-local dispatch_builtin_coll iter u64 builtin_coll.hydro 4563 0 0 880 8 2
+// @hydro-local dispatch_builtin_coll next_fn u64 builtin_coll.hydro 4563 0 0 888 8 2
+// @hydro-local dispatch_builtin_coll res_o *core.JsObject builtin_coll.hydro 4567 0 0 896 8 2
+// @hydro-local dispatch_builtin_coll res_md *core.JsMapData builtin_coll.hydro 4567 0 0 904 8 2
+// @hydro-local dispatch_builtin_coll item u64 builtin_coll.hydro 4571 0 0 912 8 2
+// @hydro-local dispatch_builtin_coll status i32 builtin_coll.hydro 4571 1 4 0 4 6
 // @hydro-local dispatch_builtin_coll cv u64 builtin_coll.hydro 4574 1 4 0 8 6
-// @hydro-local dispatch_builtin_coll in_res bool builtin_coll.hydro 4575 0 0 928 1 2
+// @hydro-local dispatch_builtin_coll in_res bool builtin_coll.hydro 4575 0 0 920 1 2
 // @hydro-local dispatch_builtin_coll so *core.JsObject builtin_coll.hydro 4592 1 4 0 8 6
-// @hydro-local dispatch_builtin_coll md *core.JsMapData builtin_coll.hydro 4592 0 0 936 8 2
-// @hydro-local dispatch_builtin_coll rec SetRecord builtin_coll.hydro 4594 0 0 2656 40 2
-// @hydro-local dispatch_builtin_coll mark u32 builtin_coll.hydro 4599 0 0 944 4 2
+// @hydro-local dispatch_builtin_coll md *core.JsMapData builtin_coll.hydro 4592 0 0 928 8 2
+// @hydro-local dispatch_builtin_coll rec SetRecord builtin_coll.hydro 4594 0 0 2648 40 2
+// @hydro-local dispatch_builtin_coll mark u32 builtin_coll.hydro 4599 0 0 936 4 2
 // @hydro-local dispatch_builtin_coll i u32 builtin_coll.hydro 4603 1 4 0 4 6
-// @hydro-local dispatch_builtin_coll ev u64 builtin_coll.hydro 4606 0 0 952 8 2
-// @hydro-local dispatch_builtin_coll hv u64 builtin_coll.hydro 4607 0 0 960 8 2
-// @hydro-local dispatch_builtin_coll so *core.JsObject builtin_coll.hydro 4620 0 0 968 8 2
-// @hydro-local dispatch_builtin_coll md *core.JsMapData builtin_coll.hydro 4620 0 0 976 8 2
-// @hydro-local dispatch_builtin_coll rec SetRecord builtin_coll.hydro 4622 0 0 2696 40 2
+// @hydro-local dispatch_builtin_coll ev u64 builtin_coll.hydro 4606 0 0 944 8 2
+// @hydro-local dispatch_builtin_coll hv u64 builtin_coll.hydro 4607 0 0 952 8 2
+// @hydro-local dispatch_builtin_coll so *core.JsObject builtin_coll.hydro 4620 0 0 960 8 2
+// @hydro-local dispatch_builtin_coll md *core.JsMapData builtin_coll.hydro 4620 0 0 968 8 2
+// @hydro-local dispatch_builtin_coll rec SetRecord builtin_coll.hydro 4622 0 0 2688 40 2
 // @hydro-local dispatch_builtin_coll mark u32 builtin_coll.hydro 4627 1 4 0 4 6
-// @hydro-local dispatch_builtin_coll iter u64 builtin_coll.hydro 4631 0 0 984 8 2
-// @hydro-local dispatch_builtin_coll next_fn u64 builtin_coll.hydro 4631 0 0 992 8 2
-// @hydro-local dispatch_builtin_coll item u64 builtin_coll.hydro 4636 0 0 1000 8 2
-// @hydro-local dispatch_builtin_coll status i32 builtin_coll.hydro 4636 0 0 1008 4 2
-// @hydro-local dispatch_builtin_coll so *core.JsObject builtin_coll.hydro 4649 0 0 1016 8 2
-// @hydro-local dispatch_builtin_coll md *core.JsMapData builtin_coll.hydro 4649 0 0 1024 8 2
-// @hydro-local dispatch_builtin_coll rec SetRecord builtin_coll.hydro 4651 0 0 2736 40 2
+// @hydro-local dispatch_builtin_coll iter u64 builtin_coll.hydro 4631 0 0 976 8 2
+// @hydro-local dispatch_builtin_coll next_fn u64 builtin_coll.hydro 4631 0 0 984 8 2
+// @hydro-local dispatch_builtin_coll item u64 builtin_coll.hydro 4636 0 0 992 8 2
+// @hydro-local dispatch_builtin_coll status i32 builtin_coll.hydro 4636 0 0 1000 4 2
+// @hydro-local dispatch_builtin_coll so *core.JsObject builtin_coll.hydro 4649 0 0 1008 8 2
+// @hydro-local dispatch_builtin_coll md *core.JsMapData builtin_coll.hydro 4649 0 0 1016 8 2
+// @hydro-local dispatch_builtin_coll rec SetRecord builtin_coll.hydro 4651 0 0 2728 40 2
 // @hydro-local dispatch_builtin_coll mark u32 builtin_coll.hydro 4653 1 4 0 4 6
-// @hydro-local dispatch_builtin_coll i u32 builtin_coll.hydro 4659 0 0 1032 4 2
-// @hydro-local dispatch_builtin_coll ev u64 builtin_coll.hydro 4662 0 0 1040 8 2
-// @hydro-local dispatch_builtin_coll hv u64 builtin_coll.hydro 4663 0 0 1048 8 2
-// @hydro-local dispatch_builtin_coll iter u64 builtin_coll.hydro 4673 0 0 1056 8 2
-// @hydro-local dispatch_builtin_coll next_fn u64 builtin_coll.hydro 4673 0 0 1064 8 2
-// @hydro-local dispatch_builtin_coll item u64 builtin_coll.hydro 4678 0 0 1072 8 2
-// @hydro-local dispatch_builtin_coll status i32 builtin_coll.hydro 4678 0 0 1080 4 2
+// @hydro-local dispatch_builtin_coll i u32 builtin_coll.hydro 4659 0 0 1024 4 2
+// @hydro-local dispatch_builtin_coll ev u64 builtin_coll.hydro 4662 0 0 1032 8 2
+// @hydro-local dispatch_builtin_coll hv u64 builtin_coll.hydro 4663 0 0 1040 8 2
+// @hydro-local dispatch_builtin_coll iter u64 builtin_coll.hydro 4673 0 0 1048 8 2
+// @hydro-local dispatch_builtin_coll next_fn u64 builtin_coll.hydro 4673 0 0 1056 8 2
+// @hydro-local dispatch_builtin_coll item u64 builtin_coll.hydro 4678 0 0 1064 8 2
+// @hydro-local dispatch_builtin_coll status i32 builtin_coll.hydro 4678 0 0 1072 4 2
 // @hydro-local dispatch_builtin_coll mark u32 builtin_coll.hydro 4698 1 4 0 4 6
-// @hydro-local dispatch_builtin_coll proto *core.JsObject builtin_coll.hydro 4699 0 0 1088 8 2
-// @hydro-local dispatch_builtin_coll ok_p bool builtin_coll.hydro 4699 0 0 1096 1 2
-// @hydro-local dispatch_builtin_coll wm *core.JsObject builtin_coll.hydro 4702 0 0 1104 8 2
-// @hydro-local dispatch_builtin_coll md *core.JsMapData builtin_coll.hydro 4705 0 0 1112 8 2
-// @hydro-local dispatch_builtin_coll a0 u64 builtin_coll.hydro 4710 0 0 1120 8 2
-// @hydro-local dispatch_builtin_coll set_fn u64 builtin_coll.hydro 4712 0 0 1128 8 2
-// @hydro-local dispatch_builtin_coll iter u64 builtin_coll.hydro 4719 0 0 1136 8 2
-// @hydro-local dispatch_builtin_coll next_fn u64 builtin_coll.hydro 4719 0 0 1144 8 2
-// @hydro-local dispatch_builtin_coll k0 u64 builtin_coll.hydro 4723 0 0 1152 8 2
-// @hydro-local dispatch_builtin_coll k1 u64 builtin_coll.hydro 4725 0 0 1160 8 2
-// @hydro-local dispatch_builtin_coll item u64 builtin_coll.hydro 4728 0 0 1168 8 2
-// @hydro-local dispatch_builtin_coll status i32 builtin_coll.hydro 4728 0 0 1176 4 2
-// @hydro-local dispatch_builtin_coll smark u32 builtin_coll.hydro 4735 0 0 1184 4 2
-// @hydro-local dispatch_builtin_coll io *core.JsObject builtin_coll.hydro 4737 0 0 1192 8 2
-// @hydro-local dispatch_builtin_coll ek u64 builtin_coll.hydro 4738 0 0 1200 8 2
-// @hydro-local dispatch_builtin_coll ev u64 builtin_coll.hydro 4743 0 0 1208 8 2
-// @hydro-local dispatch_builtin_coll sargs [2]u64 builtin_coll.hydro 4747 0 0 2776 16 2
-// @hydro-local dispatch_builtin_coll sr u64 builtin_coll.hydro 4750 0 0 1216 8 2
+// @hydro-local dispatch_builtin_coll proto *core.JsObject builtin_coll.hydro 4699 0 0 1080 8 2
+// @hydro-local dispatch_builtin_coll ok_p bool builtin_coll.hydro 4699 0 0 1088 1 2
+// @hydro-local dispatch_builtin_coll wm *core.JsObject builtin_coll.hydro 4702 0 0 1096 8 2
+// @hydro-local dispatch_builtin_coll md *core.JsMapData builtin_coll.hydro 4705 0 0 1104 8 2
+// @hydro-local dispatch_builtin_coll a0 u64 builtin_coll.hydro 4710 0 0 1112 8 2
+// @hydro-local dispatch_builtin_coll set_fn u64 builtin_coll.hydro 4712 0 0 1120 8 2
+// @hydro-local dispatch_builtin_coll iter u64 builtin_coll.hydro 4719 0 0 1128 8 2
+// @hydro-local dispatch_builtin_coll next_fn u64 builtin_coll.hydro 4719 0 0 1136 8 2
+// @hydro-local dispatch_builtin_coll k0 u64 builtin_coll.hydro 4723 0 0 1144 8 2
+// @hydro-local dispatch_builtin_coll k1 u64 builtin_coll.hydro 4725 0 0 1152 8 2
+// @hydro-local dispatch_builtin_coll item u64 builtin_coll.hydro 4728 0 0 1160 8 2
+// @hydro-local dispatch_builtin_coll status i32 builtin_coll.hydro 4728 0 0 1168 4 2
+// @hydro-local dispatch_builtin_coll smark u32 builtin_coll.hydro 4735 0 0 1176 4 2
+// @hydro-local dispatch_builtin_coll io *core.JsObject builtin_coll.hydro 4737 0 0 1184 8 2
+// @hydro-local dispatch_builtin_coll ek u64 builtin_coll.hydro 4738 0 0 1192 8 2
+// @hydro-local dispatch_builtin_coll ev u64 builtin_coll.hydro 4743 0 0 1200 8 2
+// @hydro-local dispatch_builtin_coll sargs [2]u64 builtin_coll.hydro 4747 0 0 2768 16 2
+// @hydro-local dispatch_builtin_coll sr u64 builtin_coll.hydro 4750 0 0 1208 8 2
 // @hydro-local dispatch_builtin_coll md *core.JsMapData builtin_coll.hydro 4761 1 4 0 8 6
-// @hydro-local dispatch_builtin_coll k u64 builtin_coll.hydro 4763 0 0 1224 8 2
-// @hydro-local dispatch_builtin_coll idx i32 builtin_coll.hydro 4765 0 0 1232 4 2
-// @hydro-local dispatch_builtin_coll wm *core.JsObject builtin_coll.hydro 4770 0 0 1240 8 2
+// @hydro-local dispatch_builtin_coll k u64 builtin_coll.hydro 4763 0 0 1216 8 2
+// @hydro-local dispatch_builtin_coll idx i32 builtin_coll.hydro 4765 0 0 1224 4 2
+// @hydro-local dispatch_builtin_coll wm *core.JsObject builtin_coll.hydro 4770 0 0 1232 8 2
 // @hydro-local dispatch_builtin_coll md *core.JsMapData builtin_coll.hydro 4770 1 4 0 8 6
-// @hydro-local dispatch_builtin_coll k u64 builtin_coll.hydro 4772 0 0 1248 8 2
+// @hydro-local dispatch_builtin_coll k u64 builtin_coll.hydro 4772 0 0 1240 8 2
 // @hydro-local dispatch_builtin_coll md *core.JsMapData builtin_coll.hydro 4786 1 4 0 8 6
-// @hydro-local dispatch_builtin_coll k u64 builtin_coll.hydro 4788 0 0 1256 8 2
+// @hydro-local dispatch_builtin_coll k u64 builtin_coll.hydro 4788 0 0 1248 8 2
 // @hydro-local dispatch_builtin_coll md *core.JsMapData builtin_coll.hydro 4793 1 4 0 8 6
-// @hydro-local dispatch_builtin_coll k u64 builtin_coll.hydro 4795 0 0 1264 8 2
+// @hydro-local dispatch_builtin_coll k u64 builtin_coll.hydro 4795 0 0 1256 8 2
 // @hydro-local dispatch_builtin_coll mark u32 builtin_coll.hydro 4803 1 4 0 4 6
-// @hydro-local dispatch_builtin_coll proto *core.JsObject builtin_coll.hydro 4804 0 0 1272 8 2
-// @hydro-local dispatch_builtin_coll ok_p bool builtin_coll.hydro 4804 0 0 1280 1 2
-// @hydro-local dispatch_builtin_coll ws *core.JsObject builtin_coll.hydro 4807 0 0 1288 8 2
-// @hydro-local dispatch_builtin_coll md *core.JsMapData builtin_coll.hydro 4810 0 0 1296 8 2
-// @hydro-local dispatch_builtin_coll a0 u64 builtin_coll.hydro 4815 0 0 1304 8 2
-// @hydro-local dispatch_builtin_coll add_fn u64 builtin_coll.hydro 4817 0 0 1312 8 2
-// @hydro-local dispatch_builtin_coll iter u64 builtin_coll.hydro 4824 0 0 1320 8 2
-// @hydro-local dispatch_builtin_coll next_fn u64 builtin_coll.hydro 4824 0 0 1328 8 2
-// @hydro-local dispatch_builtin_coll item u64 builtin_coll.hydro 4829 0 0 1336 8 2
-// @hydro-local dispatch_builtin_coll status i32 builtin_coll.hydro 4829 0 0 1344 4 2
-// @hydro-local dispatch_builtin_coll ar u64 builtin_coll.hydro 4832 0 0 1352 8 2
-// @hydro-local dispatch_builtin_coll ws *core.JsObject builtin_coll.hydro 4842 0 0 1360 8 2
+// @hydro-local dispatch_builtin_coll proto *core.JsObject builtin_coll.hydro 4804 0 0 1264 8 2
+// @hydro-local dispatch_builtin_coll ok_p bool builtin_coll.hydro 4804 0 0 1272 1 2
+// @hydro-local dispatch_builtin_coll ws *core.JsObject builtin_coll.hydro 4807 0 0 1280 8 2
+// @hydro-local dispatch_builtin_coll md *core.JsMapData builtin_coll.hydro 4810 0 0 1288 8 2
+// @hydro-local dispatch_builtin_coll a0 u64 builtin_coll.hydro 4815 0 0 1296 8 2
+// @hydro-local dispatch_builtin_coll add_fn u64 builtin_coll.hydro 4817 0 0 1304 8 2
+// @hydro-local dispatch_builtin_coll iter u64 builtin_coll.hydro 4824 0 0 1312 8 2
+// @hydro-local dispatch_builtin_coll next_fn u64 builtin_coll.hydro 4824 0 0 1320 8 2
+// @hydro-local dispatch_builtin_coll item u64 builtin_coll.hydro 4829 0 0 1328 8 2
+// @hydro-local dispatch_builtin_coll status i32 builtin_coll.hydro 4829 0 0 1336 4 2
+// @hydro-local dispatch_builtin_coll ar u64 builtin_coll.hydro 4832 0 0 1344 8 2
+// @hydro-local dispatch_builtin_coll ws *core.JsObject builtin_coll.hydro 4842 0 0 1352 8 2
 // @hydro-local dispatch_builtin_coll md *core.JsMapData builtin_coll.hydro 4842 1 4 0 8 6
-// @hydro-local dispatch_builtin_coll k u64 builtin_coll.hydro 4844 0 0 1368 8 2
+// @hydro-local dispatch_builtin_coll k u64 builtin_coll.hydro 4844 0 0 1360 8 2
 // @hydro-local dispatch_builtin_coll md *core.JsMapData builtin_coll.hydro 4852 1 4 0 8 6
-// @hydro-local dispatch_builtin_coll k u64 builtin_coll.hydro 4854 0 0 1376 8 2
+// @hydro-local dispatch_builtin_coll k u64 builtin_coll.hydro 4854 0 0 1368 8 2
 // @hydro-local dispatch_builtin_coll md *core.JsMapData builtin_coll.hydro 4859 1 4 0 8 6
-// @hydro-local dispatch_builtin_coll k u64 builtin_coll.hydro 4861 0 0 1384 8 2
-// @hydro-local dispatch_builtin_coll tgt u64 builtin_coll.hydro 4869 0 0 1392 8 2
-// @hydro-local dispatch_builtin_coll mark u32 builtin_coll.hydro 4873 0 0 1400 4 2
+// @hydro-local dispatch_builtin_coll k u64 builtin_coll.hydro 4861 0 0 1376 8 2
+// @hydro-local dispatch_builtin_coll tgt u64 builtin_coll.hydro 4869 0 0 1384 8 2
+// @hydro-local dispatch_builtin_coll mark u32 builtin_coll.hydro 4873 0 0 1392 4 2
 // @hydro-local dispatch_builtin_coll proto *core.JsObject builtin_coll.hydro 4875 1 4 0 8 6
-// @hydro-local dispatch_builtin_coll ok_p bool builtin_coll.hydro 4875 0 0 1408 1 2
+// @hydro-local dispatch_builtin_coll ok_p bool builtin_coll.hydro 4875 0 0 1400 1 2
 // @hydro-local dispatch_builtin_coll wr_obj *core.JsObject builtin_coll.hydro 4878 1 4 0 8 6
-// @hydro-local dispatch_builtin_coll wr *core.JsWeakRefData builtin_coll.hydro 4881 0 0 1416 8 2
+// @hydro-local dispatch_builtin_coll wr *core.JsWeakRefData builtin_coll.hydro 4881 0 0 1408 8 2
 // @hydro-local dispatch_builtin_coll o *core.JsObject builtin_coll.hydro 4893 1 4 0 8 6
 // @hydro-local dispatch_builtin_coll wr *core.JsWeakRefData builtin_coll.hydro 4897 1 4 0 8 6
-// @hydro-local dispatch_builtin_coll exec u64 builtin_coll.hydro 4916 0 0 1424 8 2
-// @hydro-local dispatch_builtin_coll mark u32 builtin_coll.hydro 4920 0 0 1432 4 2
+// @hydro-local dispatch_builtin_coll exec u64 builtin_coll.hydro 4916 0 0 1416 8 2
+// @hydro-local dispatch_builtin_coll mark u32 builtin_coll.hydro 4920 0 0 1424 4 2
 // @hydro-local dispatch_builtin_coll prom *core.JsObject builtin_coll.hydro 4922 1 4 0 8 6
-// @hydro-local dispatch_builtin_coll proto *core.JsObject builtin_coll.hydro 4925 0 0 1440 8 2
-// @hydro-local dispatch_builtin_coll ok_p bool builtin_coll.hydro 4925 0 0 1448 1 2
-// @hydro-local dispatch_builtin_coll res_fn *core.JsObject builtin_coll.hydro 4930 0 0 1456 8 2
-// @hydro-local dispatch_builtin_coll rej_fn *core.JsObject builtin_coll.hydro 4930 0 0 1464 8 2
-// @hydro-local dispatch_builtin_coll eargs [2]u64 builtin_coll.hydro 4935 0 0 2792 16 2
-// @hydro-local dispatch_builtin_coll er u64 builtin_coll.hydro 4938 0 0 1472 8 2
-// @hydro-local dispatch_builtin_coll exc u64 builtin_coll.hydro 4940 0 0 1480 8 2
+// @hydro-local dispatch_builtin_coll proto *core.JsObject builtin_coll.hydro 4925 0 0 1432 8 2
+// @hydro-local dispatch_builtin_coll ok_p bool builtin_coll.hydro 4925 0 0 1440 1 2
+// @hydro-local dispatch_builtin_coll res_fn *core.JsObject builtin_coll.hydro 4930 0 0 1448 8 2
+// @hydro-local dispatch_builtin_coll rej_fn *core.JsObject builtin_coll.hydro 4930 0 0 1456 8 2
+// @hydro-local dispatch_builtin_coll eargs [2]u64 builtin_coll.hydro 4935 0 0 2784 16 2
+// @hydro-local dispatch_builtin_coll er u64 builtin_coll.hydro 4938 0 0 1464 8 2
+// @hydro-local dispatch_builtin_coll exc u64 builtin_coll.hydro 4940 0 0 1472 8 2
 // @hydro-local dispatch_builtin_coll fd *core.JsFuncData builtin_coll.hydro 4947 1 4 0 8 6
-// @hydro-local dispatch_builtin_coll guard *core.JsObject builtin_coll.hydro 4952 0 0 1488 8 2
+// @hydro-local dispatch_builtin_coll guard *core.JsObject builtin_coll.hydro 4952 0 0 1480 8 2
 // @hydro-local dispatch_builtin_coll prom *core.JsObject builtin_coll.hydro 4958 1 4 0 8 6
 // @hydro-local dispatch_builtin_coll child *core.JsObject builtin_coll.hydro 4970 1 4 0 8 6
-// @hydro-local dispatch_builtin_coll handler u64 builtin_coll.hydro 4971 0 0 1496 8 2
-// @hydro-local dispatch_builtin_coll arg_v u64 builtin_coll.hydro 4972 0 0 1504 8 2
-// @hydro-local dispatch_builtin_coll mark u32 builtin_coll.hydro 4973 0 0 1512 4 2
-// @hydro-local dispatch_builtin_coll ret_v u64 builtin_coll.hydro 4977 0 0 1520 8 2
-// @hydro-local dispatch_builtin_coll fn_idx u64 builtin_coll.hydro 4980 0 0 1528 8 2
-// @hydro-local dispatch_builtin_coll res u64 builtin_coll.hydro 4991 0 0 1536 8 2
-// @hydro-local dispatch_builtin_coll exc u64 builtin_coll.hydro 4993 0 0 1544 8 2
+// @hydro-local dispatch_builtin_coll handler u64 builtin_coll.hydro 4971 0 0 1488 8 2
+// @hydro-local dispatch_builtin_coll arg_v u64 builtin_coll.hydro 4972 0 0 1496 8 2
+// @hydro-local dispatch_builtin_coll mark u32 builtin_coll.hydro 4973 0 0 1504 4 2
+// @hydro-local dispatch_builtin_coll ret_v u64 builtin_coll.hydro 4977 0 0 1512 8 2
+// @hydro-local dispatch_builtin_coll fn_idx u64 builtin_coll.hydro 4980 0 0 1520 8 2
+// @hydro-local dispatch_builtin_coll res u64 builtin_coll.hydro 4991 0 0 1528 8 2
+// @hydro-local dispatch_builtin_coll exc u64 builtin_coll.hydro 4993 0 0 1536 8 2
 // @hydro-local dispatch_builtin_coll prom *core.JsObject builtin_coll.hydro 5014 1 4 0 8 6
-// @hydro-local dispatch_builtin_coll thenable u64 builtin_coll.hydro 5015 0 0 1552 8 2
-// @hydro-local dispatch_builtin_coll then_fn u64 builtin_coll.hydro 5016 0 0 1560 8 2
-// @hydro-local dispatch_builtin_coll mark u32 builtin_coll.hydro 5017 0 0 1568 4 2
+// @hydro-local dispatch_builtin_coll thenable u64 builtin_coll.hydro 5015 0 0 1544 8 2
+// @hydro-local dispatch_builtin_coll then_fn u64 builtin_coll.hydro 5016 0 0 1552 8 2
+// @hydro-local dispatch_builtin_coll mark u32 builtin_coll.hydro 5017 0 0 1560 4 2
 // @hydro-local dispatch_builtin_coll res_fn *core.JsObject builtin_coll.hydro 5021 1 4 0 8 6
-// @hydro-local dispatch_builtin_coll rej_fn *core.JsObject builtin_coll.hydro 5021 0 0 1576 8 2
-// @hydro-local dispatch_builtin_coll targs [2]u64 builtin_coll.hydro 5025 0 0 2808 16 2
+// @hydro-local dispatch_builtin_coll rej_fn *core.JsObject builtin_coll.hydro 5021 0 0 1568 8 2
+// @hydro-local dispatch_builtin_coll targs [2]u64 builtin_coll.hydro 5025 0 0 2800 16 2
 // @hydro-local dispatch_builtin_coll tr u64 builtin_coll.hydro 5028 1 4 0 8 6
-// @hydro-local dispatch_builtin_coll exc u64 builtin_coll.hydro 5030 0 0 1584 8 2
+// @hydro-local dispatch_builtin_coll exc u64 builtin_coll.hydro 5030 0 0 1576 8 2
 // @hydro-local dispatch_builtin_coll po *core.JsObject builtin_coll.hydro 5041 1 4 0 8 6
-// @hydro-local dispatch_builtin_coll on_f u64 builtin_coll.hydro 5042 0 0 1592 8 2
-// @hydro-local dispatch_builtin_coll on_r u64 builtin_coll.hydro 5043 0 0 1600 8 2
-// @hydro-local dispatch_builtin_coll jc *core.JsObject builtin_coll.hydro 5045 0 0 1608 8 2
-// @hydro-local dispatch_builtin_coll child *core.JsObject builtin_coll.hydro 5049 0 0 1616 8 2
-// @hydro-local dispatch_builtin_coll mark u32 builtin_coll.hydro 5055 0 0 1624 4 2
-// @hydro-local dispatch_builtin_coll default_ctor u64 builtin_coll.hydro 5059 0 0 1632 8 2
-// @hydro-local dispatch_builtin_coll k_ctor u64 builtin_coll.hydro 5063 0 0 1640 8 2
-// @hydro-local dispatch_builtin_coll c u64 builtin_coll.hydro 5064 0 0 1648 8 2
-// @hydro-local dispatch_builtin_coll s u64 builtin_coll.hydro 5069 0 0 1656 8 2
-// @hydro-local dispatch_builtin_coll sym_sp u64 builtin_coll.hydro 5076 0 0 1664 8 2
-// @hydro-local dispatch_builtin_coll sp u64 builtin_coll.hydro 5077 0 0 1672 8 2
-// @hydro-local dispatch_builtin_coll child *core.JsObject builtin_coll.hydro 5096 0 0 1680 8 2
-// @hydro-local dispatch_builtin_coll cap_arr *core.JsObject builtin_coll.hydro 5102 0 0 1688 8 2
+// @hydro-local dispatch_builtin_coll on_f u64 builtin_coll.hydro 5042 0 0 1584 8 2
+// @hydro-local dispatch_builtin_coll on_r u64 builtin_coll.hydro 5043 0 0 1592 8 2
+// @hydro-local dispatch_builtin_coll jc *core.JsObject builtin_coll.hydro 5045 0 0 1600 8 2
+// @hydro-local dispatch_builtin_coll child *core.JsObject builtin_coll.hydro 5049 0 0 1608 8 2
+// @hydro-local dispatch_builtin_coll mark u32 builtin_coll.hydro 5055 0 0 1616 4 2
+// @hydro-local dispatch_builtin_coll default_ctor u64 builtin_coll.hydro 5059 0 0 1624 8 2
+// @hydro-local dispatch_builtin_coll k_ctor u64 builtin_coll.hydro 5063 0 0 1632 8 2
+// @hydro-local dispatch_builtin_coll c u64 builtin_coll.hydro 5064 0 0 1640 8 2
+// @hydro-local dispatch_builtin_coll s u64 builtin_coll.hydro 5069 0 0 1648 8 2
+// @hydro-local dispatch_builtin_coll sym_sp u64 builtin_coll.hydro 5076 0 0 1656 8 2
+// @hydro-local dispatch_builtin_coll sp u64 builtin_coll.hydro 5077 0 0 1664 8 2
+// @hydro-local dispatch_builtin_coll child *core.JsObject builtin_coll.hydro 5096 0 0 1672 8 2
+// @hydro-local dispatch_builtin_coll cap_arr *core.JsObject builtin_coll.hydro 5102 0 0 1680 8 2
 // @hydro-local dispatch_builtin_coll out_v u64 builtin_coll.hydro 5112 1 4 0 8 6
 // @hydro-local dispatch_builtin_coll mark u32 builtin_coll.hydro 5117 1 4 0 4 6
-// @hydro-local dispatch_builtin_coll on_rej u64 builtin_coll.hydro 5119 0 0 1696 8 2
-// @hydro-local dispatch_builtin_coll then_m u64 builtin_coll.hydro 5121 0 0 1704 8 2
-// @hydro-local dispatch_builtin_coll targs [2]u64 builtin_coll.hydro 5123 0 0 2824 16 2
-// @hydro-local dispatch_builtin_coll res u64 builtin_coll.hydro 5126 0 0 1712 8 2
+// @hydro-local dispatch_builtin_coll on_rej u64 builtin_coll.hydro 5119 0 0 1688 8 2
+// @hydro-local dispatch_builtin_coll then_m u64 builtin_coll.hydro 5121 0 0 1696 8 2
+// @hydro-local dispatch_builtin_coll targs [2]u64 builtin_coll.hydro 5123 0 0 2816 16 2
+// @hydro-local dispatch_builtin_coll res u64 builtin_coll.hydro 5126 0 0 1704 8 2
 // @hydro-local dispatch_builtin_coll fd *core.JsFuncData builtin_coll.hydro 5137 1 4 0 8 6
 // @hydro-local dispatch_builtin_coll fd *core.JsFuncData builtin_coll.hydro 5142 1 4 0 8 6
 // @hydro-local dispatch_builtin_coll fd *core.JsFuncData builtin_coll.hydro 5169 1 4 0 8 6
 // @hydro-local dispatch_builtin_coll st *core.JsObject builtin_coll.hydro 5173 1 4 0 8 6
-// @hydro-local dispatch_builtin_coll v u64 builtin_coll.hydro 5174 0 0 1720 8 2
-// @hydro-local dispatch_builtin_coll phase i32 builtin_coll.hydro 5175 0 0 1728 4 2
-// @hydro-local dispatch_builtin_coll mark u32 builtin_coll.hydro 5176 0 0 1736 4 2
-// @hydro-local dispatch_builtin_coll out_prom *core.JsObject builtin_coll.hydro 5180 0 0 1744 8 2
-// @hydro-local dispatch_builtin_coll exc u64 builtin_coll.hydro 5183 0 0 1752 8 2
-// @hydro-local dispatch_builtin_coll vo *core.JsObject builtin_coll.hydro 5188 0 0 1760 8 2
-// @hydro-local dispatch_builtin_coll dkey u64 builtin_coll.hydro 5189 0 0 1768 8 2
-// @hydro-local dispatch_builtin_coll dv u64 builtin_coll.hydro 5190 0 0 1776 8 2
-// @hydro-local dispatch_builtin_coll exc u64 builtin_coll.hydro 5192 0 0 1784 8 2
-// @hydro-local dispatch_builtin_coll k_v u64 builtin_coll.hydro 5198 0 0 1792 8 2
-// @hydro-local dispatch_builtin_coll k i64 builtin_coll.hydro 5199 0 0 1800 8 2
-// @hydro-local dispatch_builtin_coll vkey u64 builtin_coll.hydro 5209 0 0 1808 8 2
-// @hydro-local dispatch_builtin_coll vv u64 builtin_coll.hydro 5210 0 0 1816 8 2
-// @hydro-local dispatch_builtin_coll exc u64 builtin_coll.hydro 5212 0 0 1824 8 2
-// @hydro-local dispatch_builtin_coll out_prom *core.JsObject builtin_coll.hydro 5223 0 0 1832 8 2
+// @hydro-local dispatch_builtin_coll v u64 builtin_coll.hydro 5174 0 0 1712 8 2
+// @hydro-local dispatch_builtin_coll phase i32 builtin_coll.hydro 5175 0 0 1720 4 2
+// @hydro-local dispatch_builtin_coll mark u32 builtin_coll.hydro 5176 0 0 1728 4 2
+// @hydro-local dispatch_builtin_coll out_prom *core.JsObject builtin_coll.hydro 5180 0 0 1736 8 2
+// @hydro-local dispatch_builtin_coll exc u64 builtin_coll.hydro 5183 0 0 1744 8 2
+// @hydro-local dispatch_builtin_coll vo *core.JsObject builtin_coll.hydro 5188 0 0 1752 8 2
+// @hydro-local dispatch_builtin_coll dkey u64 builtin_coll.hydro 5189 0 0 1760 8 2
+// @hydro-local dispatch_builtin_coll dv u64 builtin_coll.hydro 5190 0 0 1768 8 2
+// @hydro-local dispatch_builtin_coll exc u64 builtin_coll.hydro 5192 0 0 1776 8 2
+// @hydro-local dispatch_builtin_coll k_v u64 builtin_coll.hydro 5198 0 0 1784 8 2
+// @hydro-local dispatch_builtin_coll k i64 builtin_coll.hydro 5199 0 0 1792 8 2
+// @hydro-local dispatch_builtin_coll vkey u64 builtin_coll.hydro 5209 0 0 1800 8 2
+// @hydro-local dispatch_builtin_coll vv u64 builtin_coll.hydro 5210 0 0 1808 8 2
+// @hydro-local dispatch_builtin_coll exc u64 builtin_coll.hydro 5212 0 0 1816 8 2
+// @hydro-local dispatch_builtin_coll out_prom *core.JsObject builtin_coll.hydro 5223 0 0 1824 8 2
 // @hydro-local dispatch_builtin_coll fd *core.JsFuncData builtin_coll.hydro 5230 1 4 0 8 6
 // @hydro-local dispatch_builtin_coll st *core.JsObject builtin_coll.hydro 5234 1 4 0 8 6
-// @hydro-local dispatch_builtin_coll reason u64 builtin_coll.hydro 5235 0 0 1840 8 2
-// @hydro-local dispatch_builtin_coll phase i32 builtin_coll.hydro 5236 0 0 1848 4 2
-// @hydro-local dispatch_builtin_coll out_prom *core.JsObject builtin_coll.hydro 5237 0 0 1856 8 2
+// @hydro-local dispatch_builtin_coll reason u64 builtin_coll.hydro 5235 0 0 1832 8 2
+// @hydro-local dispatch_builtin_coll phase i32 builtin_coll.hydro 5236 0 0 1840 4 2
+// @hydro-local dispatch_builtin_coll out_prom *core.JsObject builtin_coll.hydro 5237 0 0 1848 8 2
 // @hydro-local dispatch_builtin_coll fd *core.JsFuncData builtin_coll.hydro 5248 1 4 0 8 6
 // @hydro-local dispatch_builtin_coll cap_arr *core.JsObject builtin_coll.hydro 5252 1 4 0 8 6
 // @hydro-local dispatch_builtin_coll fd *core.JsFuncData builtin_coll.hydro 5265 1 4 0 8 6
-// @hydro-local dispatch_builtin_coll g *core.JsObject builtin_coll.hydro 5271 0 0 1864 8 2
-// @hydro-local dispatch_builtin_coll st *core.JsObject builtin_coll.hydro 5279 0 0 1872 8 2
-// @hydro-local dispatch_builtin_coll idx u32 builtin_coll.hydro 5280 0 0 1880 4 2
-// @hydro-local dispatch_builtin_coll cap_arr *core.JsObject builtin_coll.hydro 5281 0 0 1888 8 2
+// @hydro-local dispatch_builtin_coll g *core.JsObject builtin_coll.hydro 5271 0 0 1856 8 2
+// @hydro-local dispatch_builtin_coll st *core.JsObject builtin_coll.hydro 5279 0 0 1864 8 2
+// @hydro-local dispatch_builtin_coll idx u32 builtin_coll.hydro 5280 0 0 1872 4 2
+// @hydro-local dispatch_builtin_coll cap_arr *core.JsObject builtin_coll.hydro 5281 0 0 1880 8 2
 // @hydro-local dispatch_builtin_coll res_arr *core.JsObject builtin_coll.hydro 5282 1 4 0 8 6
-// @hydro-local dispatch_builtin_coll mode u32 builtin_coll.hydro 5283 0 0 1896 4 2
-// @hydro-local dispatch_builtin_coll val u64 builtin_coll.hydro 5284 0 0 1904 8 2
-// @hydro-local dispatch_builtin_coll mark u32 builtin_coll.hydro 5286 0 0 1912 4 2
-// @hydro-local dispatch_builtin_coll ts *core.TimerState builtin_coll.hydro 5290 0 0 1920 8 2
-// @hydro-local dispatch_builtin_coll entry *core.JsObject builtin_coll.hydro 5294 0 0 1928 8 2
-// @hydro-local dispatch_builtin_coll ik u64 builtin_coll.hydro 5308 0 0 1936 8 2
-// @hydro-local dispatch_builtin_coll ik u64 builtin_coll.hydro 5322 0 0 1944 8 2
-// @hydro-local dispatch_builtin_coll agg *core.JsObject builtin_coll.hydro 5332 0 0 1952 8 2
-// @hydro-local dispatch_builtin_coll agg_v u64 builtin_coll.hydro 5336 0 0 1960 8 2
-// @hydro-local dispatch_builtin_coll rr u64 builtin_coll.hydro 5337 0 0 1968 8 2
-// @hydro-local dispatch_builtin_coll out_obj *core.JsObject builtin_coll.hydro 5344 0 0 1976 8 2
-// @hydro-local dispatch_builtin_coll rv u64 builtin_coll.hydro 5346 0 0 1984 8 2
-// @hydro-local dispatch_builtin_coll rr u64 builtin_coll.hydro 5347 0 0 1992 8 2
-// @hydro-local dispatch_builtin_coll rv u64 builtin_coll.hydro 5354 0 0 2000 8 2
+// @hydro-local dispatch_builtin_coll mode u32 builtin_coll.hydro 5283 0 0 1888 4 2
+// @hydro-local dispatch_builtin_coll val u64 builtin_coll.hydro 5284 0 0 1896 8 2
+// @hydro-local dispatch_builtin_coll mark u32 builtin_coll.hydro 5286 0 0 1904 4 2
+// @hydro-local dispatch_builtin_coll ts *core.TimerState builtin_coll.hydro 5290 0 0 1912 8 2
+// @hydro-local dispatch_builtin_coll entry *core.JsObject builtin_coll.hydro 5294 0 0 1920 8 2
+// @hydro-local dispatch_builtin_coll ik u64 builtin_coll.hydro 5308 0 0 1928 8 2
+// @hydro-local dispatch_builtin_coll ik u64 builtin_coll.hydro 5322 0 0 1936 8 2
+// @hydro-local dispatch_builtin_coll agg *core.JsObject builtin_coll.hydro 5332 0 0 1944 8 2
+// @hydro-local dispatch_builtin_coll agg_v u64 builtin_coll.hydro 5336 0 0 1952 8 2
+// @hydro-local dispatch_builtin_coll rr u64 builtin_coll.hydro 5337 0 0 1960 8 2
+// @hydro-local dispatch_builtin_coll out_obj *core.JsObject builtin_coll.hydro 5344 0 0 1968 8 2
+// @hydro-local dispatch_builtin_coll rv u64 builtin_coll.hydro 5346 0 0 1976 8 2
+// @hydro-local dispatch_builtin_coll rr u64 builtin_coll.hydro 5347 0 0 1984 8 2
+// @hydro-local dispatch_builtin_coll rv u64 builtin_coll.hydro 5354 0 0 1992 8 2
 // @hydro-local dispatch_builtin_coll rr u64 builtin_coll.hydro 5355 1 4 0 8 6
 // @hydro-local dispatch_builtin_coll tgt u64 builtin_coll.hydro 5378 1 4 0 8 6
-// @hydro-local dispatch_builtin_coll hdl u64 builtin_coll.hydro 5379 0 0 2008 8 2
+// @hydro-local dispatch_builtin_coll hdl u64 builtin_coll.hydro 5379 0 0 2000 8 2
 // @hydro-local dispatch_builtin_coll px *core.JsObject builtin_coll.hydro 5383 1 4 0 8 6
 // @hydro-local dispatch_builtin_coll tgt u64 builtin_coll.hydro 5388 1 4 0 8 6
-// @hydro-local dispatch_builtin_coll hdl u64 builtin_coll.hydro 5389 0 0 2016 8 2
-// @hydro-local dispatch_builtin_coll mark u32 builtin_coll.hydro 5393 0 0 2024 4 2
+// @hydro-local dispatch_builtin_coll hdl u64 builtin_coll.hydro 5389 0 0 2008 8 2
+// @hydro-local dispatch_builtin_coll mark u32 builtin_coll.hydro 5393 0 0 2016 4 2
 // @hydro-local dispatch_builtin_coll px *core.JsObject builtin_coll.hydro 5394 1 4 0 8 6
-// @hydro-local dispatch_builtin_coll rev_fn *core.JsObject builtin_coll.hydro 5397 0 0 2032 8 2
-// @hydro-local dispatch_builtin_coll rfd *core.JsFuncData builtin_coll.hydro 5400 0 0 2040 8 2
-// @hydro-local dispatch_builtin_coll out *core.JsObject builtin_coll.hydro 5404 0 0 2048 8 2
+// @hydro-local dispatch_builtin_coll rev_fn *core.JsObject builtin_coll.hydro 5397 0 0 2024 8 2
+// @hydro-local dispatch_builtin_coll rfd *core.JsFuncData builtin_coll.hydro 5400 0 0 2032 8 2
+// @hydro-local dispatch_builtin_coll out *core.JsObject builtin_coll.hydro 5404 0 0 2040 8 2
 // @hydro-local dispatch_builtin_coll fd *core.JsFuncData builtin_coll.hydro 5413 1 4 0 8 6
-// @hydro-local dispatch_builtin_coll px *core.JsObject builtin_coll.hydro 5415 0 0 2056 8 2
-// @hydro-local dispatch_builtin_coll pd *core.JsProxyData builtin_coll.hydro 5416 0 0 2064 8 2
+// @hydro-local dispatch_builtin_coll px *core.JsObject builtin_coll.hydro 5415 0 0 2048 8 2
+// @hydro-local dispatch_builtin_coll pd *core.JsProxyData builtin_coll.hydro 5416 0 0 2056 8 2
 // @hydro-local dispatch_builtin_coll t u64 builtin_coll.hydro 5431 1 4 0 8 6
-// @hydro-local dispatch_builtin_coll key u64 builtin_coll.hydro 5435 0 0 2072 8 2
-// @hydro-local dispatch_builtin_coll recv u64 builtin_coll.hydro 5437 0 0 2080 8 2
+// @hydro-local dispatch_builtin_coll key u64 builtin_coll.hydro 5435 0 0 2064 8 2
+// @hydro-local dispatch_builtin_coll recv u64 builtin_coll.hydro 5437 0 0 2072 8 2
 // @hydro-local dispatch_builtin_coll t u64 builtin_coll.hydro 5442 1 4 0 8 6
-// @hydro-local dispatch_builtin_coll key u64 builtin_coll.hydro 5446 0 0 2088 8 2
-// @hydro-local dispatch_builtin_coll val u64 builtin_coll.hydro 5448 0 0 2096 8 2
-// @hydro-local dispatch_builtin_coll recv u64 builtin_coll.hydro 5449 0 0 2104 8 2
+// @hydro-local dispatch_builtin_coll key u64 builtin_coll.hydro 5446 0 0 2080 8 2
+// @hydro-local dispatch_builtin_coll val u64 builtin_coll.hydro 5448 0 0 2088 8 2
+// @hydro-local dispatch_builtin_coll recv u64 builtin_coll.hydro 5449 0 0 2096 8 2
 // @hydro-local dispatch_builtin_coll ok_set bool builtin_coll.hydro 5451 1 4 0 1 6
-// @hydro-local dispatch_builtin_coll no_exc bool builtin_coll.hydro 5451 0 0 2112 1 2
+// @hydro-local dispatch_builtin_coll no_exc bool builtin_coll.hydro 5451 0 0 2104 1 2
 // @hydro-local dispatch_builtin_coll t u64 builtin_coll.hydro 5456 1 4 0 8 6
-// @hydro-local dispatch_builtin_coll key u64 builtin_coll.hydro 5460 0 0 2120 8 2
+// @hydro-local dispatch_builtin_coll key u64 builtin_coll.hydro 5460 0 0 2112 8 2
 // @hydro-local dispatch_builtin_coll found bool builtin_coll.hydro 5462 1 4 0 1 6
-// @hydro-local dispatch_builtin_coll no_exc bool builtin_coll.hydro 5462 0 0 2128 1 2
+// @hydro-local dispatch_builtin_coll no_exc bool builtin_coll.hydro 5462 0 0 2120 1 2
 // @hydro-local dispatch_builtin_coll t u64 builtin_coll.hydro 5467 1 4 0 8 6
-// @hydro-local dispatch_builtin_coll key u64 builtin_coll.hydro 5471 0 0 2136 8 2
+// @hydro-local dispatch_builtin_coll key u64 builtin_coll.hydro 5471 0 0 2128 8 2
 // @hydro-local dispatch_builtin_coll del_ok bool builtin_coll.hydro 5473 1 4 0 1 6
-// @hydro-local dispatch_builtin_coll no_exc bool builtin_coll.hydro 5473 0 0 2144 1 2
-// @hydro-local dispatch_builtin_coll target u64 builtin_coll.hydro 5478 0 0 2152 8 2
-// @hydro-local dispatch_builtin_coll this_arg u64 builtin_coll.hydro 5482 0 0 2160 8 2
-// @hydro-local dispatch_builtin_coll mark u32 builtin_coll.hydro 5483 0 0 2168 4 2
-// @hydro-local dispatch_builtin_coll n_args u32 builtin_coll.hydro 5486 0 0 2176 4 2
-// @hydro-local dispatch_builtin_coll abuf *u64 builtin_coll.hydro 5487 0 0 2184 8 2
+// @hydro-local dispatch_builtin_coll no_exc bool builtin_coll.hydro 5473 0 0 2136 1 2
+// @hydro-local dispatch_builtin_coll target u64 builtin_coll.hydro 5478 0 0 2144 8 2
+// @hydro-local dispatch_builtin_coll this_arg u64 builtin_coll.hydro 5482 0 0 2152 8 2
+// @hydro-local dispatch_builtin_coll mark u32 builtin_coll.hydro 5483 0 0 2160 4 2
+// @hydro-local dispatch_builtin_coll n_args u32 builtin_coll.hydro 5486 0 0 2168 4 2
+// @hydro-local dispatch_builtin_coll abuf *u64 builtin_coll.hydro 5487 0 0 2176 8 2
 // @hydro-local dispatch_builtin_coll ok_a bool builtin_coll.hydro 5487 1 4 0 1 6
 // @hydro-local dispatch_builtin_coll i u64 builtin_coll.hydro 5489 1 4 0 8 4
 // @hydro-local dispatch_builtin_coll r u64 builtin_coll.hydro 5492 1 4 0 8 6
-// @hydro-local dispatch_builtin_coll target u64 builtin_coll.hydro 5498 0 0 2192 8 2
-// @hydro-local dispatch_builtin_coll new_tgt u64 builtin_coll.hydro 5502 0 0 2200 8 2
-// @hydro-local dispatch_builtin_coll mark u32 builtin_coll.hydro 5509 0 0 2208 4 2
-// @hydro-local dispatch_builtin_coll n_args u32 builtin_coll.hydro 5512 0 0 2216 4 2
-// @hydro-local dispatch_builtin_coll abuf *u64 builtin_coll.hydro 5513 0 0 2224 8 2
+// @hydro-local dispatch_builtin_coll target u64 builtin_coll.hydro 5498 0 0 2184 8 2
+// @hydro-local dispatch_builtin_coll new_tgt u64 builtin_coll.hydro 5502 0 0 2192 8 2
+// @hydro-local dispatch_builtin_coll mark u32 builtin_coll.hydro 5509 0 0 2200 4 2
+// @hydro-local dispatch_builtin_coll n_args u32 builtin_coll.hydro 5512 0 0 2208 4 2
+// @hydro-local dispatch_builtin_coll abuf *u64 builtin_coll.hydro 5513 0 0 2216 8 2
 // @hydro-local dispatch_builtin_coll ok_a bool builtin_coll.hydro 5513 1 4 0 1 6
 // @hydro-local dispatch_builtin_coll i u64 builtin_coll.hydro 5515 1 4 0 8 4
 // @hydro-local dispatch_builtin_coll r u64 builtin_coll.hydro 5518 1 4 0 8 6
 // @hydro-local dispatch_builtin_coll t u64 builtin_coll.hydro 5524 1 4 0 8 6
-// @hydro-local dispatch_builtin_coll key u64 builtin_coll.hydro 5528 0 0 2232 8 2
+// @hydro-local dispatch_builtin_coll key u64 builtin_coll.hydro 5528 0 0 2224 8 2
 // @hydro-local dispatch_builtin_coll def_ok bool builtin_coll.hydro 5530 1 4 0 1 6
-// @hydro-local dispatch_builtin_coll no_exc bool builtin_coll.hydro 5530 0 0 2240 1 2
+// @hydro-local dispatch_builtin_coll no_exc bool builtin_coll.hydro 5530 0 0 2232 1 2
 // @hydro-local dispatch_builtin_coll t u64 builtin_coll.hydro 5535 1 4 0 8 6
-// @hydro-local dispatch_builtin_coll key u64 builtin_coll.hydro 5539 0 0 2248 8 2
-// @hydro-local dispatch_builtin_coll pe core.PropEntry builtin_coll.hydro 5541 0 0 2840 32 2
+// @hydro-local dispatch_builtin_coll key u64 builtin_coll.hydro 5539 0 0 2240 8 2
+// @hydro-local dispatch_builtin_coll pe core.PropEntry builtin_coll.hydro 5541 0 0 2832 32 2
 // @hydro-local dispatch_builtin_coll found bool builtin_coll.hydro 5542 1 4 0 1 6
-// @hydro-local dispatch_builtin_coll ok bool builtin_coll.hydro 5542 0 0 2256 1 2
+// @hydro-local dispatch_builtin_coll ok bool builtin_coll.hydro 5542 0 0 2248 1 2
 // @hydro-local dispatch_builtin_coll t u64 builtin_coll.hydro 5548 1 4 0 8 6
 // @hydro-local dispatch_builtin_coll p *core.JsObject builtin_coll.hydro 5552 1 4 0 8 6
-// @hydro-local dispatch_builtin_coll ok bool builtin_coll.hydro 5552 0 0 2264 1 2
-// @hydro-local dispatch_builtin_coll t u64 builtin_coll.hydro 5558 0 0 2272 8 2
+// @hydro-local dispatch_builtin_coll ok bool builtin_coll.hydro 5552 0 0 2256 1 2
+// @hydro-local dispatch_builtin_coll t u64 builtin_coll.hydro 5558 0 0 2264 8 2
 // @hydro-local dispatch_builtin_coll pv u64 builtin_coll.hydro 5562 1 4 0 8 6
-// @hydro-local dispatch_builtin_coll np *core.JsObject builtin_coll.hydro 5563 0 0 2280 8 2
+// @hydro-local dispatch_builtin_coll np *core.JsObject builtin_coll.hydro 5563 0 0 2272 8 2
 // @hydro-local dispatch_builtin_coll set_ok bool builtin_coll.hydro 5571 1 4 0 1 6
-// @hydro-local dispatch_builtin_coll no_exc bool builtin_coll.hydro 5571 0 0 2288 1 2
+// @hydro-local dispatch_builtin_coll no_exc bool builtin_coll.hydro 5571 0 0 2280 1 2
 // @hydro-local dispatch_builtin_coll t u64 builtin_coll.hydro 5576 1 4 0 8 6
 // @hydro-local dispatch_builtin_coll to *core.JsObject builtin_coll.hydro 5580 1 4 0 8 6
 // @hydro-local dispatch_builtin_coll ext bool builtin_coll.hydro 5581 1 4 0 1 6
-// @hydro-local dispatch_builtin_coll ok bool builtin_coll.hydro 5581 0 0 2296 1 2
+// @hydro-local dispatch_builtin_coll ok bool builtin_coll.hydro 5581 0 0 2288 1 2
 // @hydro-local dispatch_builtin_coll t u64 builtin_coll.hydro 5586 1 4 0 8 6
 // @hydro-local dispatch_builtin_coll to *core.JsObject builtin_coll.hydro 5590 1 4 0 8 6
 // @hydro-local dispatch_builtin_coll res bool builtin_coll.hydro 5591 1 4 0 1 6
-// @hydro-local dispatch_builtin_coll ok bool builtin_coll.hydro 5591 0 0 2304 1 2
+// @hydro-local dispatch_builtin_coll ok bool builtin_coll.hydro 5591 0 0 2296 1 2
 // @hydro-local dispatch_builtin_coll t u64 builtin_coll.hydro 5596 1 4 0 8 6
-// @hydro-local dispatch_builtin_coll to *core.JsObject builtin_coll.hydro 5600 0 0 2312 8 2
-// @hydro-local dispatch_builtin_coll mark u32 builtin_coll.hydro 5601 0 0 2320 4 2
-// @hydro-local dispatch_builtin_coll pd *core.JsProxyData builtin_coll.hydro 5604 0 0 2328 8 2
+// @hydro-local dispatch_builtin_coll to *core.JsObject builtin_coll.hydro 5600 0 0 2304 8 2
+// @hydro-local dispatch_builtin_coll mark u32 builtin_coll.hydro 5601 0 0 2312 4 2
+// @hydro-local dispatch_builtin_coll pd *core.JsProxyData builtin_coll.hydro 5604 0 0 2320 8 2
 // @hydro-local dispatch_builtin_coll tkey u64 builtin_coll.hydro 5609 1 4 0 8 6
 // @hydro-local dispatch_builtin_coll trap u64 builtin_coll.hydro 5610 1 4 0 8 6
-// @hydro-local dispatch_builtin_coll arg0 u64 builtin_coll.hydro 5617 0 0 2336 8 2
+// @hydro-local dispatch_builtin_coll arg0 u64 builtin_coll.hydro 5617 0 0 2328 8 2
 // @hydro-local dispatch_builtin_coll trap_res u64 builtin_coll.hydro 5618 1 4 0 8 6
-// @hydro-local dispatch_builtin_coll kn u32 builtin_coll.hydro 5621 0 0 2344 4 2
-// @hydro-local dispatch_builtin_coll kbuf *u64 builtin_coll.hydro 5622 0 0 2352 8 2
+// @hydro-local dispatch_builtin_coll kn u32 builtin_coll.hydro 5621 0 0 2336 4 2
+// @hydro-local dispatch_builtin_coll kbuf *u64 builtin_coll.hydro 5622 0 0 2344 8 2
 // @hydro-local dispatch_builtin_coll ok_k bool builtin_coll.hydro 5622 1 4 0 1 6
-// @hydro-local dispatch_builtin_coll out_arr *core.JsObject builtin_coll.hydro 5624 0 0 2360 8 2
+// @hydro-local dispatch_builtin_coll out_arr *core.JsObject builtin_coll.hydro 5624 0 0 2352 8 2
 // @hydro-local dispatch_builtin_coll i u64 builtin_coll.hydro 5626 1 4 0 8 4
-// @hydro-local dispatch_builtin_coll kv u64 builtin_coll.hydro 5627 0 0 2368 8 2
-// @hydro-local dispatch_builtin_coll ik u64 builtin_coll.hydro 5633 0 0 2376 8 2
-// @hydro-local dispatch_builtin_coll klen u32 builtin_coll.hydro 5642 0 0 2384 4 2
-// @hydro-local dispatch_builtin_coll keys *u64 builtin_coll.hydro 5643 0 0 2392 8 2
-// @hydro-local dispatch_builtin_coll res *core.JsObject builtin_coll.hydro 5644 0 0 2400 8 2
+// @hydro-local dispatch_builtin_coll kv u64 builtin_coll.hydro 5627 0 0 2360 8 2
+// @hydro-local dispatch_builtin_coll ik u64 builtin_coll.hydro 5633 0 0 2368 8 2
+// @hydro-local dispatch_builtin_coll klen u32 builtin_coll.hydro 5642 0 0 2376 4 2
+// @hydro-local dispatch_builtin_coll keys *u64 builtin_coll.hydro 5643 0 0 2384 8 2
+// @hydro-local dispatch_builtin_coll res *core.JsObject builtin_coll.hydro 5644 0 0 2392 8 2
 // @hydro-local dispatch_builtin_coll i u64 builtin_coll.hydro 5646 1 4 0 8 4
-// @hydro-local dispatch_builtin_coll ik u64 builtin_coll.hydro 5647 0 0 2408 8 2
+// @hydro-local dispatch_builtin_coll ik u64 builtin_coll.hydro 5647 0 0 2400 8 2
 // @loc builtin_coll.hydro:4032
 align 4
 dispatch_builtin_coll:
@@ -24464,7 +24463,7 @@ dispatch_builtin_coll:
 			mov @t0, x4
 			mov @t1, x5
 		end
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, e2: u64, e3: u64, l1: u64, l5: u64, l7: u64, l8: u64, l9: u64, l10: u64, l11: u64, l12: u64, l13: u64, l14: u64, l15: u64, l16: u64, l17: u64, l18: u64, l19: u64, l20: u64, l21: u64, l22: u64, l24: u64, l26: u64, l27: u64, l34: u64, l35: u64, l36: u64, l37: u64, l40: u64, l41: u64, l44: u64, l46: u64, l48: u64, l49: u64, l50: u64, l51: u64, l52: u64, l53: u64, l55: u64, l56: u64, l57: u64, l58: u64, l59: u64, l60: u64, l61: u64, l62: u64, l63: u64, l64: u64, l66: u64, l67: u64, l69: u64, l71: u64, l72: u64, l73: u64, l74: u64, l75: u64, l76: u64, l77: u64, l78: u64, l79: u64, l80: u64, l81: u64, l82: u64, l84: u64, l90: u64, l91: u64, l92: u64, l93: u64, l96: u64, l97: u64, l100: u64, l102: u64, l104: u64, l105: u64, l106: u64, l107: u64, l108: u64, l109: u64, l110: u64, l113: u64, l114: u64, l115: u64, l116: u64, l117: u64, l118: u64, l119: u64, l120: u64, l123: u64, l124: u64, l125: u64, l126: u64, l127: u64, l128: u64, l129: u64, l130: u64, l131: u64, l132: u64, l133: u64, l135: u64, l137: u64, l138: u64, l140: u64, l141: u64, l142: u64, l143: u64, l144: u64, l145: u64, l146: u64, l148: u64, l150: u64, l151: u64, l152: u64, l153: u64, l154: u64, l156: u64, l158: u64, l160: u64, l162: u64, l164: u64, l165: u64, l166: u64, l167: u64, l170: u64, l171: u64, l172: u64, l173: u64, l174: u64, l175: u64, l178: u64, l179: u64, l180: u64, l181: u64, l182: u64, l183: u64, l184: u64, l186: u64, l187: u64, l188: u64, l189: u64, l190: u64, l191: u64, l192: u64, l193: u64, l194: u64, l195: u64, l196: u64, l197: u64, l198: u64, l199: u64, l200: u64, l201: u64, l203: u64, l205: u64, l206: u64, l207: u64, l209: u64, l211: u64, l213: u64, l215: u64, l216: u64, l217: u64, l218: u64, l219: u64, l220: u64, l221: u64, l222: u64, l223: u64, l224: u64, l225: u64, l226: u64, l228: u64, l230: u64, l232: u64, l233: u64, l234: u64, l236: u64, l238: u64, l241: u64, l242: u64, l244: u64, l245: u64, l246: u64, l247: u64, l249: u64, l250: u64, l252: u64, l255: u64, l256: u64, l257: u64, l258: u64, l259: u64, l260: u64, l261: u64, l263: u64, l264: u64, l265: u64, l267: u64, l270: u64, l272: u64, l273: u64, l274: u64, l275: u64, l276: u64, l277: u64, l278: u64, l279: u64, l280: u64, l281: u64, l282: u64, l283: u64, l284: u64, l287: u64, l288: u64, l290: u64, l295: u64, l296: u64, l297: u64, l298: u64, l299: u64, l300: u64, l301: u64, l302: u64, l303: u64, l304: u64, l305: u64, l306: u64, l307: u64, l308: u64, l309: u64, l312: u64, l313: u64, l314: u64, l318: u64, l319: u64, l320: u64, l321: u64, l323: u64, l324: u64, l325: u64, l326: u64, l327: u64, l328: u64, l329: u64, l330: u64, l331: u64, l332: u64, l333: u64, l334: u64, l335: u64, l336: u64, l339: u64, l342: u64, l343: u64, l345: u64, l346: u64, l347: u64, l349: u64, l350: u64, l352: u64, l353: u64, l355: u64, l356: u64, l357: u64, l359: u64, l361: u64, l363: u64, l365: u64, l367: u64, l368: u64, l369: u64, l370: u64, l371: u64, l372: u64, l376: u64, l377: u64, l378: u64, l379: u64, l380: u64, l385: u64, l387: u64, l389: u64, l392: u64, l395: u64, l396: u64, l398: u64, l400: u64, l404: u64, l408: u64, l410: u64, l411: u64, l412: u64, l415: u64, l417: u64, l418: u64, l420: u64, l422: u64, l423: u64, l424: u64, l425: u64, l426: u64, l428: u64, l23: u8[16], l39: u8[24], l65: u8[16], l95: u8[24], l111: u8[40], l122: u8[40], l136: u8[40], l149: u8[40], l161: u8[40], l168: u8[40], l176: u8[40], l202: u8[16], l248: u8[16], l268: u8[16], l289: u8[16], l390: u8[32]), outargs 48, align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, e2: u64, e3: u64, l1: u64, l5: u64, l7: u64, l8: u64, l9: u64, l10: u64, l11: u64, l12: u64, l13: u64, l14: u64, l15: u64, l16: u64, l17: u64, l18: u64, l19: u64, l20: u64, l21: u64, l22: u64, l24: u64, l26: u64, l27: u64, l34: u64, l35: u64, l36: u64, l37: u64, l40: u64, l41: u64, l44: u64, l46: u64, l48: u64, l49: u64, l50: u64, l51: u64, l52: u64, l53: u64, l55: u64, l56: u64, l57: u64, l58: u64, l59: u64, l60: u64, l61: u64, l62: u64, l64: u64, l66: u64, l67: u64, l69: u64, l71: u64, l72: u64, l73: u64, l74: u64, l75: u64, l76: u64, l77: u64, l78: u64, l79: u64, l80: u64, l81: u64, l82: u64, l84: u64, l90: u64, l91: u64, l92: u64, l93: u64, l96: u64, l97: u64, l100: u64, l102: u64, l104: u64, l105: u64, l106: u64, l107: u64, l108: u64, l109: u64, l110: u64, l113: u64, l114: u64, l115: u64, l116: u64, l117: u64, l118: u64, l119: u64, l120: u64, l123: u64, l124: u64, l125: u64, l126: u64, l127: u64, l128: u64, l129: u64, l130: u64, l131: u64, l132: u64, l133: u64, l135: u64, l137: u64, l138: u64, l140: u64, l141: u64, l142: u64, l143: u64, l144: u64, l145: u64, l146: u64, l148: u64, l150: u64, l151: u64, l152: u64, l153: u64, l154: u64, l155: u64, l158: u64, l160: u64, l162: u64, l164: u64, l165: u64, l166: u64, l167: u64, l170: u64, l171: u64, l172: u64, l173: u64, l174: u64, l175: u64, l178: u64, l179: u64, l180: u64, l181: u64, l182: u64, l183: u64, l184: u64, l186: u64, l187: u64, l188: u64, l189: u64, l190: u64, l191: u64, l192: u64, l193: u64, l194: u64, l195: u64, l196: u64, l197: u64, l198: u64, l199: u64, l200: u64, l201: u64, l203: u64, l205: u64, l206: u64, l207: u64, l209: u64, l211: u64, l213: u64, l215: u64, l216: u64, l217: u64, l218: u64, l219: u64, l220: u64, l221: u64, l222: u64, l223: u64, l224: u64, l225: u64, l226: u64, l228: u64, l230: u64, l232: u64, l233: u64, l234: u64, l236: u64, l238: u64, l241: u64, l242: u64, l244: u64, l245: u64, l246: u64, l247: u64, l249: u64, l250: u64, l252: u64, l255: u64, l256: u64, l257: u64, l258: u64, l259: u64, l260: u64, l261: u64, l263: u64, l264: u64, l265: u64, l267: u64, l270: u64, l272: u64, l273: u64, l274: u64, l275: u64, l276: u64, l277: u64, l278: u64, l279: u64, l280: u64, l281: u64, l282: u64, l283: u64, l284: u64, l287: u64, l288: u64, l290: u64, l295: u64, l296: u64, l297: u64, l298: u64, l299: u64, l300: u64, l301: u64, l302: u64, l303: u64, l304: u64, l305: u64, l306: u64, l307: u64, l308: u64, l309: u64, l312: u64, l313: u64, l314: u64, l318: u64, l319: u64, l320: u64, l321: u64, l323: u64, l324: u64, l325: u64, l326: u64, l327: u64, l328: u64, l329: u64, l330: u64, l331: u64, l332: u64, l333: u64, l334: u64, l335: u64, l336: u64, l339: u64, l342: u64, l343: u64, l345: u64, l346: u64, l347: u64, l349: u64, l350: u64, l352: u64, l353: u64, l355: u64, l356: u64, l357: u64, l359: u64, l361: u64, l363: u64, l365: u64, l367: u64, l368: u64, l369: u64, l370: u64, l371: u64, l372: u64, l376: u64, l377: u64, l378: u64, l379: u64, l380: u64, l385: u64, l387: u64, l389: u64, l392: u64, l395: u64, l396: u64, l398: u64, l400: u64, l404: u64, l408: u64, l410: u64, l411: u64, l412: u64, l415: u64, l417: u64, l418: u64, l420: u64, l422: u64, l423: u64, l424: u64, l425: u64, l426: u64, l428: u64, l23: u8[16], l39: u8[24], l65: u8[16], l95: u8[24], l111: u8[40], l122: u8[40], l136: u8[40], l149: u8[40], l161: u8[40], l168: u8[40], l176: u8[40], l202: u8[16], l248: u8[16], l268: u8[16], l289: u8[16], l390: u8[32]), outargs 48, align 16
 			t0:32 := t0:32
 			r_s2 := t0
 			t0 := t1
@@ -25802,9 +25801,9 @@ dispatch_builtin_coll:
 			mem64[stack + frame.l62] = r0
 			t0 := r1
 			t0 = sext32(t0)
-			mem64[stack + frame.l63] = t0
+			r_s4 := t0
 			// @loc builtin_coll.hydro:4257
-			if t0 <s 0 then
+			if r_s4 <s 0 then
 				a0 := r_s0
 				a1 = mem64[stack + frame.l56]
 				invoke core.gc_root_restore
@@ -25813,8 +25812,7 @@ dispatch_builtin_coll:
 				goto _L417
 			end
 			// @loc builtin_coll.hydro:4258
-			t0 = mem64[stack + frame.l63]
-			if t0 >s 0 then
+			if r_s4 >s 0 then
 				goto _L538
 			end
 			// @loc builtin_coll.hydro:4259
@@ -27727,12 +27725,12 @@ dispatch_builtin_coll:
 			a1 = mem64[stack + frame.l151]
 			a2 = mem64[stack + frame.l152]
 			invoke _iter_step
-			r_s4 := r0
+			mem64[stack + frame.l155] = r0
 			t0 := r1
 			t0 = sext32(t0)
-			mem64[stack + frame.l156] = t0
+			r_s4 := t0
 			// @loc builtin_coll.hydro:4572
-			if t0 <s 0 then
+			if r_s4 <s 0 then
 				a0 := r_s0
 				a1 = mem64[stack + frame.l150]
 				invoke core.gc_root_restore
@@ -27741,12 +27739,11 @@ dispatch_builtin_coll:
 				goto _L417
 			end
 			// @loc builtin_coll.hydro:4573
-			t0 = mem64[stack + frame.l156]
-			if t0 >s 0 then
+			if r_s4 >s 0 then
 				goto _L581
 			end
 			// @loc builtin_coll.hydro:4574
-			a0 := r_s4
+			a0 = mem64[stack + frame.l155]
 			invoke _canon_svz_key
 			t0 := r0
 			r_s4 := t0
@@ -34854,27 +34851,29 @@ _hstr_30711:
 	byte "Proxy ownKeys trap returned non-string/symbol key", 0
 end
 // @hydro-provenance v1
-// @hydro-tool ver=0.1.0 commit=dev blake3=e704382df72e62efd6e573efeba5455a8dc8b244fb94ae854d05b5a91a1e6a95 target=portable
+// @hydro-tool ver=0.1.0 commit=dev blake3=3a58ef24e544f816dcc339a577226d3e2e6fd3e21d197f2b8363e88d816966e7 target=portable
 // @hydro-input kind=hydro path=builtin_coll.hydro ver=1.0.0 blake3=842da4f9d8faffbe1f042cce708f352bb3b5324ee58861a053fa442822f3423c
-// @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=2451eb3fc53ab55f729734a9a33fd50b942645341aacf5b63b038b20bcc0d334
-// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=8dd11ec540f0b6d9c95329f24bd31f2ebecc14f6cd374495880a442773c9c17b
-// @hydro-input kind=asm path=espresso/obj.asm ver=1.0.0 blake3=c27091972e400174fdfd684785758ddac8044fd2c293bbfd1c42f99a4a3e7746
-// @hydro-input kind=asm path=espresso/rt.asm ver=1.0.0 blake3=4cb2daf54910da1d82d51051be60308a6ecb4d26b35881802cbb6eb1b49e1abb
-// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=2c078d61c68f800ce76fb8281f83758b39e84e3b09439e66775f23feae4aeb0f
-// @hydro-input kind=asm path=espresso/unorm.asm ver=1.0.0 blake3=db40cfad3826a4d5b634dddb0cc0a06ac4dfb397e3ab20e616923a6d555aa0ec
-// @hydro-input kind=asm path=std/arch/cpu.asm ver=1.0.0 blake3=e2f96b74f91092632d74929a7c6d37362a1155814cb44423aa49f5048cf792e6
+// @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=f15e73645ed64c28570c2b66b6cfa5e79ba35564466de23fd51c9e715b59ec1b
+// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=8ff56b4f3fa9fa2d09ba8ad08daf737de8baddc80b12e8ef7f51b454b983bf69
+// @hydro-input kind=asm path=espresso/obj.asm ver=1.0.0 blake3=5f5ba8cda34f3db61bd0b3365b76e48cf4c9ade5dd8b7bca9f6e063951a42544
+// @hydro-input kind=asm path=espresso/rt.asm ver=1.0.0 blake3=691d24b4b5d4fde237258e71c6d78f69272a2b9c79c1d9018561f97dc9ecf671
+// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=c695d49fa510376d72ef20728eccd08aebffb3eced3522505bfa837ab89ab9cd
+// @hydro-input kind=asm path=std/arch/cpu.asm ver=1.0.0 blake3=711d68858fc723053fc0b9b9aebff073a81d779bde75819981264e9e84dc57d7
 // @hydro-input kind=asm path=std/arch/dispatch.asm ver=1.0.0 blake3=5e52c40841a74fa719575362e7a5bc8205b16be1238c0efce8a1d330a09fdf62
-// @hydro-input kind=asm path=std/fmt_float.asm ver=1.0.0 blake3=8042697b58ad273cf06625f996fb4850c51b6133685aad3e72cc2bad539e3488
+// @hydro-input kind=asm path=std/atomic.asm ver=1.0.0 blake3=32230b72f648b0296a7d48170198cae5680eb94bb2bbd0ad0035318f22ec920d
+// @hydro-input kind=asm path=std/fmt_float.asm ver=1.0.0 blake3=2b19f21796768dc2b4f7faadbc31bcbe71780c3447155610fc99af7378605c03
 // @hydro-input kind=asm path=std/hash/xxhash.asm ver=1.0.0 blake3=11f48fdc91dac6d193e7054631e299fb627aca1e9dfc3ec5518f49bb3ac1a315
-// @hydro-input kind=asm path=std/math/f16.asm ver=1.0.0 blake3=3af433b50f1538d2df2719412c423bdef0d0fbabe0fa62d6b10f7b9c65dff9b3
-// @hydro-input kind=asm path=std/math/f64_bits.asm ver=1.0.0 blake3=68906101a9837d13835a955c0d5c460b5a3500f70147502cb0dc6879bec129ad
-// @hydro-input kind=asm path=std/math/float64.asm ver=1.0.0 blake3=49fa3d7bd6488ed9df8b2ce6c99968c867ccd0e7420eacc17045f9cabb08ba54
-// @hydro-input kind=asm path=std/math/ops.asm ver=1.0.0 blake3=a7af4e5ce58a6841e5e280fe98bf36e92974640e0ea4351a04d789c5d5927a76
+// @hydro-input kind=asm path=std/math/f16.asm ver=1.0.0 blake3=8709c75fe6a8e271441973fd26ac43b20407763054160d80f60855f4736357c0
+// @hydro-input kind=asm path=std/math/f64_bits.asm ver=1.0.0 blake3=075415dd388caa00f0dc0f200b48f6faa99294a3422b8007877319cef464099d
+// @hydro-input kind=asm path=std/math/float64.asm ver=1.0.0 blake3=157362031564c263410e824d49d6a0f003ee96688811a618846200cf83c8debf
+// @hydro-input kind=asm path=std/math/ops.asm ver=1.0.0 blake3=c5f3d5144c95ba59fc6a3eb762d5285685be1c3f74f3e17108675a0b0ddd9b64
 // @hydro-input kind=asm path=std/mem.asm ver=1.0.0 blake3=fd1f6813a4ebc53f61a3d3b344443c6f9a4699fafd712cd1757ffbb641b735e3
-// @hydro-input kind=asm path=std/mem_simd.asm ver=1.0.0 blake3=5a82bf84b14c900aecec743e46b8a9cf58a0318cb3b6fdd513a0432d87a2f337
+// @hydro-input kind=asm path=std/mem_simd.asm ver=1.0.0 blake3=2106466fe1f81f4e590e7d8aef63834a4ce2239f931fb3f0ee6bd8d456ae5976
 // @hydro-input kind=asm path=std/regex.asm ver=1.0.0 blake3=bcfbbb23012f1802b65fa3a9d975bea9787c0b59ae1338b73d6e30eb6ac46fb5
 // @hydro-input kind=asm path=std/regex/compile.asm ver=1.0.0 blake3=eb613e62f11cd2051781dc0fd2807a5b610c04981a6cb8c988a3b7d1c8f6afb3
 // @hydro-input kind=asm path=std/regex/exec.asm ver=1.0.0 blake3=317e4d0684e1a86ed48adcd79cfbf625b57425a67ce48d2b0b687d80fb2337f3
 // @hydro-input kind=asm path=std/regex/types.asm ver=1.0.0 blake3=d6045fdf649b9569ea6f1241a94c81b5b508e318a9a3d6c3841afba7e558bf75
-// @hydro-input kind=asm path=std/scan.asm ver=1.0.0 blake3=d0f8a949371ca8801df1ef57c83b6909804bb6a20af8ff8fbd45a0f0cc568267
+// @hydro-input kind=asm path=std/scan.asm ver=1.0.0 blake3=d0e5036b765aad2a6d67d99221813a36ceb1e6c11c07b70ca31f8ef6f4810624
+// @hydro-input kind=asm path=std/unicode/case.asm ver=1.0.0 blake3=c3bba5998a804ce3385283613e73802507d24c703dedce2841d7e3a330a4c545
+// @hydro-input kind=asm path=std/unicode/norm.asm ver=1.0.0 blake3=9605617d7a2e03277a90645cc982b028e29e84e20c0b294682346379853e5e0d
 // @hydro-provenance-end

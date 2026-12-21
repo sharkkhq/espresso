@@ -4,6 +4,7 @@
 name = "espresso"
 targets = ["sysv_x64", "aapcs64"]
 opt = "max"
+prune = true
 
 [check]
 profile = "fast"

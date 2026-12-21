@@ -2384,7 +2384,6 @@ _set_error:
 		mem32[r_s6] = t0
 		// @loc lexer.hydro:504
 		t0 = mem64[r_s5 + 24]
-		t0:32 := t0:32
 		mem32[r_s6 + 8] = t0
 		.L78:
 		ret
@@ -4311,7 +4310,6 @@ _scan_ident:
 				t0 = 1
 				mem32[r_s2] = t0
 				t0 = mem64[r_s0 + 24]
-				t0:32 := t0:32
 				mem32[r_s2 + 8] = t0
 				.L174:
 				// @loc lexer.hydro:866
@@ -4327,7 +4325,6 @@ _scan_ident:
 			mem32[r_s2] = t0
 			// @loc lexer.hydro:870
 			t0 = mem64[r_s0 + 24]
-			t0:32 := t0:32
 			mem32[r_s2 + 8] = t0
 			// @loc lexer.hydro:871
 			goto .L160
@@ -4402,7 +4399,6 @@ _scan_ident:
 				t0 = 1
 				mem32[r_s2] = t0
 				t0 = mem64[r_s0 + 24]
-				t0:32 := t0:32
 				mem32[r_s2 + 8] = t0
 				.L178:
 				// @loc lexer.hydro:882
@@ -4479,7 +4475,6 @@ _scan_ident:
 					t0 = 1
 					mem32[r_s2] = t0
 					t0 = mem64[r_s0 + 24]
-					t0:32 := t0:32
 					mem32[r_s2 + 8] = t0
 					.L184:
 					// @loc lexer.hydro:894
@@ -4800,7 +4795,6 @@ _scan_ident:
 			end
 			// @loc lexer.hydro:987
 			t0 = mem64[r_s0 + 24]
-			t0:32 := t0:32
 			mem32[r_s2 + 8] = t0
 			.L160:
 		end
@@ -4944,7 +4938,6 @@ _scan_string:
 				t0 = 1
 				mem32[r_s2] = t0
 				t0 = mem64[r_s0 + 24]
-				t0:32 := t0:32
 				mem32[r_s2 + 8] = t0
 				.L201:
 				// @loc lexer.hydro:1017
@@ -4958,7 +4951,6 @@ _scan_string:
 			mem64[r_s2 + 32] = t0
 			// @loc lexer.hydro:1021
 			t0 = mem64[r_s0 + 24]
-			t0:32 := t0:32
 			mem32[r_s2 + 8] = t0
 			// @loc lexer.hydro:1022
 			goto .L195
@@ -5020,7 +5012,6 @@ _scan_string:
 					t0 = 1
 					mem32[r_s2] = t0
 					t0 = mem64[r_s0 + 24]
-					t0:32 := t0:32
 					mem32[r_s2 + 8] = t0
 					.L205:
 					// @loc lexer.hydro:1036
@@ -5034,7 +5025,6 @@ _scan_string:
 				mem64[r_s2 + 32] = t0
 				// @loc lexer.hydro:1040
 				t0 = mem64[r_s0 + 24]
-				t0:32 := t0:32
 				mem32[r_s2 + 8] = t0
 				// @loc lexer.hydro:1041
 				goto .L195
@@ -5086,7 +5076,6 @@ _scan_string:
 			t0 = 1
 			mem32[r_s2] = t0
 			t0 = mem64[r_s0 + 24]
-			t0:32 := t0:32
 			mem32[r_s2 + 8] = t0
 			.L209:
 			// @loc lexer.hydro:1046
@@ -5143,7 +5132,6 @@ _scan_string:
 					t0 = 1
 					mem32[r_s2] = t0
 					t0 = mem64[r_s0 + 24]
-					t0:32 := t0:32
 					mem32[r_s2 + 8] = t0
 					.L211:
 					// @loc lexer.hydro:1054
@@ -6051,7 +6039,6 @@ _scan_template_body:
 					t0 = 1
 					mem32[r_s2] = t0
 					t0 = mem64[r_s1 + 24]
-					t0:32 := t0:32
 					mem32[r_s2 + 8] = t0
 					.L254:
 					// @loc lexer.hydro:1183
@@ -6094,7 +6081,6 @@ _scan_template_body:
 						t0 = 1
 						mem32[r_s2] = t0
 						t0 = mem64[r_s1 + 24]
-						t0:32 := t0:32
 						mem32[r_s2 + 8] = t0
 						.L255:
 						// @loc lexer.hydro:1193
@@ -6155,7 +6141,6 @@ _scan_template_body:
 				end
 				// @loc lexer.hydro:1207
 				t0 = mem64[r_s1 + 24]
-				t0:32 := t0:32
 				mem32[r_s2 + 8] = t0
 				// @loc lexer.hydro:1208
 				goto .L248
@@ -6297,7 +6282,6 @@ _scan_template_body:
 			end
 			// @loc lexer.hydro:1240
 			t0 = mem64[r_s1 + 24]
-			t0:32 := t0:32
 			mem32[r_s2 + 8] = t0
 			// @loc lexer.hydro:1241
 			goto .L248
@@ -7447,7 +7431,6 @@ lexer_next_template:
 			t0 := r0
 			// @loc lexer.hydro:1383
 			t0 = mem64[r_s0 + 24]
-			t0:32 := t0:32
 			mem32[r_s1 + 4] = t0
 			// @loc lexer.hydro:1384
 			t0 = mem32[r_s0 + 32]
@@ -7457,7 +7440,6 @@ lexer_next_template:
 			t1 = mem64[r_s0 + 40]
 			t0 -= t1
 			t0 += 1
-			t0:32 := t0:32
 			mem32[r_s1 + 16] = t0
 			// @loc lexer.hydro:1386
 			a0 := r_s0
@@ -7579,7 +7561,6 @@ _scan_regexp:
 				t0 = 1
 				mem32[r_s2] = t0
 				t0 = mem64[r_s0 + 24]
-				t0:32 := t0:32
 				mem32[r_s2 + 8] = t0
 				.L309:
 				// @loc lexer.hydro:1407
@@ -7645,7 +7626,6 @@ _scan_regexp:
 				t0 = 1
 				mem32[r_s2] = t0
 				t0 = mem64[r_s0 + 24]
-				t0:32 := t0:32
 				mem32[r_s2 + 8] = t0
 				.L313:
 				// @loc lexer.hydro:1415
@@ -7696,7 +7676,6 @@ _scan_regexp:
 				t0 = 1
 				mem32[r_s2] = t0
 				t0 = mem64[r_s0 + 24]
-				t0:32 := t0:32
 				mem32[r_s2 + 8] = t0
 				.L316:
 				goto .L304
@@ -7896,7 +7875,6 @@ _scan_regexp:
 						mem64[r_s2 + 40] = t0
 						// @loc lexer.hydro:1452
 						t0 = mem64[r_s0 + 24]
-						t0:32 := t0:32
 						mem32[r_s2 + 8] = t0
 						// @loc lexer.hydro:1453
 						goto .L304
@@ -8232,7 +8210,6 @@ _check_num_boundary:
 			t0 = 1
 			mem32[r_s2] = t0
 			t0 = mem64[r_s0 + 24]
-			t0:32 := t0:32
 			mem32[r_s2 + 8] = t0
 			.L341:
 			// @loc lexer.hydro:1495
@@ -8267,7 +8244,6 @@ _check_num_boundary:
 					t0 = 1
 					mem32[r_s2] = t0
 					t0 = mem64[r_s0 + 24]
-					t0:32 := t0:32
 					mem32[r_s2 + 8] = t0
 					.L342:
 					// @loc lexer.hydro:1503
@@ -8417,7 +8393,6 @@ _scan_radix_number:
 			t0 = 1
 			mem32[r_s1] = t0
 			t0 = mem64[r_s0 + 24]
-			t0:32 := t0:32
 			mem32[r_s1 + 8] = t0
 			.L348:
 			// @loc lexer.hydro:1521
@@ -8504,7 +8479,6 @@ _scan_radix_number:
 				t0 = 1
 				mem32[r_s1] = t0
 				t0 = mem64[r_s0 + 24]
-				t0:32 := t0:32
 				mem32[r_s1 + 8] = t0
 				.L354:
 				// @loc lexer.hydro:1537
@@ -8583,7 +8557,6 @@ _scan_radix_number:
 					t0 = 1
 					mem32[r_s1] = t0
 					t0 = mem64[r_s0 + 24]
-					t0:32 := t0:32
 					mem32[r_s1 + 8] = t0
 					.L357:
 					// @loc lexer.hydro:1548
@@ -8744,7 +8717,6 @@ _scan_radix_number:
 			mem64[r_s1 + 32] = t0
 			// @loc lexer.hydro:1587
 			t0 = mem64[r_s0 + 24]
-			t0:32 := t0:32
 			mem32[r_s1 + 8] = t0
 			// @loc lexer.hydro:1588
 			goto .L343
@@ -8793,7 +8765,6 @@ _scan_radix_number:
 			end
 			// @loc lexer.hydro:1604
 			t0 = mem64[r_s0 + 24]
-			t0:32 := t0:32
 			mem32[r_s1 + 8] = t0
 			.L343:
 		end
@@ -8878,7 +8849,6 @@ _scan_number:
 					mem64[r_s1 + 48] = t0
 					// @loc lexer.hydro:1620
 					t0 = mem64[r_s0 + 24]
-					t0:32 := t0:32
 					mem32[r_s1 + 8] = t0
 					// @loc lexer.hydro:1621
 					goto .L365
@@ -8987,7 +8957,6 @@ _scan_number:
 				mem64[r_s1 + 48] = t0
 				// @loc lexer.hydro:1628
 				t0 = mem64[r_s0 + 24]
-				t0:32 := t0:32
 				mem32[r_s1 + 8] = t0
 				// @loc lexer.hydro:1629
 				goto .L365
@@ -9072,7 +9041,6 @@ _scan_number:
 					mem64[r_s1 + 48] = t0
 					// @loc lexer.hydro:1644
 					t0 = mem64[stack + frame.l8]
-					t0:32 := t0:32
 					mem32[r_s1 + 8] = t0
 					// @loc lexer.hydro:1645
 					goto .L365
@@ -9128,7 +9096,6 @@ _scan_number:
 				mem64[r_s1 + 48] = t0
 				// @loc lexer.hydro:1652
 				t0 = mem64[stack + frame.l8]
-				t0:32 := t0:32
 				mem32[r_s1 + 8] = t0
 				// @loc lexer.hydro:1653
 				goto .L365
@@ -9313,7 +9280,6 @@ _scan_number:
 				t0 = 1
 				mem32[r_s1] = t0
 				t0 = mem64[r_s0 + 24]
-				t0:32 := t0:32
 				mem32[r_s1 + 8] = t0
 				.L387:
 				goto .L365
@@ -9369,7 +9335,6 @@ _scan_number:
 				t0 = 1
 				mem32[r_s1] = t0
 				t0 = mem64[r_s0 + 24]
-				t0:32 := t0:32
 				mem32[r_s1 + 8] = t0
 				.L390:
 				// @loc lexer.hydro:1686
@@ -9491,7 +9456,6 @@ _scan_number:
 				t0 = 1
 				mem32[r_s1] = t0
 				t0 = mem64[r_s0 + 24]
-				t0:32 := t0:32
 				mem32[r_s1 + 8] = t0
 				.L401:
 				goto .L365
@@ -9825,7 +9789,6 @@ _scan_number:
 			end
 			// @loc lexer.hydro:1774
 			t0 = mem64[r_s0 + 24]
-			t0:32 := t0:32
 			mem32[r_s1 + 8] = t0
 			// @loc lexer.hydro:1775
 			goto .L365
@@ -10330,7 +10293,6 @@ _scan_number:
 			mem64[r_s1 + 32] = t0
 			// @loc lexer.hydro:1883
 			t0 = mem64[r_s0 + 24]
-			t0:32 := t0:32
 			mem32[r_s1 + 8] = t0
 			// @loc lexer.hydro:1884
 			goto .L365
@@ -10377,7 +10339,6 @@ _scan_number:
 			mem64[r_s1 + 48] = t0
 			// @loc lexer.hydro:1897
 			t0 = mem64[r_s0 + 24]
-			t0:32 := t0:32
 			mem32[r_s1 + 8] = t0
 			.L365:
 		end
@@ -10429,7 +10390,6 @@ lexer_next:
 			if r_s2 == 2 then
 				// @loc lexer.hydro:1909
 				t0 = mem64[r_s0 + 24]
-				t0:32 := t0:32
 				mem32[r_s1 + 4] = t0
 				// @loc lexer.hydro:1910
 				t0 = mem32[r_s0 + 32]
@@ -10439,7 +10399,6 @@ lexer_next:
 				t1 = mem64[r_s0 + 40]
 				t0 -= t1
 				t0 += 1
-				t0:32 := t0:32
 				mem32[r_s1 + 16] = t0
 				// @loc lexer.hydro:1912
 				addr @t0, _hstr_8744
@@ -10451,7 +10410,6 @@ lexer_next:
 				t0 = 1
 				mem32[r_s1] = t0
 				t0 = mem64[r_s0 + 24]
-				t0:32 := t0:32
 				mem32[r_s1 + 8] = t0
 				.L439:
 				// @loc lexer.hydro:1913
@@ -10462,7 +10420,6 @@ lexer_next:
 			mem32[r_s1 + 20] = t0
 			// @loc lexer.hydro:1916
 			t0 = mem64[r_s0 + 24]
-			t0:32 := t0:32
 			mem32[r_s1 + 4] = t0
 			// @loc lexer.hydro:1917
 			t0 = mem32[r_s0 + 32]
@@ -10472,7 +10429,6 @@ lexer_next:
 			t1 = mem64[r_s0 + 40]
 			t0 -= t1
 			t0 += 1
-			t0:32 := t0:32
 			mem32[r_s1 + 16] = t0
 			// @loc lexer.hydro:1920
 			t0 = mem64[r_s0 + 24]
@@ -10483,7 +10439,6 @@ lexer_next:
 				mem32[r_s1] = t0
 				// @loc lexer.hydro:1922
 				t0 = mem64[r_s0 + 24]
-				t0:32 := t0:32
 				mem32[r_s1 + 8] = t0
 				// @loc lexer.hydro:1923
 				goto .L438
@@ -10645,7 +10600,6 @@ lexer_next:
 				t0 = 60
 				mem32[r_s1] = t0
 				t0 = mem64[r_s0 + 24]
-				t0:32 := t0:32
 				mem32[r_s1 + 8] = t0
 				goto .L438
 			end
@@ -10657,7 +10611,6 @@ lexer_next:
 				t0 = 61
 				mem32[r_s1] = t0
 				t0 = mem64[r_s0 + 24]
-				t0:32 := t0:32
 				mem32[r_s1 + 8] = t0
 				goto .L438
 			end
@@ -10669,7 +10622,6 @@ lexer_next:
 				t0 = 62
 				mem32[r_s1] = t0
 				t0 = mem64[r_s0 + 24]
-				t0:32 := t0:32
 				mem32[r_s1 + 8] = t0
 				goto .L438
 			end
@@ -10681,7 +10633,6 @@ lexer_next:
 				t0 = 63
 				mem32[r_s1] = t0
 				t0 = mem64[r_s0 + 24]
-				t0:32 := t0:32
 				mem32[r_s1 + 8] = t0
 				goto .L438
 			end
@@ -10693,7 +10644,6 @@ lexer_next:
 				t0 = 64
 				mem32[r_s1] = t0
 				t0 = mem64[r_s0 + 24]
-				t0:32 := t0:32
 				mem32[r_s1 + 8] = t0
 				goto .L438
 			end
@@ -10705,7 +10655,6 @@ lexer_next:
 				t0 = 65
 				mem32[r_s1] = t0
 				t0 = mem64[r_s0 + 24]
-				t0:32 := t0:32
 				mem32[r_s1 + 8] = t0
 				goto .L438
 			end
@@ -10717,7 +10666,6 @@ lexer_next:
 				t0 = 68
 				mem32[r_s1] = t0
 				t0 = mem64[r_s0 + 24]
-				t0:32 := t0:32
 				mem32[r_s1 + 8] = t0
 				goto .L438
 			end
@@ -10729,7 +10677,6 @@ lexer_next:
 				t0 = 69
 				mem32[r_s1] = t0
 				t0 = mem64[r_s0 + 24]
-				t0:32 := t0:32
 				mem32[r_s1 + 8] = t0
 				goto .L438
 			end
@@ -10741,7 +10688,6 @@ lexer_next:
 				t0 = 99
 				mem32[r_s1] = t0
 				t0 = mem64[r_s0 + 24]
-				t0:32 := t0:32
 				mem32[r_s1 + 8] = t0
 				goto .L438
 			end
@@ -10753,7 +10699,6 @@ lexer_next:
 				t0 = 93
 				mem32[r_s1] = t0
 				t0 = mem64[r_s0 + 24]
-				t0:32 := t0:32
 				mem32[r_s1 + 8] = t0
 				goto .L438
 			end
@@ -10765,7 +10710,6 @@ lexer_next:
 				t0 = 117
 				mem32[r_s1] = t0
 				t0 = mem64[r_s0 + 24]
-				t0:32 := t0:32
 				mem32[r_s1 + 8] = t0
 				goto .L438
 			end
@@ -10854,7 +10798,6 @@ lexer_next:
 				.L453:
 				// @loc lexer.hydro:1989
 				t0 = mem64[r_s0 + 24]
-				t0:32 := t0:32
 				mem32[r_s1 + 8] = t0
 				// @loc lexer.hydro:1990
 				goto .L438
@@ -10903,7 +10846,6 @@ lexer_next:
 				.L455:
 				// @loc lexer.hydro:2006
 				t0 = mem64[r_s0 + 24]
-				t0:32 := t0:32
 				mem32[r_s1 + 8] = t0
 				// @loc lexer.hydro:2007
 				goto .L438
@@ -10928,7 +10870,6 @@ lexer_next:
 						t0 = 84
 						mem32[r_s1] = t0
 						t0 = mem64[r_s0 + 24]
-						t0:32 := t0:32
 						mem32[r_s1 + 8] = t0
 						goto .L438
 					end
@@ -10941,7 +10882,6 @@ lexer_next:
 						t0 = 101
 						mem32[r_s1] = t0
 						t0 = mem64[r_s0 + 24]
-						t0:32 := t0:32
 						mem32[r_s1 + 8] = t0
 						goto .L438
 					end
@@ -10955,7 +10895,6 @@ lexer_next:
 				mem32[r_s1] = t0
 				// @loc lexer.hydro:2019
 				t0 = mem64[r_s0 + 24]
-				t0:32 := t0:32
 				mem32[r_s1 + 8] = t0
 				// @loc lexer.hydro:2020
 				goto .L438
@@ -10980,7 +10919,6 @@ lexer_next:
 						t0 = 85
 						mem32[r_s1] = t0
 						t0 = mem64[r_s0 + 24]
-						t0:32 := t0:32
 						mem32[r_s1 + 8] = t0
 						goto .L438
 					end
@@ -10993,7 +10931,6 @@ lexer_next:
 						t0 = 102
 						mem32[r_s1] = t0
 						t0 = mem64[r_s0 + 24]
-						t0:32 := t0:32
 						mem32[r_s1 + 8] = t0
 						goto .L438
 					end
@@ -11007,7 +10944,6 @@ lexer_next:
 				mem32[r_s1] = t0
 				// @loc lexer.hydro:2032
 				t0 = mem64[r_s0 + 24]
-				t0:32 := t0:32
 				mem32[r_s1 + 8] = t0
 				// @loc lexer.hydro:2033
 				goto .L438
@@ -11058,7 +10994,6 @@ lexer_next:
 						.L457:
 						// @loc lexer.hydro:2048
 						t0 = mem64[r_s0 + 24]
-						t0:32 := t0:32
 						mem32[r_s1 + 8] = t0
 						// @loc lexer.hydro:2049
 						goto .L438
@@ -11075,7 +11010,6 @@ lexer_next:
 						mem32[r_s1] = t0
 						// @loc lexer.hydro:2054
 						t0 = mem64[r_s0 + 24]
-						t0:32 := t0:32
 						mem32[r_s1 + 8] = t0
 						// @loc lexer.hydro:2055
 						goto .L438
@@ -11090,7 +11024,6 @@ lexer_next:
 				mem32[r_s1] = t0
 				// @loc lexer.hydro:2060
 				t0 = mem64[r_s0 + 24]
-				t0:32 := t0:32
 				mem32[r_s1 + 8] = t0
 				// @loc lexer.hydro:2061
 				goto .L438
@@ -11129,7 +11062,6 @@ lexer_next:
 				.L459:
 				// @loc lexer.hydro:2073
 				t0 = mem64[r_s0 + 24]
-				t0:32 := t0:32
 				mem32[r_s1 + 8] = t0
 				// @loc lexer.hydro:2074
 				goto .L438
@@ -11180,7 +11112,6 @@ lexer_next:
 						.L461:
 						// @loc lexer.hydro:2089
 						t0 = mem64[r_s0 + 24]
-						t0:32 := t0:32
 						mem32[r_s1 + 8] = t0
 						// @loc lexer.hydro:2090
 						goto .L438
@@ -11197,7 +11128,6 @@ lexer_next:
 						mem32[r_s1] = t0
 						// @loc lexer.hydro:2095
 						t0 = mem64[r_s0 + 24]
-						t0:32 := t0:32
 						mem32[r_s1 + 8] = t0
 						// @loc lexer.hydro:2096
 						goto .L438
@@ -11212,7 +11142,6 @@ lexer_next:
 				mem32[r_s1] = t0
 				// @loc lexer.hydro:2101
 				t0 = mem64[r_s0 + 24]
-				t0:32 := t0:32
 				mem32[r_s1 + 8] = t0
 				// @loc lexer.hydro:2102
 				goto .L438
@@ -11274,7 +11203,6 @@ lexer_next:
 				.L465:
 				// @loc lexer.hydro:2119
 				t0 = mem64[r_s0 + 24]
-				t0:32 := t0:32
 				mem32[r_s1 + 8] = t0
 				// @loc lexer.hydro:2120
 				goto .L438
@@ -11302,7 +11230,6 @@ lexer_next:
 						mem32[r_s1] = t0
 						// @loc lexer.hydro:2130
 						t0 = mem64[r_s0 + 24]
-						t0:32 := t0:32
 						mem32[r_s1 + 8] = t0
 						// @loc lexer.hydro:2131
 						goto .L438
@@ -11342,7 +11269,6 @@ lexer_next:
 						.L467:
 						// @loc lexer.hydro:2141
 						t0 = mem64[r_s0 + 24]
-						t0:32 := t0:32
 						mem32[r_s1 + 8] = t0
 						// @loc lexer.hydro:2142
 						goto .L438
@@ -11357,7 +11283,6 @@ lexer_next:
 				mem32[r_s1] = t0
 				// @loc lexer.hydro:2147
 				t0 = mem64[r_s0 + 24]
-				t0:32 := t0:32
 				mem32[r_s1 + 8] = t0
 				// @loc lexer.hydro:2148
 				goto .L438
@@ -11385,7 +11310,6 @@ lexer_next:
 						mem32[r_s1] = t0
 						// @loc lexer.hydro:2158
 						t0 = mem64[r_s0 + 24]
-						t0:32 := t0:32
 						mem32[r_s1 + 8] = t0
 						// @loc lexer.hydro:2159
 						goto .L438
@@ -11437,7 +11361,6 @@ lexer_next:
 								.L469:
 								// @loc lexer.hydro:2172
 								t0 = mem64[r_s0 + 24]
-								t0:32 := t0:32
 								mem32[r_s1 + 8] = t0
 								// @loc lexer.hydro:2173
 								goto .L438
@@ -11454,7 +11377,6 @@ lexer_next:
 								mem32[r_s1] = t0
 								// @loc lexer.hydro:2178
 								t0 = mem64[r_s0 + 24]
-								t0:32 := t0:32
 								mem32[r_s1 + 8] = t0
 								// @loc lexer.hydro:2179
 								goto .L438
@@ -11469,7 +11391,6 @@ lexer_next:
 						mem32[r_s1] = t0
 						// @loc lexer.hydro:2184
 						t0 = mem64[r_s0 + 24]
-						t0:32 := t0:32
 						mem32[r_s1 + 8] = t0
 						// @loc lexer.hydro:2185
 						goto .L438
@@ -11484,7 +11405,6 @@ lexer_next:
 				mem32[r_s1] = t0
 				// @loc lexer.hydro:2190
 				t0 = mem64[r_s0 + 24]
-				t0:32 := t0:32
 				mem32[r_s1 + 8] = t0
 				// @loc lexer.hydro:2191
 				goto .L438
@@ -11535,7 +11455,6 @@ lexer_next:
 						.L471:
 						// @loc lexer.hydro:2206
 						t0 = mem64[r_s0 + 24]
-						t0:32 := t0:32
 						mem32[r_s1 + 8] = t0
 						// @loc lexer.hydro:2207
 						goto .L438
@@ -11552,7 +11471,6 @@ lexer_next:
 						mem32[r_s1] = t0
 						// @loc lexer.hydro:2212
 						t0 = mem64[r_s0 + 24]
-						t0:32 := t0:32
 						mem32[r_s1 + 8] = t0
 						// @loc lexer.hydro:2213
 						goto .L438
@@ -11567,7 +11485,6 @@ lexer_next:
 				mem32[r_s1] = t0
 				// @loc lexer.hydro:2218
 				t0 = mem64[r_s0 + 24]
-				t0:32 := t0:32
 				mem32[r_s1 + 8] = t0
 				// @loc lexer.hydro:2219
 				goto .L438
@@ -11618,7 +11535,6 @@ lexer_next:
 						.L473:
 						// @loc lexer.hydro:2234
 						t0 = mem64[r_s0 + 24]
-						t0:32 := t0:32
 						mem32[r_s1 + 8] = t0
 						// @loc lexer.hydro:2235
 						goto .L438
@@ -11635,7 +11551,6 @@ lexer_next:
 						mem32[r_s1] = t0
 						// @loc lexer.hydro:2240
 						t0 = mem64[r_s0 + 24]
-						t0:32 := t0:32
 						mem32[r_s1 + 8] = t0
 						// @loc lexer.hydro:2241
 						goto .L438
@@ -11650,7 +11565,6 @@ lexer_next:
 				mem32[r_s1] = t0
 				// @loc lexer.hydro:2246
 				t0 = mem64[r_s0 + 24]
-				t0:32 := t0:32
 				mem32[r_s1 + 8] = t0
 				// @loc lexer.hydro:2247
 				goto .L438
@@ -11689,7 +11603,6 @@ lexer_next:
 				.L475:
 				// @loc lexer.hydro:2259
 				t0 = mem64[r_s0 + 24]
-				t0:32 := t0:32
 				mem32[r_s1 + 8] = t0
 				// @loc lexer.hydro:2260
 				goto .L438
@@ -11740,7 +11653,6 @@ lexer_next:
 						.L477:
 						// @loc lexer.hydro:2275
 						t0 = mem64[r_s0 + 24]
-						t0:32 := t0:32
 						mem32[r_s1 + 8] = t0
 						// @loc lexer.hydro:2276
 						goto .L438
@@ -11795,7 +11707,6 @@ lexer_next:
 						mem32[r_s1] = t0
 						// @loc lexer.hydro:2282
 						t0 = mem64[r_s0 + 24]
-						t0:32 := t0:32
 						mem32[r_s1 + 8] = t0
 						// @loc lexer.hydro:2283
 						goto .L438
@@ -11811,7 +11722,6 @@ lexer_next:
 				mem32[r_s1] = t0
 				// @loc lexer.hydro:2289
 				t0 = mem64[r_s0 + 24]
-				t0:32 := t0:32
 				mem32[r_s1 + 8] = t0
 				// @loc lexer.hydro:2290
 				goto .L438
@@ -11830,7 +11740,6 @@ lexer_next:
 			t0 = 1
 			mem32[r_s1] = t0
 			t0 = mem64[r_s0 + 24]
-			t0:32 := t0:32
 			mem32[r_s1 + 8] = t0
 			.L482:
 			.L438:
@@ -12141,23 +12050,25 @@ _hstr_10430:
 	byte "Unexpected character", 0
 end
 // @hydro-provenance v1
-// @hydro-tool ver=0.1.0 commit=dev blake3=e704382df72e62efd6e573efeba5455a8dc8b244fb94ae854d05b5a91a1e6a95 target=portable
-// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=8dd11ec540f0b6d9c95329f24bd31f2ebecc14f6cd374495880a442773c9c17b
-// @hydro-input kind=asm path=espresso/rt.asm ver=1.0.0 blake3=4cb2daf54910da1d82d51051be60308a6ecb4d26b35881802cbb6eb1b49e1abb
-// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=2c078d61c68f800ce76fb8281f83758b39e84e3b09439e66775f23feae4aeb0f
-// @hydro-input kind=asm path=espresso/unorm.asm ver=1.0.0 blake3=db40cfad3826a4d5b634dddb0cc0a06ac4dfb397e3ab20e616923a6d555aa0ec
+// @hydro-tool ver=0.1.0 commit=dev blake3=3a58ef24e544f816dcc339a577226d3e2e6fd3e21d197f2b8363e88d816966e7 target=portable
+// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=8ff56b4f3fa9fa2d09ba8ad08daf737de8baddc80b12e8ef7f51b454b983bf69
+// @hydro-input kind=asm path=espresso/rt.asm ver=1.0.0 blake3=691d24b4b5d4fde237258e71c6d78f69272a2b9c79c1d9018561f97dc9ecf671
+// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=c695d49fa510376d72ef20728eccd08aebffb3eced3522505bfa837ab89ab9cd
 // @hydro-input kind=hydro path=lexer.hydro ver=1.0.0 blake3=dec5a032f3230af727d9c4bb660371edb8cc8eb3ee35fbaefadaa59633d7d09e
-// @hydro-input kind=asm path=std/arch/cpu.asm ver=1.0.0 blake3=e2f96b74f91092632d74929a7c6d37362a1155814cb44423aa49f5048cf792e6
+// @hydro-input kind=asm path=std/arch/cpu.asm ver=1.0.0 blake3=711d68858fc723053fc0b9b9aebff073a81d779bde75819981264e9e84dc57d7
 // @hydro-input kind=asm path=std/arch/dispatch.asm ver=1.0.0 blake3=5e52c40841a74fa719575362e7a5bc8205b16be1238c0efce8a1d330a09fdf62
-// @hydro-input kind=asm path=std/fmt_float.asm ver=1.0.0 blake3=8042697b58ad273cf06625f996fb4850c51b6133685aad3e72cc2bad539e3488
+// @hydro-input kind=asm path=std/atomic.asm ver=1.0.0 blake3=32230b72f648b0296a7d48170198cae5680eb94bb2bbd0ad0035318f22ec920d
+// @hydro-input kind=asm path=std/fmt_float.asm ver=1.0.0 blake3=2b19f21796768dc2b4f7faadbc31bcbe71780c3447155610fc99af7378605c03
 // @hydro-input kind=asm path=std/hash/xxhash.asm ver=1.0.0 blake3=11f48fdc91dac6d193e7054631e299fb627aca1e9dfc3ec5518f49bb3ac1a315
-// @hydro-input kind=asm path=std/math/f64_bits.asm ver=1.0.0 blake3=68906101a9837d13835a955c0d5c460b5a3500f70147502cb0dc6879bec129ad
-// @hydro-input kind=asm path=std/math/float64.asm ver=1.0.0 blake3=49fa3d7bd6488ed9df8b2ce6c99968c867ccd0e7420eacc17045f9cabb08ba54
+// @hydro-input kind=asm path=std/math/f64_bits.asm ver=1.0.0 blake3=075415dd388caa00f0dc0f200b48f6faa99294a3422b8007877319cef464099d
+// @hydro-input kind=asm path=std/math/float64.asm ver=1.0.0 blake3=157362031564c263410e824d49d6a0f003ee96688811a618846200cf83c8debf
 // @hydro-input kind=asm path=std/mem.asm ver=1.0.0 blake3=fd1f6813a4ebc53f61a3d3b344443c6f9a4699fafd712cd1757ffbb641b735e3
-// @hydro-input kind=asm path=std/mem_simd.asm ver=1.0.0 blake3=5a82bf84b14c900aecec743e46b8a9cf58a0318cb3b6fdd513a0432d87a2f337
+// @hydro-input kind=asm path=std/mem_simd.asm ver=1.0.0 blake3=2106466fe1f81f4e590e7d8aef63834a4ce2239f931fb3f0ee6bd8d456ae5976
 // @hydro-input kind=asm path=std/regex.asm ver=1.0.0 blake3=bcfbbb23012f1802b65fa3a9d975bea9787c0b59ae1338b73d6e30eb6ac46fb5
 // @hydro-input kind=asm path=std/regex/compile.asm ver=1.0.0 blake3=eb613e62f11cd2051781dc0fd2807a5b610c04981a6cb8c988a3b7d1c8f6afb3
 // @hydro-input kind=asm path=std/regex/exec.asm ver=1.0.0 blake3=317e4d0684e1a86ed48adcd79cfbf625b57425a67ce48d2b0b687d80fb2337f3
 // @hydro-input kind=asm path=std/regex/types.asm ver=1.0.0 blake3=d6045fdf649b9569ea6f1241a94c81b5b508e318a9a3d6c3841afba7e558bf75
-// @hydro-input kind=asm path=std/scan.asm ver=1.0.0 blake3=d0f8a949371ca8801df1ef57c83b6909804bb6a20af8ff8fbd45a0f0cc568267
+// @hydro-input kind=asm path=std/scan.asm ver=1.0.0 blake3=d0e5036b765aad2a6d67d99221813a36ceb1e6c11c07b70ca31f8ef6f4810624
+// @hydro-input kind=asm path=std/unicode/case.asm ver=1.0.0 blake3=c3bba5998a804ce3385283613e73802507d24c703dedce2841d7e3a330a4c545
+// @hydro-input kind=asm path=std/unicode/norm.asm ver=1.0.0 blake3=9605617d7a2e03277a90645cc982b028e29e84e20c0b294682346379853e5e0d
 // @hydro-provenance-end

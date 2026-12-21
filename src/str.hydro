@@ -6,7 +6,8 @@ module_version 1, 0, 0
 
 import "espresso/core.asm" as core
 import "espresso/rt.asm" as rt
-import "espresso/unorm.asm" as unorm
+import "std/unicode/case.asm" as ucase
+import "std/unicode/norm.asm" as unorm
 import "std/mem_simd.asm" as smem
 import "std/scan.asm" as scan
 import "std/fmt_float.asm" as fmtf
@@ -462,26 +463,7 @@ function _unorm_in_ranges(tbl: *const u32, count: u32, cp: u32): bool
 end
 
 function _unorm_ccc(cp: u32): u32
-	if cp < 0x0300 then
-		return 0
-	end
-	local tbl, count = unorm.unorm_table(4)
-	local lo: u32 = 0
-	local hi: u32 = count
-	while lo < hi do
-		local mid = lo + ((hi - lo) >> 1)
-		local w0 = tbl[(mid * 2) as u64]
-		local rlo = w0 & 0x1FFFFF
-		local rhi = tbl[(mid * 2 + 1) as u64]
-		if cp < rlo then
-			hi = mid
-		elseif cp > rhi then
-			lo = mid + 1
-		else
-			return w0 >> 21
-		end
-	end
-	return 0
+	return unorm.ccc(cp) as u32
 end
 
 function _unorm_compose(a: u32, b: u32): u32
@@ -497,7 +479,7 @@ function _unorm_compose(a: u32, b: u32): u32
 			return a + (b - 0x11A7)
 		end
 	end
-	local tbl, count = unorm.unorm_table(7)
+	local tbl, count = unorm.table(3)
 	local lo: u32 = 0
 	local hi: u32 = count
 	while lo < hi do
@@ -538,8 +520,8 @@ function _decode_cp_at(s: *core.JsString, i: u32): (u32, u32)
 end
 
 function _is_final_sigma(s: *core.JsString, sigma_pos: u32): bool
-	local cased_tbl, cased_cnt = unorm.unorm_table(2)
-	local ign_tbl, ign_cnt = unorm.unorm_table(3)
+	local cased_tbl, cased_cnt = ucase.table(2)
+	local ign_tbl, ign_cnt = ucase.table(3)
 	local is16 = (s.gc.flags & core.STR_FLAG_UTF16) ~= 0
 	local p8 = s.data
 	local p16 = p8 as *u16
@@ -661,8 +643,8 @@ export function str_to_case(vm: *core.VmState, s: *core.JsString, upper: bool): 
 	local out_len: u32 = 0
 	local tbl_id: u32 = 0
 	if upper then tbl_id = 1 end
-	local tbl, tbl_cnt = unorm.unorm_table(tbl_id)
-	local pool, _ = unorm.unorm_table(8)
+	local tbl, tbl_cnt = ucase.table(tbl_id)
+	local pool, _ = unorm.table(4)
 
 	local i: u32 = 0
 	while i < s.len do
@@ -750,13 +732,13 @@ function _unorm_push_decomp_cp(vm: *core.VmState, buf_p: **u32, len_p: *u32, cap
 	local val: u32 = 0
 	local found = false
 	if compat then
-		local ct, cc = unorm.unorm_table(6)
+		local ct, cc = unorm.table(2)
 		local v1, f1 = _unorm_bsearch_kv(ct, cc, cp)
 		val = v1
 		found = f1
 	end
 	if not found then
-		local dt, dc = unorm.unorm_table(5)
+		local dt, dc = unorm.table(1)
 		local v2, f2 = _unorm_bsearch_kv(dt, dc, cp)
 		val = v2
 		found = f2
@@ -767,7 +749,7 @@ function _unorm_push_decomp_cp(vm: *core.VmState, buf_p: **u32, len_p: *u32, cap
 	if (val & 0x80000000) == 0 then
 		return _u32_push_cp(vm, buf_p, len_p, cap_p, val)
 	end
-	local pool, _ = unorm.unorm_table(8)
+	local pool, _ = unorm.table(4)
 	local off = val & 0xFFFFFF
 	local cnt = (val >> 24) & 0x7F
 	for k in 0 ..< (cnt as u64) do

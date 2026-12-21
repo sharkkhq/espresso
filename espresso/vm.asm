@@ -2663,21 +2663,21 @@ _create_global_func_binding:
 // @hydro-local _env_bind key u64 vm.hydro 299 0 0 16 8 2
 // @hydro-local _env_bind target *core.JsEnv vm.hydro 303 1 3 0 8 6
 // @hydro-local _env_bind cur *core.JsEnv vm.hydro 307 1 1 0 8 6
-// @hydro-local _env_bind tidx i32 vm.hydro 318 0 0 24 4 2
+// @hydro-local _env_bind tidx i32 vm.hydro 318 1 1 0 4 6
 // @hydro-local _env_bind target *core.JsEnv vm.hydro 363 1 3 0 8 6
 // @hydro-local _env_bind cur *core.JsEnv vm.hydro 366 1 1 0 8 6
-// @hydro-local _env_bind tidx i32 vm.hydro 376 0 0 32 4 2
+// @hydro-local _env_bind tidx i32 vm.hydro 376 1 1 0 4 6
 // @hydro-local _env_bind bind_env *core.JsEnv vm.hydro 399 1 1 0 8 6
-// @hydro-local _env_bind pe core.PropEntry vm.hydro 409 0 0 80 32 2
+// @hydro-local _env_bind pe core.PropEntry vm.hydro 409 0 0 56 32 2
 // @hydro-local _env_bind found bool vm.hydro 410 1 3 0 1 6
 // @hydro-local _env_bind attrs u32 vm.hydro 412 1 3 0 4 6
-// @hydro-local _env_bind existing i32 vm.hydro 419 0 0 40 4 2
-// @hydro-local _env_bind mark u32 vm.hydro 425 0 0 48 4 2
+// @hydro-local _env_bind existing i32 vm.hydro 419 1 3 0 4 6
+// @hydro-local _env_bind mark u32 vm.hydro 425 0 0 24 4 2
 // @hydro-local _env_bind ncap u32 vm.hydro 429 1 3 0 4 6
-// @hydro-local _env_bind cfr *core.JsCallFrame vm.hydro 434 0 0 56 8 2
-// @hydro-local _env_bind hint u32 vm.hydro 436 0 0 64 4 2
+// @hydro-local _env_bind cfr *core.JsCallFrame vm.hydro 434 0 0 32 8 2
+// @hydro-local _env_bind hint u32 vm.hydro 436 0 0 40 4 2
 // @hydro-local _env_bind idx u32 vm.hydro 448 1 3 0 4 6
-// @hydro-local _env_bind sf u8 vm.hydro 459 0 0 72 1 2
+// @hydro-local _env_bind sf u8 vm.hydro 459 0 0 48 1 2
 // @loc vm.hydro:298
 align 4
 _env_bind:
@@ -2686,7 +2686,7 @@ _env_bind:
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, l3: u64, l4: u64, l7: u64, l10: u64, l15: u64, l16: u64, l18: u64, l19: u64, l21: u64, l12: u8[32]), outargs 48, align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, l3: u64, l4: u64, l16: u64, l18: u64, l19: u64, l21: u64, l12: u8[32]), outargs 48, align 16
 			r_s0 := a0
 			r_s4 := a1
 			r_s2 := a2
@@ -2783,9 +2783,9 @@ _env_bind:
 						invoke _env_find_slot
 						t0 := r0
 						t0 = sext32(t0)
-						mem64[stack + frame.l7] = t0
+						r_s1 := t0
 						// @loc vm.hydro:319
-						if t0 >=s 0 then
+						if r_s1 >=s 0 then
 							// @loc vm.hydro:320
 							t0 = mem32[r_s4 + 60]
 							t1 = 8
@@ -2808,7 +2808,7 @@ _env_bind:
 							end
 							t0 = mem64[r_s3 + 64]
 							mem64[stack + frame.e0] = t0
-							t0 = mem64[stack + frame.l7]
+							t0 := r_s1
 							t1 = mem64[stack + frame.e0]
 							t0 += t1
 							t0 = mem8[t0]
@@ -3010,9 +3010,9 @@ _env_bind:
 					invoke _env_find_slot
 					t0 := r0
 					t0 = sext32(t0)
-					mem64[stack + frame.l10] = t0
+					r_s1 := t0
 					// @loc vm.hydro:377
-					if t0 >=s 0 then
+					if r_s1 >=s 0 then
 						// @loc vm.hydro:378
 						t0 = mem32[r_s4 + 60]
 						t1 = 8
@@ -3029,7 +3029,7 @@ _env_bind:
 						end
 						t0 = mem64[r_s3 + 64]
 						mem64[stack + frame.e0] = t0
-						t0 = mem64[stack + frame.l10]
+						t0 := r_s1
 						t1 = mem64[stack + frame.e0]
 						t0 += t1
 						t0 = mem8[t0]
@@ -3174,9 +3174,9 @@ _env_bind:
 				invoke _env_find_slot
 				t0 := r0
 				t0 = sext32(t0)
-				mem64[stack + frame.l15] = t0
+				r_s3 := t0
 				// @loc vm.hydro:420
-				if t0 >=s 0 then
+				if r_s3 >=s 0 then
 					// @loc vm.hydro:422
 					r0 = 1
 					goto .L54
@@ -3535,8 +3535,8 @@ _env_bind:
 // @hydro-local _env_set_b33 c *core.JsEnv vm.hydro 508 1 0 0 8 6
 // @hydro-local _env_set_b33 key u64 vm.hydro 522 1 0 0 8 6
 // @hydro-local _env_set_b33 _ok bool vm.hydro 526 1 0 0 1 6
-// @hydro-local _env_set_b33 idx i32 vm.hydro 534 0 0 16 4 2
-// @hydro-local _env_set_b33 pidx i32 vm.hydro 544 0 0 24 4 2
+// @hydro-local _env_set_b33 idx i32 vm.hydro 534 1 0 0 4 6
+// @hydro-local _env_set_b33 pidx i32 vm.hydro 544 1 0 0 4 6
 // @loc vm.hydro:496
 align 4
 _env_set_b33:
@@ -3545,7 +3545,7 @@ _env_set_b33:
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, l3: u64, l10: u64, l11: u64), outargs 48, align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, l3: u64), outargs 48, align 16
 			r_s2 := a0
 			r_s0 := a1
 			r_s3 := a2
@@ -3722,9 +3722,9 @@ _env_set_b33:
 			invoke _env_find_slot
 			t0 := r0
 			t0 = sext32(t0)
-			mem64[stack + frame.l10] = t0
+			r_s0 := t0
 			// @loc vm.hydro:535
-			if t0 >=s 0 then
+			if r_s0 >=s 0 then
 				// @loc vm.hydro:536
 				t0 = mem64[r_s1 + 64]
 				if t0 == 0 then
@@ -3732,7 +3732,7 @@ _env_set_b33:
 				end
 				t0 = mem64[r_s1 + 64]
 				mem64[stack + frame.e0] = t0
-				t0 = mem64[stack + frame.l10]
+				t0 := r_s0
 				t1 = mem64[stack + frame.e0]
 				t0 += t1
 				t0 = mem8[t0]
@@ -3748,7 +3748,7 @@ _env_set_b33:
 				// @loc vm.hydro:539
 				t0 = mem64[r_s1 + 24]
 				mem64[stack + frame.e0] = t0
-				t0 = mem64[stack + frame.l10]
+				t0 := r_s0
 				t0 <<= 3
 				t1 = mem64[stack + frame.e0]
 				t0 += t1
@@ -3784,14 +3784,14 @@ _env_set_b33:
 			invoke _env_find_slot
 			t0 := r0
 			t0 = sext32(t0)
-			mem64[stack + frame.l11] = t0
+			r_s0 := t0
 			// @loc vm.hydro:545
-			if t0 >=s 0 then
+			if r_s0 >=s 0 then
 				// @loc vm.hydro:546
 				t0 = mem64[r_s1 + 16]
 				t0 = mem64[t0 + 24]
 				mem64[stack + frame.e0] = t0
-				t0 = mem64[stack + frame.l11]
+				t0 := r_s0
 				t0 <<= 3
 				t1 = mem64[stack + frame.e0]
 				t0 += t1
@@ -3826,11 +3826,11 @@ _env_set_b33:
 // @hydro-local _env_init i u64 vm.hydro 559 1 3 0 8 6
 // @hydro-local _env_init en *core.JsString vm.hydro 562 1 1 0 8 6
 // @hydro-local _env_init hit bool vm.hydro 563 1 4 0 1 6
-// @hydro-local _env_init idx i32 vm.hydro 584 0 0 40 4 2
+// @hydro-local _env_init idx i32 vm.hydro 584 1 1 0 4 6
 // @hydro-local _env_init venv *core.JsEnv vm.hydro 591 1 1 0 8 6
-// @hydro-local _env_init vidx i32 vm.hydro 596 0 0 48 4 2
-// @hydro-local _env_init vidx2 i32 vm.hydro 603 0 0 56 4 2
-// @hydro-local _env_init idx2 i32 vm.hydro 617 0 0 64 4 2
+// @hydro-local _env_init vidx i32 vm.hydro 596 1 3 0 4 6
+// @hydro-local _env_init vidx2 i32 vm.hydro 603 1 3 0 4 6
+// @hydro-local _env_init idx2 i32 vm.hydro 617 1 1 0 4 6
 // @loc vm.hydro:554
 align 4
 _env_init:
@@ -3839,7 +3839,7 @@ _env_init:
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, l0: u64, l3: u64, l5: u64, l6: u64, l10: u64, l12: u64, l13: u64, l14: u64), align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, l0: u64, l3: u64, l5: u64, l6: u64), align 16
 			mem64[stack + frame.l0] = a0
 			r_s0 := a1
 			r_s2 := a2
@@ -3969,13 +3969,13 @@ _env_init:
 			invoke _env_find_slot
 			t0 := r0
 			t0 = sext32(t0)
-			mem64[stack + frame.l10] = t0
+			r_s1 := t0
 			// @loc vm.hydro:585
-			if t0 >=s 0 then
+			if r_s1 >=s 0 then
 				// @loc vm.hydro:586
 				t0 = mem64[r_s0 + 24]
 				mem64[stack + frame.e0] = t0
-				t0 = mem64[stack + frame.l10]
+				t0 := r_s1
 				t0 <<= 3
 				t1 = mem64[stack + frame.e0]
 				t0 += t1
@@ -4022,13 +4022,13 @@ _env_init:
 				invoke _env_find_slot
 				t0 := r0
 				t0 = sext32(t0)
-				mem64[stack + frame.l12] = t0
+				r_s3 := t0
 				// @loc vm.hydro:597
-				if t0 >=s 0 then
+				if r_s3 >=s 0 then
 					// @loc vm.hydro:598
 					t0 = mem64[r_s1 + 24]
 					mem64[stack + frame.e0] = t0
-					t0 = mem64[stack + frame.l12]
+					t0 := r_s3
 					t0 <<= 3
 					t1 = mem64[stack + frame.e0]
 					t0 += t1
@@ -4058,13 +4058,13 @@ _env_init:
 					invoke _env_find_slot
 					t0 := r0
 					t0 = sext32(t0)
-					mem64[stack + frame.l13] = t0
+					r_s3 := t0
 					// @loc vm.hydro:604
-					if t0 >=s 0 then
+					if r_s3 >=s 0 then
 						// @loc vm.hydro:605
 						t0 = mem64[r_s1 + 24]
 						mem64[stack + frame.e0] = t0
-						t0 = mem64[stack + frame.l13]
+						t0 := r_s3
 						t0 <<= 3
 						t1 = mem64[stack + frame.e0]
 						t0 += t1
@@ -4109,13 +4109,13 @@ _env_init:
 				invoke _env_find_slot
 				t0 := r0
 				t0 = sext32(t0)
-				mem64[stack + frame.l14] = t0
+				r_s1 := t0
 				// @loc vm.hydro:618
-				if t0 >=s 0 then
+				if r_s1 >=s 0 then
 					// @loc vm.hydro:619
 					t0 = mem64[r_s0 + 24]
 					mem64[stack + frame.e0] = t0
-					t0 = mem64[stack + frame.l14]
+					t0 := r_s1
 					t0 <<= 3
 					t1 = mem64[stack + frame.e0]
 					t0 += t1
@@ -4277,12 +4277,12 @@ _with_has_binding:
 
 // @hydro-local _env_read_slot vm *core.VmState vm.hydro 639 1 1 0 8 7
 // @hydro-local _env_read_slot env *core.JsEnv vm.hydro 639 1 2 0 8 7
-// @hydro-local _env_read_slot idx i32 vm.hydro 639 0 0 8 4 3
+// @hydro-local _env_read_slot idx i32 vm.hydro 639 1 3 0 4 7
 // @hydro-local _env_read_slot v u64 vm.hydro 640 1 0 0 8 6
 // @hydro-local _env_read_slot cell *core.JsObject vm.hydro 643 1 3 0 8 6
 // @hydro-local _env_read_slot tenv *core.JsEnv vm.hydro 644 1 2 0 8 6
 // @hydro-local _env_read_slot tname *core.JsString vm.hydro 645 1 3 0 8 6
-// @hydro-local _env_read_slot tidx i32 vm.hydro 647 0 0 16 4 2
+// @hydro-local _env_read_slot tidx i32 vm.hydro 647 1 3 0 4 6
 // @loc vm.hydro:639
 align 4
 _env_read_slot:
@@ -4291,16 +4291,15 @@ _env_read_slot:
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(e0: u64, l2: u64, l7: u64), align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(e0: u64), align 16
 			r_s1 := a0
 			r_s2 := a1
-			t0 := a2
-			t0 = sext32(t0)
-			mem64[stack + frame.l2] = t0
+			r_s3 := a2
+			r_s3 = sext32(r_s3)
 			// @loc vm.hydro:640
 			t0 = mem64[r_s2 + 24]
 			mem64[stack + frame.e0] = t0
-			t0 = mem64[stack + frame.l2]
+			t0 := r_s3
 			t0 <<= 3
 			t1 = mem64[stack + frame.e0]
 			t0 += t1
@@ -4313,7 +4312,7 @@ _env_read_slot:
 			end
 			t0 = mem64[r_s2 + 64]
 			mem64[stack + frame.e0] = t0
-			t0 = mem64[stack + frame.l2]
+			t0 := r_s3
 			t1 = mem64[stack + frame.e0]
 			t0 += t1
 			t0 = mem8[t0]
@@ -4356,13 +4355,13 @@ _env_read_slot:
 				invoke _env_find_slot
 				t0 := r0
 				t0 = sext32(t0)
-				mem64[stack + frame.l7] = t0
+				r_s3 := t0
 				// @loc vm.hydro:648
-				if t0 >=s 0 then
+				if r_s3 >=s 0 then
 					// @loc vm.hydro:649
 					a0 := r_s1
 					a1 := r_s2
-					a2 = mem64[stack + frame.l7]
+					a2 := r_s3
 					invoke _env_read_slot
 					goto .L100
 				end
@@ -4407,8 +4406,8 @@ _env_read_slot:
 // @hydro-local _env_get_ic ok bool vm.hydro 670 0 0 56 1 2
 // @hydro-local _env_get_ic still bool vm.hydro 674 0 0 64 1 2
 // @hydro-local _env_get_ic ok2 bool vm.hydro 674 0 0 72 1 2
-// @hydro-local _env_get_ic idx i32 vm.hydro 685 0 0 80 4 2
-// @hydro-local _env_get_ic v u64 vm.hydro 687 1 3 0 8 6
+// @hydro-local _env_get_ic idx i32 vm.hydro 685 1 3 0 4 6
+// @hydro-local _env_get_ic v u64 vm.hydro 687 0 0 80 8 2
 // @hydro-local _env_get_ic not_ind bool vm.hydro 689 0 0 88 1 2
 // @hydro-local _env_get_ic target_ok bool vm.hydro 690 0 0 96 1 2
 // @hydro-local _env_get_ic wo *core.JsObject vm.hydro 703 1 3 0 8 6
@@ -4435,7 +4434,7 @@ _env_get_ic:
 			mov @t0, x4
 			mov @t1, x5
 		end
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, l2: u64, l3: u64, l4: u64, l8: u64, l9: u64, l11: u64, l12: u64, l13: u64, l14: u64, l15: u64, l17: u64, l18: u64, l20: u64, l21: u64, l22: u64, l23: u64), align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, l2: u64, l3: u64, l4: u64, l8: u64, l9: u64, l11: u64, l12: u64, l13: u64, l14: u64, l16: u64, l17: u64, l18: u64, l20: u64, l21: u64, l22: u64, l23: u64), align 16
 			mem64[stack + frame.l4] = t0
 			t0 := t1
 			r_s2 := t0
@@ -4572,19 +4571,19 @@ _env_get_ic:
 			invoke _env_find_slot
 			t0 := r0
 			t0 = sext32(t0)
-			mem64[stack + frame.l15] = t0
+			r_s3 := t0
 			// @loc vm.hydro:686
-			if t0 >=s 0 then
+			if r_s3 >=s 0 then
 				// @loc vm.hydro:687
 				a0 := r_s1
 				a1 := r_s0
-				a2 = mem64[stack + frame.l15]
+				a2 := r_s3
 				invoke _env_read_slot
 				t0 := r0
-				r_s3 := t0
+				mem64[stack + frame.l16] = t0
 				// @loc vm.hydro:688
-				movi @t0, 18444773748872577030
-				if r_s3 == t0 then
+				movi @t1, 18444773748872577030
+				if t0 == t1 then
 					goto .L111
 				end
 				t0 = mem64[stack + frame.l9]
@@ -4595,8 +4594,7 @@ _env_get_ic:
 				if t0 >u 8 then
 					goto .L111
 				end
-				t0 = mem64[stack + frame.l15]
-				t0:32 := t0:32
+				t0:32 := r_s3:32
 				t1 = 65535
 				if t0 >=u t1 then
 					goto .L111
@@ -4617,7 +4615,7 @@ _env_get_ic:
 				end
 				t0 = mem64[r_s0 + 64]
 				mem64[stack + frame.e0] = t0
-				t0 = mem64[stack + frame.l15]
+				t0 := r_s3
 				t1 = mem64[stack + frame.e0]
 				t0 += t1
 				t0 = mem8[t0]
@@ -4671,7 +4669,7 @@ _env_get_ic:
 				end
 				t0 = mem64[r_s0 + 32]
 				mem64[stack + frame.e0] = t0
-				t0 = mem64[stack + frame.l15]
+				t0 := r_s3
 				t0 <<= 3
 				t1 = mem64[stack + frame.e0]
 				t0 += t1
@@ -4704,10 +4702,8 @@ _env_get_ic:
 				t0 <<= 1
 				t1 = mem64[stack + frame.e0]
 				t0 += t1
-				mem64[stack + frame.e0] = t0
+				t1 := t0
 				t0 = mem64[stack + frame.l8]
-				t0 = zext16(t0)
-				t1 = mem64[stack + frame.e0]
 				mem16[t1] = t0
 				// @loc vm.hydro:694
 				t0 := r_s2
@@ -4717,25 +4713,24 @@ _env_get_ic:
 				t0 <<= 1
 				t1 = mem64[stack + frame.e0]
 				t0 += t1
-				mem64[stack + frame.e0] = t0
-				t0 = mem64[stack + frame.l15]
-				t0 = zext16(t0)
-				t1 = mem64[stack + frame.e0]
+				t1 := t0
+				t0 := r_s3
 				mem16[t1] = t0
 				// @loc vm.hydro:695
-				t0 := r_s3
+				t0 = mem64[stack + frame.l16]
 				movi @t1, 18446462598732840960
 				t0 &= t1
 				movi @t1, 18446181123756130304
 				if t0 == t1 then
 					// @loc vm.hydro:696
-					t0 := r_s3
+					t0 = mem64[stack + frame.l16]
 					mem64[r_s2 + 32] = t0
 				end
 				.L114:
 				.L111:
 				// @loc vm.hydro:700
-				r0 := r_s3
+				t0 = mem64[stack + frame.l16]
+				r0 := t0
 				goto .L103
 			end
 			// @loc vm.hydro:702
@@ -4862,7 +4857,6 @@ _env_get_ic:
 						t0 = 32768
 						t1 = mem64[stack + frame.l8]
 						t0:32 |= t1:32
-						t0 = zext16(t0)
 						t1 = mem64[stack + frame.e0]
 						mem16[t1] = t0
 						// @loc vm.hydro:716
@@ -4873,10 +4867,8 @@ _env_get_ic:
 						t0 <<= 1
 						t1 = mem64[stack + frame.e0]
 						t0 += t1
-						mem64[stack + frame.e0] = t0
+						t1 := t0
 						t0 = mem64[stack + frame.l23]
-						t0 = zext16(t0)
-						t1 = mem64[stack + frame.e0]
 						mem16[t1] = t0
 						// @loc vm.hydro:717
 						t0 = mem64[stack + frame.l22]
@@ -4993,7 +4985,7 @@ _env_get:
 // @hydro-local _env_resolve_ref_only wo *core.JsObject vm.hydro 748 1 3 0 8 6
 // @hydro-local _env_resolve_ref_only has bool vm.hydro 749 1 4 0 1 6
 // @hydro-local _env_resolve_ref_only ok bool vm.hydro 749 0 0 16 1 2
-// @hydro-local _env_resolve_ref_only idx i32 vm.hydro 755 0 0 24 4 2
+// @hydro-local _env_resolve_ref_only idx i32 vm.hydro 755 1 3 0 4 6
 // @hydro-local _env_resolve_ref_only has_g bool vm.hydro 761 1 0 0 1 6
 // @hydro-local _env_resolve_ref_only ok_g bool vm.hydro 761 1 1 0 1 6
 // @loc vm.hydro:743
@@ -5004,7 +4996,7 @@ _env_resolve_ref_only:
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, l3: u64, l7: u64, l8: u64), align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, l3: u64, l7: u64), align 16
 			r_s2 := a0
 			r_s0 := a1
 			r_s1 := a2
@@ -5082,9 +5074,9 @@ _env_resolve_ref_only:
 			invoke _env_find_slot
 			t0 := r0
 			t0 = sext32(t0)
-			mem64[stack + frame.l8] = t0
+			r_s3 := t0
 			// @loc vm.hydro:756
-			if t0 >=s 0 then
+			if r_s3 >=s 0 then
 				// @loc vm.hydro:757
 				t0 := r_s0
 				movi @t1, 281474976710655
@@ -5161,7 +5153,7 @@ _env_resolve_ref_only:
 // @hydro-local _env_resolve_with_get ok2 bool vm.hydro 781 0 0 40 1 2
 // @hydro-local _env_resolve_with_get err_v u64 vm.hydro 789 0 0 48 8 2
 // @hydro-local _env_resolve_with_get v u64 vm.hydro 794 1 2 0 8 6
-// @hydro-local _env_resolve_with_get idx i32 vm.hydro 799 0 0 56 4 2
+// @hydro-local _env_resolve_with_get idx i32 vm.hydro 799 1 2 0 4 6
 // @hydro-local _env_resolve_with_get v u64 vm.hydro 801 1 2 0 8 6
 // @hydro-local _env_resolve_with_get has_g bool vm.hydro 809 1 1 0 1 6
 // @hydro-local _env_resolve_with_get ok_g bool vm.hydro 809 1 2 0 1 6
@@ -5176,7 +5168,7 @@ _env_resolve_with_get:
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, l2: u64, l3: u64, l4: u64, l11: u64, l12: u64, l13: u64, l15: u64), align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, l2: u64, l3: u64, l4: u64, l11: u64, l12: u64, l13: u64), align 16
 			r_s0 := a0
 			r_s1 := a1
 			mem64[stack + frame.l2] = a2
@@ -5334,13 +5326,13 @@ _env_resolve_with_get:
 			invoke _env_find_slot
 			t0 := r0
 			t0 = sext32(t0)
-			mem64[stack + frame.l15] = t0
+			r_s2 := t0
 			// @loc vm.hydro:800
-			if t0 >=s 0 then
+			if r_s2 >=s 0 then
 				// @loc vm.hydro:801
 				a0 := r_s0
 				a1 := r_s1
-				a2 = mem64[stack + frame.l15]
+				a2 := r_s2
 				invoke _env_read_slot
 				t0 := r0
 				r_s2 := t0
@@ -5435,12 +5427,12 @@ _env_resolve_with_get:
 		ret
 	end
 
-// @hydro-local _env_set_slot vm *core.VmState vm.hydro 820 1 1 0 8 7
+// @hydro-local _env_set_slot vm *core.VmState vm.hydro 820 1 2 0 8 7
 // @hydro-local _env_set_slot cur *core.JsEnv vm.hydro 820 1 0 0 8 7
-// @hydro-local _env_set_slot idx i32 vm.hydro 820 0 0 8 4 3
-// @hydro-local _env_set_slot val u64 vm.hydro 820 1 3 0 8 7
-// @hydro-local _env_set_slot strict bool vm.hydro 820 1 4 0 1 7
-// @hydro-local _env_set_slot is_const bool vm.hydro 825 1 2 0 1 6
+// @hydro-local _env_set_slot idx i32 vm.hydro 820 1 1 0 4 7
+// @hydro-local _env_set_slot val u64 vm.hydro 820 1 4 0 8 7
+// @hydro-local _env_set_slot strict bool vm.hydro 820 0 0 8 1 3
+// @hydro-local _env_set_slot is_const bool vm.hydro 825 1 3 0 1 6
 // @loc vm.hydro:820
 align 4
 _env_set_slot:
@@ -5456,18 +5448,17 @@ _env_set_slot:
 		elseif_arch aarch64
 			mov @t0, x4
 		end
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, l2: u64), align 16
-			r_s4 := t0
-			r_s1 := a0
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, l4: u64), align 16
+			mem64[stack + frame.l4] = t0
+			r_s2 := a0
 			r_s0 := a1
-			t0 := a2
-			t0 = sext32(t0)
-			mem64[stack + frame.l2] = t0
-			r_s3 := a3
+			r_s1 := a2
+			r_s1 = sext32(r_s1)
+			r_s4 := a3
 			// @loc vm.hydro:821
 			t0 = mem64[r_s0 + 24]
 			mem64[stack + frame.e0] = t0
-			t0 = mem64[stack + frame.l2]
+			t0 := r_s1
 			t0 <<= 3
 			t1 = mem64[stack + frame.e0]
 			t0 += t1
@@ -5475,7 +5466,7 @@ _env_set_slot:
 			movi @t1, 18444773748872577028
 			if t0 == t1 then
 				// @loc vm.hydro:822
-				a0 := r_s1
+				a0 := r_s2
 				addr @t0, _hstr_3860
 				a1 := t0
 				invoke obj.throw_ref_error
@@ -5485,14 +5476,14 @@ _env_set_slot:
 				goto .L136
 			end
 			// @loc vm.hydro:825
-			r_s2 = 0
+			r_s3 = 0
 			// @loc vm.hydro:826
 			t0 = mem64[r_s0 + 64]
 			if t0 ~= 0 then
 				// @loc vm.hydro:827
 				t0 = mem64[r_s0 + 64]
 				mem64[stack + frame.e0] = t0
-				t0 = mem64[stack + frame.l2]
+				t0 := r_s1
 				t1 = mem64[stack + frame.e0]
 				t0 += t1
 				t0 = mem8[t0]
@@ -5507,17 +5498,15 @@ _env_set_slot:
 					setne r10b
 					movzx @t0:32, r10b
 				end
-				r_s2 := t0
+				r_s3 := t0
 			else
 				// @loc vm.hydro:828
-				t0 = mem64[stack + frame.l2]
-				t0:32 := t0:32
+				t0:32 := r_s1:32
 				if t0 <u 32 then
 					// @loc vm.hydro:829
 					t0 = mem32[r_s0 + 56]
 					mem64[stack + frame.e0] = t0
-					t0 = mem64[stack + frame.l2]
-					t0:32 := t0:32
+					t0:32 := r_s1:32
 					t1 := t0
 					t0 = 1
 					if_arch x86
@@ -5538,18 +5527,19 @@ _env_set_slot:
 						setne r10b
 						movzx @t0:32, r10b
 					end
-					r_s2 := t0
+					r_s3 := t0
 				end
 			end
 			// @loc vm.hydro:831
-			if r_s2 ~= 0 then
+			if r_s3 ~= 0 then
 				// @loc vm.hydro:832
 				t0 = mem32[r_s0 + 60]
 				if t0 == 1 then
 					// @loc vm.hydro:833
-					if r_s4 ~= 0 then
+					t0 = mem64[stack + frame.l4]
+					if t0 ~= 0 then
 						// @loc vm.hydro:834
-						a0 := r_s1
+						a0 := r_s2
 						addr @t0, _hstr_3923
 						a1 := t0
 						invoke obj.throw_type_error
@@ -5563,7 +5553,7 @@ _env_set_slot:
 					goto .L136
 				end
 				// @loc vm.hydro:839
-				a0 := r_s1
+				a0 := r_s2
 				addr @t0, _hstr_3935
 				a1 := t0
 				invoke obj.throw_type_error
@@ -5575,18 +5565,18 @@ _env_set_slot:
 			// @loc vm.hydro:842
 			t0 = mem64[r_s0 + 24]
 			mem64[stack + frame.e0] = t0
-			t0 = mem64[stack + frame.l2]
+			t0 := r_s1
 			t0 <<= 3
 			t1 = mem64[stack + frame.e0]
 			t0 += t1
 			t1 := t0
-			t0 := r_s3
+			t0 := r_s4
 			mem64[t1] = t0
 			// @loc vm.hydro:843
-			a0 := r_s1
+			a0 := r_s2
 			t0 := r_s0
 			a1 := t0
-			a2 := r_s3
+			a2 := r_s4
 			invoke core.gc_barrier_val
 			// @loc vm.hydro:844
 			r0 = 1
@@ -5821,7 +5811,7 @@ _env_set_resolved:
 // @hydro-local _env_set ok bool vm.hydro 882 0 0 32 1 2
 // @hydro-local _env_set still bool vm.hydro 885 0 0 40 1 2
 // @hydro-local _env_set ok2 bool vm.hydro 885 0 0 48 1 2
-// @hydro-local _env_set idx i32 vm.hydro 894 0 0 56 4 2
+// @hydro-local _env_set idx i32 vm.hydro 894 1 2 0 4 6
 // @hydro-local _env_set has_g bool vm.hydro 901 1 0 0 1 6
 // @hydro-local _env_set ok_g bool vm.hydro 901 1 2 0 1 6
 // @loc vm.hydro:876
@@ -5839,7 +5829,7 @@ _env_set:
 		elseif_arch aarch64
 			mov @t0, x4
 		end
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, l2: u64, l3: u64, l8: u64, l9: u64, l10: u64, l11: u64, l12: u64), outargs 48, align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, l2: u64, l3: u64, l8: u64, l9: u64, l10: u64, l11: u64), outargs 48, align 16
 			r_s3 := t0
 			r_s1 := a0
 			r_s0 := a1
@@ -5967,13 +5957,13 @@ _env_set:
 			invoke _env_find_slot
 			t0 := r0
 			t0 = sext32(t0)
-			mem64[stack + frame.l12] = t0
+			r_s2 := t0
 			// @loc vm.hydro:895
-			if t0 >=s 0 then
+			if r_s2 >=s 0 then
 				// @loc vm.hydro:896
 				a0 := r_s1
 				a1 := r_s0
-				a2 = mem64[stack + frame.l12]
+				a2 := r_s2
 				a3 = mem64[stack + frame.l3]
 				t0 := r_s3
 				if_abi win64_x64
@@ -6175,14 +6165,14 @@ _env_clone:
 // @hydro-local _exec_add vm *core.VmState vm.hydro 939 1 0 0 8 7
 // @hydro-local _exec_add a_in u64 vm.hydro 939 1 1 0 8 7
 // @hydro-local _exec_add b_in u64 vm.hydro 939 1 2 0 8 7
-// @hydro-local _exec_add sum i64 vm.hydro 942 0 0 16 8 2
+// @hydro-local _exec_add sum i64 vm.hydro 942 1 3 0 8 6
 // @hydro-local _exec_add s *core.JsString vm.hydro 947 1 3 0 8 6
 // @hydro-local _exec_add s *core.JsString vm.hydro 953 1 3 0 8 6
 // @hydro-local _exec_add mark u32 vm.hydro 961 1 3 0 4 6
 // @hydro-local _exec_add pa u64 vm.hydro 964 1 1 0 8 6
 // @hydro-local _exec_add pb u64 vm.hydro 967 1 2 0 8 6
 // @hydro-local _exec_add sa *core.JsString vm.hydro 971 1 4 0 8 6
-// @hydro-local _exec_add sb *core.JsString vm.hydro 974 0 0 24 8 2
+// @hydro-local _exec_add sb *core.JsString vm.hydro 974 0 0 16 8 2
 // @hydro-local _exec_add res *core.JsString vm.hydro 976 1 4 0 8 6
 // @hydro-local _exec_add na u64 vm.hydro 981 1 1 0 8 6
 // @hydro-local _exec_add nb u64 vm.hydro 984 1 2 0 8 6
@@ -6195,7 +6185,7 @@ _exec_add:
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, l3: u64, l10: u64), align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, l10: u64), align 16
 			r_s0 := a0
 			r_s1 := a1
 			r_s2 := a2
@@ -6225,9 +6215,9 @@ _exec_add:
 			t1 := t0
 			t0 = mem64[stack + frame.e0]
 			t0 += t1
-			mem64[stack + frame.l3] = t0
+			r_s3 := t0
 			// @loc vm.hydro:943
-			a0 := t0
+			a0 := r_s3
 			invoke core.val_from_i64
 			goto .L151
 			.L152:
@@ -6614,9 +6604,9 @@ _exec_add:
 // @hydro-local _exec_numeric_binop pok bool vm.hydro 1028 0 0 32 1 2
 // @hydro-local _exec_numeric_binop fa u64 vm.hydro 1046 1 0 0 8 6
 // @hydro-local _exec_numeric_binop fb u64 vm.hydro 1047 1 2 0 8 6
-// @hydro-local _exec_numeric_binop ia i32 vm.hydro 1056 0 0 40 4 2
-// @hydro-local _exec_numeric_binop ib i32 vm.hydro 1057 0 0 48 4 2
-// @hydro-local _exec_numeric_binop sh u32 vm.hydro 1061 1 0 0 4 6
+// @hydro-local _exec_numeric_binop ia i32 vm.hydro 1056 1 0 0 4 6
+// @hydro-local _exec_numeric_binop ib i32 vm.hydro 1057 1 2 0 4 6
+// @hydro-local _exec_numeric_binop sh u32 vm.hydro 1061 1 2 0 4 6
 // @hydro-local _exec_numeric_binop ur u32 vm.hydro 1065 1 0 0 4 6
 // @loc vm.hydro:1000
 align 4
@@ -6626,7 +6616,7 @@ _exec_numeric_binop:
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l4: u64, l5: u64, l6: u64, l10: u64, l11: u64, l14: u64, l15: u64), align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l4: u64, l5: u64, l6: u64, l10: u64, l11: u64), align 16
 			r_s0 := a0
 			r_s1 := a1
 			r_s1 = zext8(r_s1)
@@ -6983,50 +6973,45 @@ _exec_numeric_binop:
 			invoke obj.f64_to_uint32
 			t0:32 := r0:32
 			t0 = sext32(t0)
-			mem64[stack + frame.l14] = t0
+			r_s0 := t0
 			// @loc vm.hydro:1057
 			a0 := r_s2
 			invoke obj.f64_to_uint32
 			t0:32 := r0:32
 			t0 = sext32(t0)
-			mem64[stack + frame.l15] = t0
+			r_s2 := t0
 			// @loc vm.hydro:1058
 			if r_s1 == 12 then
-				t0 = mem64[stack + frame.l14]
-				t1 = mem64[stack + frame.l15]
-				t0 &= t1
+				t0 := r_s0
+				t0 &= r_s2
 				a0 := t0
 				invoke core.val_from_i32
 				goto .L162
 			end
 			// @loc vm.hydro:1059
 			if r_s1 == 85 then
-				t0 = mem64[stack + frame.l14]
-				t1 = mem64[stack + frame.l15]
-				t0 |= t1
+				t0 := r_s0
+				t0 |= r_s2
 				a0 := t0
 				invoke core.val_from_i32
 				goto .L162
 			end
 			// @loc vm.hydro:1060
 			if r_s1 == 86 then
-				t0 = mem64[stack + frame.l14]
-				t1 = mem64[stack + frame.l15]
-				t0 ~= t1
+				t0 := r_s0
+				t0 ~= r_s2
 				a0 := t0
 				invoke core.val_from_i32
 				goto .L162
 			end
 			// @loc vm.hydro:1061
-			t0 = mem64[stack + frame.l15]
-			t0:32 := t0:32
+			t0:32 := r_s2:32
 			t0:32 &= 31
-			r_s0 := t0
+			r_s2 := t0
 			// @loc vm.hydro:1062
 			if r_s1 == 87 then
-				t0 = mem64[stack + frame.l14]
-				t0:32 := t0:32
-				t1 := r_s0
+				t0:32 := r_s0:32
+				t1 := r_s2
 				if_arch x86
 					mov ecx, @t1:32
 					shl @t0:32, cl
@@ -7040,10 +7025,10 @@ _exec_numeric_binop:
 			end
 			// @loc vm.hydro:1063
 			if r_s1 == 88 then
-				t0 := r_s0
+				t0 := r_s2
 				t0 = sext32(t0)
 				t1 := t0
-				t0 = mem64[stack + frame.l14]
+				t0 := r_s0
 				t0 = sext32(t0)
 				t1 &= 31
 				if_arch x86
@@ -7059,9 +7044,8 @@ _exec_numeric_binop:
 			// @loc vm.hydro:1064
 			if r_s1 == 89 then
 				// @loc vm.hydro:1065
-				t0 = mem64[stack + frame.l14]
-				t0:32 := t0:32
-				t1 := r_s0
+				t0:32 := r_s0:32
+				t1 := r_s2
 				if_arch x86
 					mov ecx, @t1:32
 					shr @t0:32, cl
@@ -7105,33 +7089,33 @@ _exec_numeric_binop:
 // @hydro-local _t262_agent_dispatch rc u64 vm.hydro 1113 0 0 96 8 2
 // @hydro-local _t262_agent_dispatch a0 u64 vm.hydro 1125 1 4 0 8 6
 // @hydro-local _t262_agent_dispatch abd *core.JsArrayBufData vm.hydro 1130 1 4 0 8 6
-// @hydro-local _t262_agent_dispatch req core.AgentBroadcastReq vm.hydro 1134 0 0 208 24 2
+// @hydro-local _t262_agent_dispatch req core.AgentBroadcastReq vm.hydro 1134 0 0 200 24 2
 // @hydro-local _t262_agent_dispatch a1 u64 vm.hydro 1140 1 4 0 8 6
-// @hydro-local _t262_agent_dispatch iv i32 vm.hydro 1145 0 0 104 4 2
-// @hydro-local _t262_agent_dispatch oki bool vm.hydro 1145 1 4 0 1 6
+// @hydro-local _t262_agent_dispatch iv i32 vm.hydro 1145 1 4 0 4 6
+// @hydro-local _t262_agent_dispatch oki bool vm.hydro 1145 0 0 104 1 2
 // @hydro-local _t262_agent_dispatch _ u64 vm.hydro 1151 0 0 112 8 2
 // @hydro-local _t262_agent_dispatch cb u64 vm.hydro 1159 1 4 0 8 6
-// @hydro-local _t262_agent_dispatch req core.AgentBroadcastReq vm.hydro 1164 0 0 232 24 2
+// @hydro-local _t262_agent_dispatch req core.AgentBroadcastReq vm.hydro 1164 0 0 224 24 2
 // @hydro-local _t262_agent_dispatch got u64 vm.hydro 1169 0 0 120 8 2
 // @hydro-local _t262_agent_dispatch mark u32 vm.hydro 1171 0 0 128 4 2
 // @hydro-local _t262_agent_dispatch sab *core.JsObject vm.hydro 1173 0 0 136 8 2
 // @hydro-local _t262_agent_dispatch extra_v u64 vm.hydro 1179 0 0 144 8 2
 // @hydro-local _t262_agent_dispatch bv *core.JsBigInt vm.hydro 1181 0 0 152 8 2
-// @hydro-local _t262_agent_dispatch cargs [2]u64 vm.hydro 1191 0 0 256 16 2
+// @hydro-local _t262_agent_dispatch cargs [2]u64 vm.hydro 1191 0 0 248 16 2
 // @hydro-local _t262_agent_dispatch r u64 vm.hydro 1194 1 4 0 8 6
-// @hydro-local _t262_agent_dispatch jrc i32 vm.hydro 1199 0 0 160 4 2
+// @hydro-local _t262_agent_dispatch jrc i32 vm.hydro 1199 1 4 0 4 6
 // @hydro-local _t262_agent_dispatch a0 u64 vm.hydro 1211 1 4 0 8 6
 // @hydro-local _t262_agent_dispatch s *core.JsString vm.hydro 1213 1 3 0 8 6
 // @hydro-local _t262_agent_dispatch u8p *u8 vm.hydro 1215 1 3 0 8 6
 // @hydro-local _t262_agent_dispatch u8len u64 vm.hydro 1215 1 4 0 8 6
-// @hydro-local _t262_agent_dispatch _ u64 vm.hydro 1217 0 0 168 8 2
-// @hydro-local _t262_agent_dispatch out_ptr u64 vm.hydro 1226 0 0 176 8 2
-// @hydro-local _t262_agent_dispatch out_len u64 vm.hydro 1227 0 0 184 8 2
+// @hydro-local _t262_agent_dispatch _ u64 vm.hydro 1217 0 0 160 8 2
+// @hydro-local _t262_agent_dispatch out_ptr u64 vm.hydro 1226 0 0 168 8 2
+// @hydro-local _t262_agent_dispatch out_len u64 vm.hydro 1227 0 0 176 8 2
 // @hydro-local _t262_agent_dispatch got u64 vm.hydro 1228 1 3 0 8 6
 // @hydro-local _t262_agent_dispatch js_s *core.JsString vm.hydro 1232 1 3 0 8 6
 // @hydro-local _t262_agent_dispatch alloc_sz u64 vm.hydro 1234 1 0 0 8 6
-// @hydro-local _t262_agent_dispatch _ u64 vm.hydro 1236 0 0 192 8 2
-// @hydro-local _t262_agent_dispatch _ u64 vm.hydro 1246 0 0 200 8 2
+// @hydro-local _t262_agent_dispatch _ u64 vm.hydro 1236 0 0 184 8 2
+// @hydro-local _t262_agent_dispatch _ u64 vm.hydro 1246 0 0 192 8 2
 // @loc vm.hydro:1071
 align 4
 _t262_agent_dispatch:
@@ -7140,7 +7124,7 @@ _t262_agent_dispatch:
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, l3: u64, l6: u64, l7: u64, l8: u64, l9: u64, l10: u64, l11: u64, l12: u64, l13: u64, l14: u64, l18: u64, l19: u64, l24: u64, l26: u64, l29: u64, l30: u64, l31: u64, l32: u64, l33: u64, l36: u64, l41: u64, l42: u64, l43: u64, l47: u64, l48: u64, l22: u8[24], l28: u8[24], l34: u8[16]), outargs 48, align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, l3: u64, l6: u64, l7: u64, l8: u64, l9: u64, l10: u64, l11: u64, l12: u64, l13: u64, l14: u64, l18: u64, l19: u64, l25: u64, l26: u64, l29: u64, l30: u64, l31: u64, l32: u64, l33: u64, l41: u64, l42: u64, l43: u64, l47: u64, l48: u64, l22: u8[24], l28: u8[24], l34: u8[16]), outargs 48, align 16
 			r_s0 := a0
 			r_s2:32 := a1:32
 			r_s3 := a2
@@ -7501,10 +7485,11 @@ _t262_agent_dispatch:
 					invoke obj.val_to_int32
 					t0 := r0
 					t0 = sext32(t0)
-					mem64[stack + frame.l24] = t0
-					r_s4 := r1
+					r_s4 := t0
+					mem64[stack + frame.l25] = r1
 					// @loc vm.hydro:1146
-					if r_s4 ~= 0 then
+					t0 := r1
+					if t0 ~= 0 then
 						goto .L181
 					end
 					movi @t0, 18444773748872577030
@@ -7521,7 +7506,7 @@ _t262_agent_dispatch:
 					addr_stack @t0, frame.l22
 					t0 += 8
 					mem64[stack + frame.e0] = t0
-					t0 = mem64[stack + frame.l24]
+					t0 := r_s4
 					t1 = mem64[stack + frame.e0]
 					mem64[t1] = t0
 				end
@@ -7771,9 +7756,9 @@ _t262_agent_dispatch:
 				invoke vm_run_jobs
 				t0 := r0
 				t0 = sext32(t0)
-				mem64[stack + frame.l36] = t0
+				r_s4 := t0
 				// @loc vm.hydro:1200
-				if t0 ~= 0 then
+				if r_s4 ~= 0 then
 					// @loc vm.hydro:1201
 					movi @t0, 18444773748872577030
 					r0 := t0
@@ -14186,12 +14171,12 @@ _vm_unwind_env:
 // @hydro-local _vm_try_return_finally vm *core.VmState vm.hydro 2420 0 0 16 8 3
 // @hydro-local _vm_try_return_finally fr *core.JsCallFrame vm.hydro 2420 0 0 24 8 3
 // @hydro-local _vm_try_return_finally ret_val u64 vm.hydro 2420 0 0 32 8 3
-// @hydro-local _vm_try_return_finally pr *core.JsProto vm.hydro 2421 1 4 0 8 6
-// @hydro-local _vm_try_return_finally cur_pc u32 vm.hydro 2423 1 3 0 4 6
-// @hydro-local _vm_try_return_finally best i32 vm.hydro 2425 0 0 40 4 2
+// @hydro-local _vm_try_return_finally pr *core.JsProto vm.hydro 2421 0 0 40 8 2
+// @hydro-local _vm_try_return_finally cur_pc u32 vm.hydro 2423 1 4 0 4 6
+// @hydro-local _vm_try_return_finally best i32 vm.hydro 2425 1 2 0 4 6
 // @hydro-local _vm_try_return_finally i u64 vm.hydro 2426 1 1 0 8 4
 // @hydro-local _vm_try_return_finally h *core.TryHandler vm.hydro 2427 1 0 0 8 6
-// @hydro-local _vm_try_return_finally bh *core.TryHandler vm.hydro 2432 1 2 0 8 6
+// @hydro-local _vm_try_return_finally bh *core.TryHandler vm.hydro 2432 1 3 0 8 6
 // @hydro-local _vm_try_return_finally h *core.TryHandler vm.hydro 2445 1 0 0 8 6
 // @hydro-local _vm_try_return_finally c *core.CompletionRec vm.hydro 2448 1 1 0 8 6
 // @loc vm.hydro:2420
@@ -14202,29 +14187,29 @@ _vm_try_return_finally:
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, l0: u64, l1: u64, l2: u64, l5: u64), align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, l0: u64, l1: u64, l2: u64, l3: u64), align 16
 			mem64[stack + frame.l0] = a0
 			mem64[stack + frame.l1] = a1
 			mem64[stack + frame.l2] = a2
 			// @loc vm.hydro:2421
 			t0 = mem64[stack + frame.l1]
 			t0 = mem64[t0 + 8]
-			r_s4 := t0
+			mem64[stack + frame.l3] = t0
 			// @loc vm.hydro:2423
 			t0 = mem64[stack + frame.l1]
 			t0 = mem32[t0 + 48]
-			r_s3 := t0
+			r_s4 := t0
 			// @loc vm.hydro:2424
-			if r_s3 >u 0 then
-				r_s3:32 -= 1
+			if r_s4 >u 0 then
+				r_s4:32 -= 1
 			end
 			// @loc vm.hydro:2425
-			movi @t0, 18446744073709551615
-			mem64[stack + frame.l5] = t0
+			movi @r_s2, 18446744073709551615
 			// @loc vm.hydro:2426
 			t0 = 0
 			r_s1 := t0
-			t0 = mem32[r_s4 + 96]
+			t0 = mem64[stack + frame.l3]
+			t0 = mem32[t0 + 96]
 			mem64[stack + frame.e0] = t0
 			.L348:
 			t1 = mem64[stack + frame.e0]
@@ -14232,7 +14217,8 @@ _vm_try_return_finally:
 				goto .L350
 			end
 			// @loc vm.hydro:2427
-			t0 = mem64[r_s4 + 32]
+			t0 = mem64[stack + frame.l3]
+			t0 = mem64[t0 + 32]
 			mem64[stack + frame.e1] = t0
 			t0 := r_s1
 			t1 = 24
@@ -14242,11 +14228,11 @@ _vm_try_return_finally:
 			r_s0 := t0
 			// @loc vm.hydro:2428
 			t0 = mem32[r_s0]
-			if r_s3 <u t0 then
+			if r_s4 <u t0 then
 				goto .L351
 			end
 			t0 = mem32[r_s0 + 4]
-			if r_s3 >=u t0 then
+			if r_s4 >=u t0 then
 				goto .L351
 			end
 			t0 = mem32[r_s0 + 12]
@@ -14254,35 +14240,35 @@ _vm_try_return_finally:
 				goto .L351
 			end
 			// @loc vm.hydro:2429
-			t0 = mem64[stack + frame.l5]
-			if t0 <s 0 then
+			if r_s2 <s 0 then
 				// @loc vm.hydro:2430
 				t0 := r_s1
 				t0 = sext32(t0)
-				mem64[stack + frame.l5] = t0
+				r_s2 := t0
 			else
 				// @loc vm.hydro:2432
-				t0 = mem64[r_s4 + 32]
+				t0 = mem64[stack + frame.l3]
+				t0 = mem64[t0 + 32]
 				mem64[stack + frame.e1] = t0
-				t0 = mem64[stack + frame.l5]
+				t0 := r_s2
 				t1 = 24
 				t0 *= t1
 				t1 = mem64[stack + frame.e1]
 				t0 += t1
-				r_s2 := t0
+				r_s3 := t0
 				// @loc vm.hydro:2433
 				t0 = mem32[r_s0]
-				t1 = mem32[r_s2]
+				t1 = mem32[r_s3]
 				if t0 >u t1 then
 					goto .L353
 				end
 				t0 = mem32[r_s0]
-				t1 = mem32[r_s2]
+				t1 = mem32[r_s3]
 				if t0 ~= t1 then
 					goto .L352
 				end
 				t0 = mem32[r_s0 + 4]
-				t1 = mem32[r_s2 + 4]
+				t1 = mem32[r_s3 + 4]
 				if t0 >=u t1 then
 					goto .L352
 				end
@@ -14290,7 +14276,7 @@ _vm_try_return_finally:
 				// @loc vm.hydro:2434
 				t0 := r_s1
 				t0 = sext32(t0)
-				mem64[stack + frame.l5] = t0
+				r_s2 := t0
 				.L352:
 			end
 			.L351:
@@ -14299,8 +14285,7 @@ _vm_try_return_finally:
 			goto .L348
 			.L350:
 			// @loc vm.hydro:2439
-			t0 = mem64[stack + frame.l5]
-			if t0 <s 0 then
+			if r_s2 <s 0 then
 				// @loc vm.hydro:2440
 				r0 = 0
 				goto .L347
@@ -14321,9 +14306,10 @@ _vm_try_return_finally:
 			goto .L347
 			.L354:
 			// @loc vm.hydro:2445
-			t0 = mem64[r_s4 + 32]
+			t0 = mem64[stack + frame.l3]
+			t0 = mem64[t0 + 32]
 			mem64[stack + frame.e0] = t0
-			t0 = mem64[stack + frame.l5]
+			t0 := r_s2
 			t1 = 24
 			t0 *= t1
 			t1 = mem64[stack + frame.e0]
@@ -14388,12 +14374,12 @@ _vm_try_return_finally:
 // @hydro-local _vm_try_jump_finally fr *core.JsCallFrame vm.hydro 2457 0 0 24 8 3
 // @hydro-local _vm_try_jump_finally dest_pc u32 vm.hydro 2457 0 0 32 4 3
 // @hydro-local _vm_try_jump_finally target_env_depth u32 vm.hydro 2457 0 0 40 4 3
-// @hydro-local _vm_try_jump_finally pr *core.JsProto vm.hydro 2458 1 4 0 8 6
-// @hydro-local _vm_try_jump_finally cur_pc u32 vm.hydro 2459 1 3 0 4 6
-// @hydro-local _vm_try_jump_finally best i32 vm.hydro 2461 0 0 48 4 2
+// @hydro-local _vm_try_jump_finally pr *core.JsProto vm.hydro 2458 0 0 48 8 2
+// @hydro-local _vm_try_jump_finally cur_pc u32 vm.hydro 2459 1 4 0 4 6
+// @hydro-local _vm_try_jump_finally best i32 vm.hydro 2461 1 2 0 4 6
 // @hydro-local _vm_try_jump_finally i u64 vm.hydro 2462 1 1 0 8 4
 // @hydro-local _vm_try_jump_finally h *core.TryHandler vm.hydro 2463 1 0 0 8 6
-// @hydro-local _vm_try_jump_finally bh *core.TryHandler vm.hydro 2470 1 2 0 8 6
+// @hydro-local _vm_try_jump_finally bh *core.TryHandler vm.hydro 2470 1 3 0 8 6
 // @hydro-local _vm_try_jump_finally h *core.TryHandler vm.hydro 2484 1 0 0 8 6
 // @hydro-local _vm_try_jump_finally c *core.CompletionRec vm.hydro 2487 1 1 0 8 6
 // @loc vm.hydro:2457
@@ -14404,7 +14390,7 @@ _vm_try_jump_finally:
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, l0: u64, l1: u64, l2: u64, l3: u64, l6: u64), align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, l0: u64, l1: u64, l2: u64, l3: u64, l4: u64), align 16
 			mem64[stack + frame.l0] = a0
 			mem64[stack + frame.l1] = a1
 			t0:32 := a2:32
@@ -14414,22 +14400,22 @@ _vm_try_jump_finally:
 			// @loc vm.hydro:2458
 			t0 = mem64[stack + frame.l1]
 			t0 = mem64[t0 + 8]
-			r_s4 := t0
+			mem64[stack + frame.l4] = t0
 			// @loc vm.hydro:2459
 			t0 = mem64[stack + frame.l1]
 			t0 = mem32[t0 + 48]
-			r_s3 := t0
+			r_s4 := t0
 			// @loc vm.hydro:2460
-			if r_s3 >u 0 then
-				r_s3:32 -= 1
+			if r_s4 >u 0 then
+				r_s4:32 -= 1
 			end
 			// @loc vm.hydro:2461
-			movi @t0, 18446744073709551615
-			mem64[stack + frame.l6] = t0
+			movi @r_s2, 18446744073709551615
 			// @loc vm.hydro:2462
 			t0 = 0
 			r_s1 := t0
-			t0 = mem32[r_s4 + 96]
+			t0 = mem64[stack + frame.l4]
+			t0 = mem32[t0 + 96]
 			mem64[stack + frame.e0] = t0
 			.L356:
 			t1 = mem64[stack + frame.e0]
@@ -14437,7 +14423,8 @@ _vm_try_jump_finally:
 				goto .L358
 			end
 			// @loc vm.hydro:2463
-			t0 = mem64[r_s4 + 32]
+			t0 = mem64[stack + frame.l4]
+			t0 = mem64[t0 + 32]
 			mem64[stack + frame.e1] = t0
 			t0 := r_s1
 			t1 = 24
@@ -14447,11 +14434,11 @@ _vm_try_jump_finally:
 			r_s0 := t0
 			// @loc vm.hydro:2465
 			t0 = mem32[r_s0]
-			if r_s3 <u t0 then
+			if r_s4 <u t0 then
 				goto .L359
 			end
 			t0 = mem32[r_s0 + 4]
-			if r_s3 >=u t0 then
+			if r_s4 >=u t0 then
 				goto .L359
 			end
 			t0 = mem32[r_s0 + 12]
@@ -14471,35 +14458,35 @@ _vm_try_jump_finally:
 			end
 			.L361:
 			// @loc vm.hydro:2467
-			t0 = mem64[stack + frame.l6]
-			if t0 <s 0 then
+			if r_s2 <s 0 then
 				// @loc vm.hydro:2468
 				t0 := r_s1
 				t0 = sext32(t0)
-				mem64[stack + frame.l6] = t0
+				r_s2 := t0
 			else
 				// @loc vm.hydro:2470
-				t0 = mem64[r_s4 + 32]
+				t0 = mem64[stack + frame.l4]
+				t0 = mem64[t0 + 32]
 				mem64[stack + frame.e1] = t0
-				t0 = mem64[stack + frame.l6]
+				t0 := r_s2
 				t1 = 24
 				t0 *= t1
 				t1 = mem64[stack + frame.e1]
 				t0 += t1
-				r_s2 := t0
+				r_s3 := t0
 				// @loc vm.hydro:2471
 				t0 = mem32[r_s0]
-				t1 = mem32[r_s2]
+				t1 = mem32[r_s3]
 				if t0 >u t1 then
 					goto .L363
 				end
 				t0 = mem32[r_s0]
-				t1 = mem32[r_s2]
+				t1 = mem32[r_s3]
 				if t0 ~= t1 then
 					goto .L362
 				end
 				t0 = mem32[r_s0 + 4]
-				t1 = mem32[r_s2 + 4]
+				t1 = mem32[r_s3 + 4]
 				if t0 >=u t1 then
 					goto .L362
 				end
@@ -14507,7 +14494,7 @@ _vm_try_jump_finally:
 				// @loc vm.hydro:2472
 				t0 := r_s1
 				t0 = sext32(t0)
-				mem64[stack + frame.l6] = t0
+				r_s2 := t0
 				.L362:
 			end
 			.L360:
@@ -14517,8 +14504,7 @@ _vm_try_jump_finally:
 			goto .L356
 			.L358:
 			// @loc vm.hydro:2478
-			t0 = mem64[stack + frame.l6]
-			if t0 <s 0 then
+			if r_s2 <s 0 then
 				// @loc vm.hydro:2479
 				r0 = 0
 				goto .L355
@@ -14539,9 +14525,10 @@ _vm_try_jump_finally:
 			goto .L355
 			.L364:
 			// @loc vm.hydro:2484
-			t0 = mem64[r_s4 + 32]
+			t0 = mem64[stack + frame.l4]
+			t0 = mem64[t0 + 32]
 			mem64[stack + frame.e0] = t0
-			t0 = mem64[stack + frame.l6]
+			t0 := r_s2
 			t1 = 24
 			t0 *= t1
 			t1 = mem64[stack + frame.e0]
@@ -14609,14 +14596,14 @@ _vm_try_jump_finally:
 // @hydro-local _vm_unwind_exception stop_depth u32 vm.hydro 2496 0 0 16 4 3
 // @hydro-local _vm_unwind_exception exc u64 vm.hydro 2500 0 0 24 8 2
 // @hydro-local _vm_unwind_exception fr *core.JsCallFrame vm.hydro 2502 0 0 32 8 2
-// @hydro-local _vm_unwind_exception pr *core.JsProto vm.hydro 2503 1 4 0 8 6
+// @hydro-local _vm_unwind_exception pr *core.JsProto vm.hydro 2503 0 0 40 8 2
 // @hydro-local _vm_unwind_exception cur_pc u32 vm.hydro 2504 1 2 0 4 6
-// @hydro-local _vm_unwind_exception best i32 vm.hydro 2506 0 0 40 4 2
+// @hydro-local _vm_unwind_exception best i32 vm.hydro 2506 1 4 0 4 6
 // @hydro-local _vm_unwind_exception i u64 vm.hydro 2507 1 3 0 8 4
 // @hydro-local _vm_unwind_exception h *core.TryHandler vm.hydro 2508 1 0 0 8 6
 // @hydro-local _vm_unwind_exception bh *core.TryHandler vm.hydro 2514 0 0 48 8 2
 // @hydro-local _vm_unwind_exception h *core.TryHandler vm.hydro 2523 1 3 0 8 6
-// @hydro-local _vm_unwind_exception mi u64 vm.hydro 2525 0 0 56 8 0
+// @hydro-local _vm_unwind_exception mi u64 vm.hydro 2525 1 4 0 8 4
 // @hydro-local _vm_unwind_exception m *core.TryHandler vm.hydro 2526 1 0 0 8 6
 // @hydro-local _vm_unwind_exception c *core.CompletionRec vm.hydro 2544 1 0 0 8 6
 // @loc vm.hydro:2496
@@ -14627,7 +14614,7 @@ _vm_unwind_exception:
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, l1: u64, l2: u64, l3: u64, l6: u64, l9: u64, l11: u64), align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, l1: u64, l2: u64, l3: u64, l4: u64, l9: u64), align 16
 			r_s1 := a0
 			t0:32 := a1:32
 			mem64[stack + frame.l1] = t0
@@ -14672,7 +14659,7 @@ _vm_unwind_exception:
 			mem64[stack + frame.l3] = t0
 			// @loc vm.hydro:2503
 			t0 = mem64[t0 + 8]
-			r_s4 := t0
+			mem64[stack + frame.l4] = t0
 			// @loc vm.hydro:2504
 			t0 = mem64[stack + frame.l3]
 			t0 = mem32[t0 + 48]
@@ -14682,12 +14669,12 @@ _vm_unwind_exception:
 				r_s2:32 -= 1
 			end
 			// @loc vm.hydro:2506
-			movi @t0, 18446744073709551615
-			mem64[stack + frame.l6] = t0
+			movi @r_s4, 18446744073709551615
 			// @loc vm.hydro:2507
 			t0 = 0
 			r_s3 := t0
-			t0 = mem32[r_s4 + 96]
+			t0 = mem64[stack + frame.l4]
+			t0 = mem32[t0 + 96]
 			mem64[stack + frame.e0] = t0
 			.L370:
 			t1 = mem64[stack + frame.e0]
@@ -14695,7 +14682,8 @@ _vm_unwind_exception:
 				goto .L372
 			end
 			// @loc vm.hydro:2508
-			t0 = mem64[r_s4 + 32]
+			t0 = mem64[stack + frame.l4]
+			t0 = mem64[t0 + 32]
 			mem64[stack + frame.e1] = t0
 			t0 := r_s3
 			t1 = 24
@@ -14723,17 +14711,17 @@ _vm_unwind_exception:
 			end
 			.L375:
 			// @loc vm.hydro:2511
-			t0 = mem64[stack + frame.l6]
-			if t0 <s 0 then
+			if r_s4 <s 0 then
 				// @loc vm.hydro:2512
 				t0 := r_s3
 				t0 = sext32(t0)
-				mem64[stack + frame.l6] = t0
+				r_s4 := t0
 			else
 				// @loc vm.hydro:2514
-				t0 = mem64[r_s4 + 32]
+				t0 = mem64[stack + frame.l4]
+				t0 = mem64[t0 + 32]
 				mem64[stack + frame.e1] = t0
-				t0 = mem64[stack + frame.l6]
+				t0 := r_s4
 				t1 = 24
 				t0 *= t1
 				t1 = mem64[stack + frame.e1]
@@ -14771,7 +14759,7 @@ _vm_unwind_exception:
 				// @loc vm.hydro:2516
 				t0 := r_s3
 				t0 = sext32(t0)
-				mem64[stack + frame.l6] = t0
+				r_s4 := t0
 				.L376:
 			end
 			.L374:
@@ -14781,12 +14769,12 @@ _vm_unwind_exception:
 			goto .L370
 			.L372:
 			// @loc vm.hydro:2522
-			t0 = mem64[stack + frame.l6]
-			if t0 >=s 0 then
+			if r_s4 >=s 0 then
 				// @loc vm.hydro:2523
-				t0 = mem64[r_s4 + 32]
+				t0 = mem64[stack + frame.l4]
+				t0 = mem64[t0 + 32]
 				mem64[stack + frame.e0] = t0
-				t0 = mem64[stack + frame.l6]
+				t0 := r_s4
 				t1 = 24
 				t0 *= t1
 				t1 = mem64[stack + frame.e0]
@@ -14794,19 +14782,20 @@ _vm_unwind_exception:
 				r_s3 := t0
 				// @loc vm.hydro:2525
 				t0 = 0
-				mem64[stack + frame.l11] = t0
-				t0 = mem32[r_s4 + 96]
+				r_s4 := t0
+				t0 = mem64[stack + frame.l4]
+				t0 = mem32[t0 + 96]
 				mem64[stack + frame.e0] = t0
 				.L378:
 				t1 = mem64[stack + frame.e0]
-				t0 = mem64[stack + frame.l11]
-				if t0 >=u t1 then
+				if r_s4 >=u t1 then
 					goto .L380
 				end
 				// @loc vm.hydro:2526
-				t0 = mem64[r_s4 + 32]
+				t0 = mem64[stack + frame.l4]
+				t0 = mem64[t0 + 32]
 				mem64[stack + frame.e1] = t0
-				t0 = mem64[stack + frame.l11]
+				t0 := r_s4
 				t1 = 24
 				t0 *= t1
 				t1 = mem64[stack + frame.e1]
@@ -14857,9 +14846,7 @@ _vm_unwind_exception:
 				.L382:
 				.L381:
 				.L379:
-				t0 = mem64[stack + frame.l11]
-				t0 += 1
-				mem64[stack + frame.l11] = t0
+				r_s4 += 1
 				goto .L378
 				.L380:
 				// @loc vm.hydro:2535
@@ -15927,10 +15914,10 @@ _build_arguments_obj:
 	end
 
 // @hydro-local _derived_env_find vm *core.VmState vm.hydro 2690 1 0 0 8 7
-// @hydro-local _derived_env_find start_env *core.JsEnv vm.hydro 2690 1 2 0 8 7
-// @hydro-local _derived_env_find s_this *core.JsString vm.hydro 2691 1 1 0 8 6
+// @hydro-local _derived_env_find start_env *core.JsEnv vm.hydro 2690 1 1 0 8 7
+// @hydro-local _derived_env_find s_this *core.JsString vm.hydro 2691 1 2 0 8 6
 // @hydro-local _derived_env_find cur *core.JsEnv vm.hydro 2692 1 0 0 8 6
-// @hydro-local _derived_env_find idx i32 vm.hydro 2694 0 0 8 4 2
+// @hydro-local _derived_env_find idx i32 vm.hydro 2694 1 1 0 4 6
 // @loc vm.hydro:2690
 align 4
 _derived_env_find:
@@ -15939,18 +15926,18 @@ _derived_env_find:
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, locals(e0: u64, l4: u64), align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, locals(e0: u64), align 16
 			r_s0 := a0
-			r_s2 := a1
+			r_s1 := a1
 			// @loc vm.hydro:2691
 			a0 := r_s0
 			addr @t0, _hstr_14265
 			a1 := t0
 			invoke core.str_intern_cstr
 			t0 := r0
-			r_s1 := t0
+			r_s2 := t0
 			// @loc vm.hydro:2692
-			r_s0 := r_s2
+			r_s0 := r_s1
 			// @loc vm.hydro:2693
 			.L405:
 			t0 := r_s0
@@ -15959,17 +15946,17 @@ _derived_env_find:
 			end
 			// @loc vm.hydro:2694
 			a0 := r_s0
-			a1 := r_s1
+			a1 := r_s2
 			invoke _env_find_slot
 			t0 := r0
 			t0 = sext32(t0)
-			mem64[stack + frame.l4] = t0
+			r_s1 := t0
 			// @loc vm.hydro:2695
-			if t0 >=s 0 then
+			if r_s1 >=s 0 then
 				// @loc vm.hydro:2696
 				t0 := r_s0
 				mem64[stack + frame.e0] = t0
-				t0 = mem64[stack + frame.l4]
+				t0 := r_s1
 				r1 := t0
 				r0 = mem64[stack + frame.e0]
 				goto .L404
@@ -16081,7 +16068,7 @@ _derived_env_init:
 // @hydro-local _derived_get_this vm *core.VmState vm.hydro 2714 1 0 0 8 7
 // @hydro-local _derived_get_this start_env *core.JsEnv vm.hydro 2714 1 1 0 8 7
 // @hydro-local _derived_get_this denv *core.JsEnv vm.hydro 2715 1 0 0 8 6
-// @hydro-local _derived_get_this didx i32 vm.hydro 2715 0 0 8 4 2
+// @hydro-local _derived_get_this didx i32 vm.hydro 2715 1 1 0 4 6
 // @loc vm.hydro:2714
 align 4
 _derived_get_this:
@@ -16090,7 +16077,7 @@ _derived_get_this:
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s0 @ abi.s0, r_s1 @ abi.s1
-		frame save abi.lr, abi.s0, abi.s1, locals(e0: u64, l3: u64), align 16
+		frame save abi.lr, abi.s0, abi.s1, locals(e0: u64), align 16
 			r_s0 := a0
 			r_s1 := a1
 			// @loc vm.hydro:2715
@@ -16100,14 +16087,14 @@ _derived_get_this:
 			r_s0 := r0
 			t0 := r1
 			t0 = sext32(t0)
-			mem64[stack + frame.l3] = t0
+			r_s1 := t0
 			// @loc vm.hydro:2716
 			t0 := r_s0
 			if t0 ~= 0 then
 				// @loc vm.hydro:2717
 				t0 = mem64[r_s0 + 24]
 				mem64[stack + frame.e0] = t0
-				t0 = mem64[stack + frame.l3]
+				t0 := r_s1
 				t0 <<= 3
 				t1 = mem64[stack + frame.e0]
 				t0 += t1
@@ -16127,7 +16114,7 @@ _derived_get_this:
 // @hydro-local _bind_super_this fr *core.JsCallFrame vm.hydro 2722 1 1 0 8 7
 // @hydro-local _bind_super_this res u64 vm.hydro 2722 1 2 0 8 7
 // @hydro-local _bind_super_this denv *core.JsEnv vm.hydro 2723 1 3 0 8 6
-// @hydro-local _bind_super_this didx i32 vm.hydro 2723 0 0 8 4 2
+// @hydro-local _bind_super_this didx i32 vm.hydro 2723 1 4 0 4 6
 // @loc vm.hydro:2722
 align 4
 _bind_super_this:
@@ -16135,8 +16122,8 @@ _bind_super_this:
 		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
-		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(e0: u64, l4: u64), align 16
+		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64), align 16
 			r_s0 := a0
 			r_s1 := a1
 			r_s2 := a2
@@ -16148,14 +16135,14 @@ _bind_super_this:
 			r_s3 := r0
 			t0 := r1
 			t0 = sext32(t0)
-			mem64[stack + frame.l4] = t0
+			r_s4 := t0
 			// @loc vm.hydro:2724
 			t0 := r_s3
 			if t0 ~= 0 then
 				// @loc vm.hydro:2725
 				t0 = mem64[r_s3 + 24]
 				mem64[stack + frame.e0] = t0
-				t0 = mem64[stack + frame.l4]
+				t0 := r_s4
 				t0 <<= 3
 				t1 = mem64[stack + frame.e0]
 				t0 += t1
@@ -16175,7 +16162,7 @@ _bind_super_this:
 				// @loc vm.hydro:2729
 				t0 = mem64[r_s3 + 24]
 				mem64[stack + frame.e0] = t0
-				t0 = mem64[stack + frame.l4]
+				t0 := r_s4
 				t0 <<= 3
 				t1 = mem64[stack + frame.e0]
 				t0 += t1
@@ -16223,11 +16210,11 @@ _bind_super_this:
 // @hydro-local _super_resolve_ctor_nt fr *core.JsCallFrame vm.hydro 2742 1 0 0 8 7
 // @hydro-local _super_resolve_ctor_nt denv *core.JsEnv vm.hydro 2744 1 1 0 8 6
 // @hydro-local _super_resolve_ctor_nt s_ctor *core.JsString vm.hydro 2746 1 3 0 8 6
-// @hydro-local _super_resolve_ctor_nt s_nt *core.JsString vm.hydro 2747 1 2 0 8 6
-// @hydro-local _super_resolve_ctor_nt ci i32 vm.hydro 2748 0 0 8 4 2
-// @hydro-local _super_resolve_ctor_nt ni i32 vm.hydro 2749 0 0 16 4 2
-// @hydro-local _super_resolve_ctor_nt co *core.JsObject vm.hydro 2750 1 2 0 8 6
-// @hydro-local _super_resolve_ctor_nt nt u64 vm.hydro 2751 1 3 0 8 6
+// @hydro-local _super_resolve_ctor_nt s_nt *core.JsString vm.hydro 2747 1 4 0 8 6
+// @hydro-local _super_resolve_ctor_nt ci i32 vm.hydro 2748 1 2 0 4 6
+// @hydro-local _super_resolve_ctor_nt ni i32 vm.hydro 2749 1 3 0 4 6
+// @hydro-local _super_resolve_ctor_nt co *core.JsObject vm.hydro 2750 1 4 0 8 6
+// @hydro-local _super_resolve_ctor_nt nt u64 vm.hydro 2751 0 0 8 8 2
 // @loc vm.hydro:2742
 align 4
 _super_resolve_ctor_nt:
@@ -16235,8 +16222,8 @@ _super_resolve_ctor_nt:
 		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
-		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(e0: u64, l5: u64, l6: u64), align 16
+		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, l8: u64), align 16
 			r_s2 := a0
 			r_s0 := a1
 			// @loc vm.hydro:2743
@@ -16273,35 +16260,34 @@ _super_resolve_ctor_nt:
 				a1 := t0
 				invoke core.str_intern_cstr
 				t0 := r0
-				r_s2 := t0
+				r_s4 := t0
 				// @loc vm.hydro:2748
 				a0 := r_s1
 				a1 := r_s3
 				invoke _env_find_slot
 				t0 := r0
 				t0 = sext32(t0)
-				mem64[stack + frame.l5] = t0
+				r_s2 := t0
 				// @loc vm.hydro:2749
 				a0 := r_s1
-				a1 := r_s2
+				a1 := r_s4
 				invoke _env_find_slot
 				t0 := r0
 				t0 = sext32(t0)
-				mem64[stack + frame.l6] = t0
+				r_s3 := t0
 				// @loc vm.hydro:2750
 				t0 = mem64[r_s0]
-				r_s2 := t0
+				r_s4 := t0
 				// @loc vm.hydro:2751
 				t0 = mem64[r_s0 + 32]
-				r_s3 := t0
+				mem64[stack + frame.l8] = t0
 				// @loc vm.hydro:2752
-				t0 = mem64[stack + frame.l5]
-				if t0 <s 0 then
+				if r_s2 <s 0 then
 					goto .L412
 				end
 				t0 = mem64[r_s1 + 24]
 				mem64[stack + frame.e0] = t0
-				t0 = mem64[stack + frame.l5]
+				t0 := r_s2
 				t0 <<= 3
 				t1 = mem64[stack + frame.e0]
 				t0 += t1
@@ -16315,7 +16301,7 @@ _super_resolve_ctor_nt:
 				// @loc vm.hydro:2753
 				t0 = mem64[r_s1 + 24]
 				mem64[stack + frame.e0] = t0
-				t0 = mem64[stack + frame.l5]
+				t0 := r_s2
 				t0 <<= 3
 				t1 = mem64[stack + frame.e0]
 				t0 += t1
@@ -16323,25 +16309,24 @@ _super_resolve_ctor_nt:
 				a0 := t0
 				invoke core.val_as_obj
 				t0 := r0
-				r_s2 := t0
+				r_s4 := t0
 				.L412:
 				// @loc vm.hydro:2755
-				t0 = mem64[stack + frame.l6]
-				if t0 >=s 0 then
+				if r_s3 >=s 0 then
 					// @loc vm.hydro:2756
 					t0 = mem64[r_s1 + 24]
 					mem64[stack + frame.e0] = t0
-					t0 = mem64[stack + frame.l6]
+					t0 := r_s3
 					t0 <<= 3
 					t1 = mem64[stack + frame.e0]
 					t0 += t1
 					t0 = mem64[t0]
-					r_s3 := t0
+					mem64[stack + frame.l8] = t0
 				end
 				// @loc vm.hydro:2758
-				t0 := r_s2
+				t0 := r_s4
 				mem64[stack + frame.e0] = t0
-				t0 := r_s3
+				t0 = mem64[stack + frame.l8]
 				r1 := t0
 				r0 = mem64[stack + frame.e0]
 				goto .L410
@@ -20808,8 +20793,8 @@ _mod_resolve_path:
 // @hydro-local _mod_dirname vm *core.VmState vm.hydro 3630 1 1 0 8 7
 // @hydro-local _mod_dirname path_s *core.JsString vm.hydro 3630 1 0 0 8 7
 // @hydro-local _mod_dirname ptr *u8 vm.hydro 3631 1 2 0 8 6
-// @hydro-local _mod_dirname plen u64 vm.hydro 3631 1 3 0 8 6
-// @hydro-local _mod_dirname last i64 vm.hydro 3633 0 0 8 8 2
+// @hydro-local _mod_dirname plen u64 vm.hydro 3631 1 4 0 8 6
+// @hydro-local _mod_dirname last i64 vm.hydro 3633 1 3 0 8 6
 // @hydro-local _mod_dirname i u64 vm.hydro 3634 1 0 0 8 4
 // @hydro-local _mod_dirname res *core.JsString vm.hydro 3637 1 0 0 8 6
 // @loc vm.hydro:3630
@@ -20819,8 +20804,8 @@ _mod_dirname:
 		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
-		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(e0: u64, l4: u64), align 16
+		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64), align 16
 			r_s1 := a0
 			r_s0 := a1
 			// @loc vm.hydro:3631
@@ -20828,7 +20813,7 @@ _mod_dirname:
 			a1 := r_s0
 			invoke jstr.str_to_utf8_alloc
 			r_s2 := r0
-			r_s3 := r1
+			r_s4 := r1
 			// @loc vm.hydro:3632
 			t0 := r_s2
 			if t0 == 0 then
@@ -20839,12 +20824,11 @@ _mod_dirname:
 				goto .L532
 			end
 			// @loc vm.hydro:3633
-			movi @t0, 18446744073709551615
-			mem64[stack + frame.l4] = t0
+			movi @r_s3, 18446744073709551615
 			// @loc vm.hydro:3634
 			t0 = 0
 			r_s0 := t0
-			t0 := r_s3
+			t0 := r_s4
 			mem64[stack + frame.e0] = t0
 			.L533:
 			t1 = mem64[stack + frame.e0]
@@ -20855,7 +20839,7 @@ _mod_dirname:
 			t0 = mem8[r_s2 + r_s0]
 			if t0 == 47 then
 				t0 := r_s0
-				mem64[stack + frame.l4] = t0
+				r_s3 := t0
 			end
 			.L534:
 			r_s0 += 1
@@ -20865,8 +20849,7 @@ _mod_dirname:
 			t0 = 0
 			r_s0 := t0
 			// @loc vm.hydro:3638
-			t0 = mem64[stack + frame.l4]
-			if t0 <s 0 then
+			if r_s3 <s 0 then
 				// @loc vm.hydro:3639
 				a0 := r_s1
 				addr @t0, _hstr_19252
@@ -20876,8 +20859,7 @@ _mod_dirname:
 				r_s0 := t0
 			else
 				// @loc vm.hydro:3640
-				t0 = mem64[stack + frame.l4]
-				if t0 == 0 then
+				if r_s3 == 0 then
 					// @loc vm.hydro:3641
 					a0 := r_s1
 					addr @t0, _hstr_19264
@@ -20892,7 +20874,7 @@ _mod_dirname:
 					a0 := r_s1
 					t0 := r_s2
 					a1 := t0
-					t0 = mem64[stack + frame.l4]
+					t0 := r_s3
 					a2 := t0
 					invoke core.str_new_utf8
 					t0 := r0
@@ -21542,9 +21524,8 @@ _mod_load:
 				end
 				// @loc vm.hydro:3763
 				t0 := r_s3
-				mem64[stack + frame.e0] = t0
+				t1 := t0
 				t0 = mem64[stack + frame.l16]
-				t1 = mem64[stack + frame.e0]
 				mem64[t1] = t0
 				// @loc vm.hydro:3764
 				t0 = mem64[r_s0 + 576]
@@ -24229,10 +24210,8 @@ _mod_push_req:
 			t0 := r_s1
 			t1 = mem64[stack + frame.e0]
 			t0 += t1
-			mem64[stack + frame.e0] = t0
+			t1 := t0
 			t0 := r_s3
-			t0 = zext8(t0)
-			t1 = mem64[stack + frame.e0]
 			mem8[t1] = t0
 			// @loc vm.hydro:4269
 			t0 = mem32[r_s0 + 208]
@@ -35870,7 +35849,7 @@ _dense_arr_push:
 // @hydro-local _iter_proto_next_is icache *core.JsObject vm.hydro 6314 1 2 0 8 6
 // @hydro-local _iter_proto_next_is iproto *core.JsObject vm.hydro 6316 1 1 0 8 6
 // @hydro-local _iter_proto_next_is k_next u64 vm.hydro 6317 1 0 0 8 6
-// @hydro-local _iter_proto_next_is slot i32 vm.hydro 6318 0 0 8 4 2
+// @hydro-local _iter_proto_next_is slot i32 vm.hydro 6318 1 0 0 4 6
 // @hydro-local _iter_proto_next_is pe *core.PropEntry vm.hydro 6320 1 0 0 8 6
 // @hydro-local _iter_proto_next_is fn_o *core.JsObject vm.hydro 6323 1 0 0 8 6
 // @loc vm.hydro:6312
@@ -35881,7 +35860,7 @@ _iter_proto_next_is:
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(e0: u64, l6: u64), align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(e0: u64), align 16
 			r_s0 := a0
 			r_s1 := a1
 			r_s3:32 := a2:32
@@ -35944,16 +35923,16 @@ _iter_proto_next_is:
 			invoke obj.obj_find_own_prop
 			t0 := r0
 			t0 = sext32(t0)
-			mem64[stack + frame.l6] = t0
+			r_s0 := t0
 			// @loc vm.hydro:6319
-			if t0 <s 0 then
+			if r_s0 <s 0 then
 				r0 = 0
 				goto .L952
 			end
 			// @loc vm.hydro:6320
 			t0 = mem64[r_s1 + 24]
 			mem64[stack + frame.e0] = t0
-			t0 = mem64[stack + frame.l6]
+			t0 := r_s0
 			t0 <<= 5
 			t1 = mem64[stack + frame.e0]
 			t0 += t1
@@ -36426,10 +36405,10 @@ _exec_obj_spread_op:
 						goto .L970
 						.L972:
 						// @loc vm.hydro:6367
-						t0:32 := r_s4:32
+						t0 := r_s4
 						mem32[r_s2 + 60] = t0
 						// @loc vm.hydro:6368
-						t0:32 := r_s4:32
+						t0 := r_s4
 						mem32[r_s2 + 68] = t0
 						// @loc vm.hydro:6369
 						a0 := r_s0
@@ -36592,10 +36571,10 @@ _exec_obj_spread_op:
 						goto .L978
 						.L980:
 						// @loc vm.hydro:6395
-						t0:32 := r_s4:32
+						t0 := r_s4
 						mem32[r_s2 + 60] = t0
 						// @loc vm.hydro:6396
-						t0:32 := r_s4:32
+						t0 := r_s4
 						mem32[r_s2 + 68] = t0
 						// @loc vm.hydro:6397
 						a0 := r_s0
@@ -41267,11 +41246,11 @@ _ic_insert_proto_getter:
 // @hydro-local _ic_try_cache_proto_getter cid u32 vm.hydro 7073 1 0 0 4 6
 // @hydro-local _ic_try_cache_proto_getter p *core.JsObject vm.hydro 7089 1 0 0 8 6
 // @hydro-local _ic_try_cache_proto_getter pcid u32 vm.hydro 7091 1 1 0 4 6
-// @hydro-local _ic_try_cache_proto_getter pidx i32 vm.hydro 7102 0 0 40 4 2
+// @hydro-local _ic_try_cache_proto_getter pidx i32 vm.hydro 7102 1 1 0 4 6
 // @hydro-local _ic_try_cache_proto_getter pe *core.PropEntry vm.hydro 7104 1 3 0 8 6
 // @hydro-local _ic_try_cache_proto_getter gobj *core.JsObject vm.hydro 7106 1 1 0 8 6
 // @hydro-local _ic_try_cache_proto_getter gfd *core.JsFuncData vm.hydro 7108 1 1 0 8 6
-// @hydro-local _ic_try_cache_proto_getter gj_rej u32 vm.hydro 7109 0 0 48 4 2
+// @hydro-local _ic_try_cache_proto_getter gj_rej u32 vm.hydro 7109 0 0 40 4 2
 // @loc vm.hydro:7067
 align 4
 _ic_try_cache_proto_getter:
@@ -41287,7 +41266,7 @@ _ic_try_cache_proto_getter:
 		elseif_arch aarch64
 			mov @t0, x4
 		end
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, l1: u64, l2: u64, l5: u64, l9: u64, l13: u64), outargs 48, align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, l1: u64, l2: u64, l5: u64, l13: u64), outargs 48, align 16
 			r_s2 := t0
 			r_s4 := a0
 			mem64[stack + frame.l1] = a1
@@ -41540,13 +41519,13 @@ _ic_try_cache_proto_getter:
 				invoke obj.obj_find_own_prop
 				t0 := r0
 				t0 = sext32(t0)
-				mem64[stack + frame.l9] = t0
+				r_s1 := t0
 				// @loc vm.hydro:7103
-				if t0 >=s 0 then
+				if r_s1 >=s 0 then
 					// @loc vm.hydro:7104
 					t0 = mem64[r_s0 + 24]
 					mem64[stack + frame.e0] = t0
-					t0 = mem64[stack + frame.l9]
+					t0 := r_s1
 					t0 <<= 5
 					t1 = mem64[stack + frame.e0]
 					t0 += t1
@@ -41749,13 +41728,13 @@ _ic_insert_trans:
 
 // @hydro-local _exec_dense_arr_set_fast vm *core.VmState vm.hydro 7133 1 2 0 8 7
 // @hydro-local _exec_dense_arr_set_fast o *core.JsObject vm.hydro 7133 1 0 0 8 7
-// @hydro-local _exec_dense_arr_set_fast iv i32 vm.hydro 7133 0 0 16 4 3
+// @hydro-local _exec_dense_arr_set_fast iv i32 vm.hydro 7133 1 1 0 4 7
 // @hydro-local _exec_dense_arr_set_fast val u64 vm.hydro 7133 1 4 0 8 7
 // @hydro-local _exec_dense_arr_set_fast uiv u32 vm.hydro 7137 1 1 0 4 6
-// @hydro-local _exec_dense_arr_set_fast ncap u32 vm.hydro 7153 0 0 24 4 2
+// @hydro-local _exec_dense_arr_set_fast ncap u32 vm.hydro 7153 0 0 16 4 2
 // @hydro-local _exec_dense_arr_set_fast mark u32 vm.hydro 7156 1 3 0 4 6
-// @hydro-local _exec_dense_arr_set_fast old_cap u32 vm.hydro 7159 0 0 32 4 2
-// @hydro-local _exec_dense_arr_set_fast ok bool vm.hydro 7160 0 0 40 1 2
+// @hydro-local _exec_dense_arr_set_fast old_cap u32 vm.hydro 7159 0 0 24 4 2
+// @hydro-local _exec_dense_arr_set_fast ok bool vm.hydro 7160 0 0 32 1 2
 // @hydro-local _exec_dense_arr_set_fast hi u64 vm.hydro 7163 1 3 0 8 4
 // @loc vm.hydro:7133
 align 4
@@ -41765,16 +41744,14 @@ _exec_dense_arr_set_fast:
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, l2: u64, l5: u64, l7: u64, l8: u64), align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, l5: u64, l7: u64, l8: u64), align 16
 			r_s2 := a0
 			r_s0 := a1
-			t0 := a2
-			t0 = sext32(t0)
-			mem64[stack + frame.l2] = t0
+			r_s1 := a2
+			r_s1 = sext32(r_s1)
 			r_s4 := a3
 			// @loc vm.hydro:7134
-			t0 = mem64[stack + frame.l2]
-			if t0 <s 0 then
+			if r_s1 <s 0 then
 				goto .L1192
 			end
 			t0 := r_s0
@@ -41795,8 +41772,7 @@ _exec_dense_arr_set_fast:
 			goto .L1190
 			.L1191:
 			// @loc vm.hydro:7137
-			t0 = mem64[stack + frame.l2]
-			t0:32 := t0:32
+			t0:32 := r_s1:32
 			r_s1 := t0
 			// @loc vm.hydro:7138
 			t0 = mem32[r_s0 + 60]
@@ -42037,8 +42013,8 @@ _exec_dense_arr_set_fast:
 // @hydro-local _exec_set_prop_ic islot i32 vm.hydro 7224 0 0 88 4 2
 // @hydro-local _exec_set_prop_ic no_proxy bool vm.hydro 7227 1 4 0 1 6
 // @hydro-local _exec_set_prop_ic p *core.JsObject vm.hydro 7228 1 3 0 8 6
-// @hydro-local _exec_set_prop_ic pslot i32 vm.hydro 7241 0 0 96 4 2
-// @hydro-local _exec_set_prop_ic pe *core.PropEntry vm.hydro 7243 1 3 0 8 6
+// @hydro-local _exec_set_prop_ic pslot i32 vm.hydro 7241 1 3 0 4 6
+// @hydro-local _exec_set_prop_ic pe *core.PropEntry vm.hydro 7243 1 4 0 8 6
 // @loc vm.hydro:7176
 align 4
 _exec_set_prop_ic:
@@ -42057,7 +42033,7 @@ _exec_set_prop_ic:
 			mov @t0, x4
 			mov @t1, x5
 		end
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, l1: u64, l3: u64, l4: u64, l6: u64, l7: u64, l10: u64, l11: u64, l13: u64, l14: u64, l15: u64, l17: u64, l20: u64), outargs 48, align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, l1: u64, l3: u64, l4: u64, l6: u64, l7: u64, l10: u64, l11: u64, l13: u64, l14: u64, l15: u64, l17: u64), outargs 48, align 16
 			mem64[stack + frame.l4] = t0
 			t0 := t1
 			r_s2 := t0
@@ -42201,7 +42177,6 @@ _exec_set_prop_ic:
 						invoke core.gc_barrier_val
 						// @loc vm.hydro:7192
 						t0 = mem64[r_s4 + 32]
-						t0:32 := t0:32
 						mem32[r_s1 + 72] = t0
 						// @loc vm.hydro:7193
 						t0 = mem64[r_s0 + 168]
@@ -42509,26 +42484,25 @@ _exec_set_prop_ic:
 				invoke obj.obj_find_own_prop
 				t0 := r0
 				t0 = sext32(t0)
-				mem64[stack + frame.l20] = t0
+				r_s3 := t0
 				// @loc vm.hydro:7242
-				if t0 <s 0 then
+				if r_s3 <s 0 then
 					goto .L1211
 				end
-				t0 = mem64[stack + frame.l20]
-				t1 = 16384
-				if t0 >=s t1 then
+				t0 = 16384
+				if r_s3 >=s t0 then
 					goto .L1211
 				end
 				// @loc vm.hydro:7243
 				t0 = mem64[r_s1 + 24]
 				mem64[stack + frame.e0] = t0
-				t0 = mem64[stack + frame.l20]
+				t0 := r_s3
 				t0 <<= 5
 				t1 = mem64[stack + frame.e0]
 				t0 += t1
-				r_s3 := t0
+				r_s4 := t0
 				// @loc vm.hydro:7244
-				t0 = mem32[r_s3 + 24]
+				t0 = mem32[r_s4 + 24]
 				t1 = 57
 				t0:32 &= t1:32
 				if t0 == 1 then
@@ -42544,7 +42518,7 @@ _exec_set_prop_ic:
 					a0 := t0
 					t0 = mem32[r_s1 + 72]
 					a1 := t0
-					t0 = mem64[stack + frame.l20]
+					t0 := r_s3
 					t0 = zext16(t0)
 					a2 := t0
 					invoke _ic_insert_own
@@ -43629,8 +43603,8 @@ vm_get_prop_slow:
 // @hydro-local vm_set_prop_slow islot i32 vm.hydro 7458 0 0 48 4 2
 // @hydro-local vm_set_prop_slow no_proxy bool vm.hydro 7461 0 0 56 1 2
 // @hydro-local vm_set_prop_slow p *core.JsObject vm.hydro 7462 1 1 0 8 6
-// @hydro-local vm_set_prop_slow pslot i32 vm.hydro 7475 0 0 64 4 2
-// @hydro-local vm_set_prop_slow pe *core.PropEntry vm.hydro 7477 1 1 0 8 6
+// @hydro-local vm_set_prop_slow pslot i32 vm.hydro 7475 1 1 0 4 6
+// @hydro-local vm_set_prop_slow pe *core.PropEntry vm.hydro 7477 0 0 64 8 2
 // @hydro-local vm_set_prop_slow pmark u32 vm.hydro 7486 1 4 0 4 6
 // @hydro-local vm_set_prop_slow po *core.JsObject vm.hydro 7489 1 1 0 8 6
 // @hydro-local vm_set_prop_slow ok bool vm.hydro 7490 1 2 0 1 6
@@ -43652,7 +43626,7 @@ vm_set_prop_slow:
 			mov @t0, x4
 			mov @t1, x5
 		end
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, l4: u64, l5: u64, l6: u64, l7: u64, l9: u64, l11: u64, l12: u64, l14: u64), outargs 48, align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, l4: u64, l5: u64, l6: u64, l7: u64, l9: u64, l11: u64, l12: u64, l15: u64), outargs 48, align 16
 			mem64[stack + frame.l4] = t0
 			t0 := t1
 			mem64[stack + frame.l5] = t0
@@ -43930,26 +43904,25 @@ vm_set_prop_slow:
 					invoke obj.obj_find_own_prop
 					t0 := r0
 					t0 = sext32(t0)
-					mem64[stack + frame.l14] = t0
+					r_s1 := t0
 					// @loc vm.hydro:7476
-					if t0 <s 0 then
+					if r_s1 <s 0 then
 						goto .L1258
 					end
-					t0 = mem64[stack + frame.l14]
-					t1 = 16384
-					if t0 >=s t1 then
+					t0 = 16384
+					if r_s1 >=s t0 then
 						goto .L1258
 					end
 					// @loc vm.hydro:7477
 					t0 = mem64[r_s2 + 24]
 					mem64[stack + frame.e0] = t0
-					t0 = mem64[stack + frame.l14]
+					t0 := r_s1
 					t0 <<= 5
 					t1 = mem64[stack + frame.e0]
 					t0 += t1
-					r_s1 := t0
+					mem64[stack + frame.l15] = t0
 					// @loc vm.hydro:7478
-					t0 = mem32[r_s1 + 24]
+					t0 = mem32[t0 + 24]
 					t1 = 57
 					t0:32 &= t1:32
 					if t0 == 1 then
@@ -43964,7 +43937,7 @@ vm_set_prop_slow:
 						a0 := t0
 						t0 = mem32[r_s2 + 72]
 						a1 := t0
-						t0 = mem64[stack + frame.l14]
+						t0 := r_s1
 						t0 = zext16(t0)
 						a2 := t0
 						invoke _ic_insert_own
@@ -45649,490 +45622,490 @@ _try_enter_top_jit:
 // @hydro-local vm_exec_slow_step ok bool vm.hydro 7800 0 0 112 1 2
 // @hydro-local vm_exec_slow_step r1 i32 vm.hydro 7802 0 0 120 4 2
 // @hydro-local vm_exec_slow_step ok1 bool vm.hydro 7802 0 0 128 1 2
-// @hydro-local vm_exec_slow_step r2 i32 vm.hydro 7806 0 0 136 4 2
-// @hydro-local vm_exec_slow_step ok2 bool vm.hydro 7806 1 4 0 1 6
+// @hydro-local vm_exec_slow_step r2 i32 vm.hydro 7806 1 4 0 4 6
+// @hydro-local vm_exec_slow_step ok2 bool vm.hydro 7806 0 0 136 1 2
 // @hydro-local vm_exec_slow_step cfr *core.JsCallFrame vm.hydro 7813 1 4 0 8 6
 // @hydro-local vm_exec_slow_step slot u32 vm.hydro 7818 1 4 0 4 6
 // @hydro-local vm_exec_slow_step imm i32 vm.hydro 7819 0 0 144 4 2
 // @hydro-local vm_exec_slow_step lv u64 vm.hydro 7820 1 4 0 8 6
 // @hydro-local vm_exec_slow_step s i64 vm.hydro 7822 0 0 152 8 2
 // @hydro-local vm_exec_slow_step r u64 vm.hydro 7832 0 0 160 8 2
-// @hydro-local vm_exec_slow_step iv i32 vm.hydro 7841 0 0 168 4 2
+// @hydro-local vm_exec_slow_step iv i32 vm.hydro 7841 1 4 0 4 6
 // @hydro-local vm_exec_slow_step slot u32 vm.hydro 7844 1 4 0 4 6
 // @hydro-local vm_exec_slow_step idx u64 vm.hydro 7845 1 4 0 8 6
-// @hydro-local vm_exec_slow_step lv u64 vm.hydro 7846 0 0 176 8 2
-// @hydro-local vm_exec_slow_step iv i32 vm.hydro 7848 0 0 184 4 2
-// @hydro-local vm_exec_slow_step nv u64 vm.hydro 7858 0 0 192 8 2
-// @hydro-local vm_exec_slow_step nb *core.JsBigInt vm.hydro 7862 0 0 200 8 2
+// @hydro-local vm_exec_slow_step lv u64 vm.hydro 7846 0 0 168 8 2
+// @hydro-local vm_exec_slow_step iv i32 vm.hydro 7848 0 0 176 4 2
+// @hydro-local vm_exec_slow_step nv u64 vm.hydro 7858 0 0 184 8 2
+// @hydro-local vm_exec_slow_step nb *core.JsBigInt vm.hydro 7862 0 0 192 8 2
 // @hydro-local vm_exec_slow_step slot u32 vm.hydro 7869 1 4 0 4 6
 // @hydro-local vm_exec_slow_step idx u64 vm.hydro 7870 1 4 0 8 6
-// @hydro-local vm_exec_slow_step lv u64 vm.hydro 7871 0 0 208 8 2
-// @hydro-local vm_exec_slow_step iv i32 vm.hydro 7873 0 0 216 4 2
-// @hydro-local vm_exec_slow_step nv u64 vm.hydro 7883 0 0 224 8 2
-// @hydro-local vm_exec_slow_step nb *core.JsBigInt vm.hydro 7887 0 0 232 8 2
+// @hydro-local vm_exec_slow_step lv u64 vm.hydro 7871 0 0 200 8 2
+// @hydro-local vm_exec_slow_step iv i32 vm.hydro 7873 0 0 208 4 2
+// @hydro-local vm_exec_slow_step nv u64 vm.hydro 7883 0 0 216 8 2
+// @hydro-local vm_exec_slow_step nb *core.JsBigInt vm.hydro 7887 0 0 224 8 2
 // @hydro-local vm_exec_slow_step slot u32 vm.hydro 7894 1 4 0 4 6
 // @hydro-local vm_exec_slow_step idx u64 vm.hydro 7895 1 4 0 8 6
-// @hydro-local vm_exec_slow_step b u64 vm.hydro 7903 1 4 0 8 6
+// @hydro-local vm_exec_slow_step b u64 vm.hydro 7903 0 0 232 8 2
 // @hydro-local vm_exec_slow_step a u64 vm.hydro 7904 0 0 240 8 2
-// @hydro-local vm_exec_slow_step s i64 vm.hydro 7906 0 0 248 8 2
+// @hydro-local vm_exec_slow_step s i64 vm.hydro 7906 1 4 0 8 6
 // @hydro-local vm_exec_slow_step r u64 vm.hydro 7913 1 4 0 8 6
-// @hydro-local vm_exec_slow_step b u64 vm.hydro 7917 1 4 0 8 6
+// @hydro-local vm_exec_slow_step b u64 vm.hydro 7917 0 0 248 8 2
 // @hydro-local vm_exec_slow_step a u64 vm.hydro 7918 0 0 256 8 2
-// @hydro-local vm_exec_slow_step ia i32 vm.hydro 7920 0 0 264 4 2
-// @hydro-local vm_exec_slow_step ib i32 vm.hydro 7921 0 0 272 4 2
-// @hydro-local vm_exec_slow_step r i64 vm.hydro 7923 0 0 280 8 2
-// @hydro-local vm_exec_slow_step r i64 vm.hydro 7930 0 0 288 8 2
-// @hydro-local vm_exec_slow_step rv u64 vm.hydro 7934 0 0 296 8 2
-// @hydro-local vm_exec_slow_step ur u32 vm.hydro 7948 0 0 304 4 2
-// @hydro-local vm_exec_slow_step rv u64 vm.hydro 7955 0 0 312 8 2
+// @hydro-local vm_exec_slow_step ia i32 vm.hydro 7920 1 4 0 4 6
+// @hydro-local vm_exec_slow_step ib i32 vm.hydro 7921 0 0 264 4 2
+// @hydro-local vm_exec_slow_step r i64 vm.hydro 7923 0 0 272 8 2
+// @hydro-local vm_exec_slow_step r i64 vm.hydro 7930 0 0 280 8 2
+// @hydro-local vm_exec_slow_step rv u64 vm.hydro 7934 0 0 288 8 2
+// @hydro-local vm_exec_slow_step ur u32 vm.hydro 7948 1 4 0 4 6
+// @hydro-local vm_exec_slow_step rv u64 vm.hydro 7955 1 4 0 8 6
 // @hydro-local vm_exec_slow_step r u64 vm.hydro 7959 1 4 0 8 6
-// @hydro-local vm_exec_slow_step b u64 vm.hydro 7963 1 4 0 8 6
-// @hydro-local vm_exec_slow_step a u64 vm.hydro 7963 0 0 320 8 2
-// @hydro-local vm_exec_slow_step ia i32 vm.hydro 7965 0 0 328 4 2
-// @hydro-local vm_exec_slow_step ib i32 vm.hydro 7966 0 0 336 4 2
-// @hydro-local vm_exec_slow_step cmp bool vm.hydro 7967 0 0 344 1 2
-// @hydro-local vm_exec_slow_step res i32 vm.hydro 7975 0 0 352 4 2
-// @hydro-local vm_exec_slow_step ok bool vm.hydro 7976 0 0 360 1 2
-// @hydro-local vm_exec_slow_step r1 i32 vm.hydro 7978 0 0 368 4 2
-// @hydro-local vm_exec_slow_step ok1 bool vm.hydro 7978 0 0 376 1 2
-// @hydro-local vm_exec_slow_step r1 i32 vm.hydro 7982 0 0 384 4 2
-// @hydro-local vm_exec_slow_step ok1 bool vm.hydro 7982 0 0 392 1 2
-// @hydro-local vm_exec_slow_step r2 i32 vm.hydro 7986 0 0 400 4 2
-// @hydro-local vm_exec_slow_step ok2 bool vm.hydro 7986 0 0 408 1 2
-// @hydro-local vm_exec_slow_step r2 i32 vm.hydro 7990 0 0 416 4 2
-// @hydro-local vm_exec_slow_step ok2 bool vm.hydro 7990 1 4 0 1 6
-// @hydro-local vm_exec_slow_step rel i32 vm.hydro 7997 0 0 424 4 2
-// @hydro-local vm_exec_slow_step rel i32 vm.hydro 8000 0 0 432 4 2
-// @hydro-local vm_exec_slow_step rel i32 vm.hydro 8003 0 0 440 4 2
-// @hydro-local vm_exec_slow_step sw_off u32 vm.hydro 8006 0 0 448 4 2
+// @hydro-local vm_exec_slow_step b u64 vm.hydro 7963 0 0 296 8 2
+// @hydro-local vm_exec_slow_step a u64 vm.hydro 7963 0 0 304 8 2
+// @hydro-local vm_exec_slow_step ia i32 vm.hydro 7965 0 0 312 4 2
+// @hydro-local vm_exec_slow_step ib i32 vm.hydro 7966 0 0 320 4 2
+// @hydro-local vm_exec_slow_step cmp bool vm.hydro 7967 1 4 0 1 6
+// @hydro-local vm_exec_slow_step res i32 vm.hydro 7975 1 4 0 4 6
+// @hydro-local vm_exec_slow_step ok bool vm.hydro 7976 0 0 328 1 2
+// @hydro-local vm_exec_slow_step r1 i32 vm.hydro 7978 0 0 336 4 2
+// @hydro-local vm_exec_slow_step ok1 bool vm.hydro 7978 0 0 344 1 2
+// @hydro-local vm_exec_slow_step r1 i32 vm.hydro 7982 0 0 352 4 2
+// @hydro-local vm_exec_slow_step ok1 bool vm.hydro 7982 0 0 360 1 2
+// @hydro-local vm_exec_slow_step r2 i32 vm.hydro 7986 0 0 368 4 2
+// @hydro-local vm_exec_slow_step ok2 bool vm.hydro 7986 0 0 376 1 2
+// @hydro-local vm_exec_slow_step r2 i32 vm.hydro 7990 0 0 384 4 2
+// @hydro-local vm_exec_slow_step ok2 bool vm.hydro 7990 0 0 392 1 2
+// @hydro-local vm_exec_slow_step rel i32 vm.hydro 7997 1 4 0 4 6
+// @hydro-local vm_exec_slow_step rel i32 vm.hydro 8000 1 4 0 4 6
+// @hydro-local vm_exec_slow_step rel i32 vm.hydro 8003 1 4 0 4 6
+// @hydro-local vm_exec_slow_step sw_off u32 vm.hydro 8006 0 0 400 4 2
 // @hydro-local vm_exec_slow_step disc u64 vm.hydro 8007 1 4 0 8 6
-// @hydro-local vm_exec_slow_step sw *u32 vm.hydro 8008 0 0 456 8 2
-// @hydro-local vm_exec_slow_step min_v u32 vm.hydro 8009 0 0 464 4 2
-// @hydro-local vm_exec_slow_step span u32 vm.hydro 8010 0 0 472 4 2
-// @hydro-local vm_exec_slow_step def_pc u32 vm.hydro 8011 0 0 480 4 2
-// @hydro-local vm_exec_slow_step has_i32 bool vm.hydro 8012 0 0 488 1 2
-// @hydro-local vm_exec_slow_step iv i32 vm.hydro 8013 0 0 496 4 2
-// @hydro-local vm_exec_slow_step iv64 i64 vm.hydro 8022 0 0 504 8 2
+// @hydro-local vm_exec_slow_step sw *u32 vm.hydro 8008 0 0 408 8 2
+// @hydro-local vm_exec_slow_step min_v u32 vm.hydro 8009 0 0 416 4 2
+// @hydro-local vm_exec_slow_step span u32 vm.hydro 8010 0 0 424 4 2
+// @hydro-local vm_exec_slow_step def_pc u32 vm.hydro 8011 0 0 432 4 2
+// @hydro-local vm_exec_slow_step has_i32 bool vm.hydro 8012 0 0 440 1 2
+// @hydro-local vm_exec_slow_step iv i32 vm.hydro 8013 0 0 448 4 2
+// @hydro-local vm_exec_slow_step iv64 i64 vm.hydro 8022 0 0 456 8 2
 // @hydro-local vm_exec_slow_step off u32 vm.hydro 8030 1 4 0 4 6
-// @hydro-local vm_exec_slow_step is_tail bool vm.hydro 8040 0 0 512 1 2
+// @hydro-local vm_exec_slow_step is_tail bool vm.hydro 8040 0 0 464 1 2
 // @hydro-local vm_exec_slow_step is_de_op bool vm.hydro 8041 1 4 0 1 6
-// @hydro-local vm_exec_slow_step argc u32 vm.hydro 8042 0 0 520 4 2
-// @hydro-local vm_exec_slow_step eval_strict u32 vm.hydro 8043 0 0 528 4 2
-// @hydro-local vm_exec_slow_step base u32 vm.hydro 8045 0 0 536 4 2
-// @hydro-local vm_exec_slow_step callee u64 vm.hydro 8046 0 0 544 8 2
-// @hydro-local vm_exec_slow_step tval u64 vm.hydro 8047 0 0 552 8 2
-// @hydro-local vm_exec_slow_step is_direct_eval bool vm.hydro 8048 0 0 560 1 2
+// @hydro-local vm_exec_slow_step argc u32 vm.hydro 8042 0 0 472 4 2
+// @hydro-local vm_exec_slow_step eval_strict u32 vm.hydro 8043 0 0 480 4 2
+// @hydro-local vm_exec_slow_step base u32 vm.hydro 8045 0 0 488 4 2
+// @hydro-local vm_exec_slow_step callee u64 vm.hydro 8046 0 0 496 8 2
+// @hydro-local vm_exec_slow_step tval u64 vm.hydro 8047 0 0 504 8 2
+// @hydro-local vm_exec_slow_step is_direct_eval bool vm.hydro 8048 0 0 512 1 2
 // @hydro-local vm_exec_slow_step efd *core.JsFuncData vm.hydro 8050 1 4 0 8 6
-// @hydro-local vm_exec_slow_step fast_js bool vm.hydro 8055 0 0 568 1 2
+// @hydro-local vm_exec_slow_step fast_js bool vm.hydro 8055 0 0 520 1 2
 // @hydro-local vm_exec_slow_step cfd *core.JsFuncData vm.hydro 8057 1 4 0 8 6
 // @hydro-local vm_exec_slow_step p_bases u64 vm.hydro 8068 1 4 0 8 6
-// @hydro-local vm_exec_slow_step fast_args [8]u64 vm.hydro 8077 0 0 2656 64 2
-// @hydro-local vm_exec_slow_step abuf *u64 vm.hydro 8078 0 0 576 8 2
-// @hydro-local vm_exec_slow_step heap_abuf bool vm.hydro 8079 0 0 584 1 2
+// @hydro-local vm_exec_slow_step fast_args [8]u64 vm.hydro 8077 0 0 2600 64 2
+// @hydro-local vm_exec_slow_step abuf *u64 vm.hydro 8078 0 0 528 8 2
+// @hydro-local vm_exec_slow_step heap_abuf bool vm.hydro 8079 0 0 536 1 2
 // @hydro-local vm_exec_slow_step ai u64 vm.hydro 8083 1 4 0 8 4
 // @hydro-local vm_exec_slow_step r u64 vm.hydro 8098 1 4 0 8 6
-// @hydro-local vm_exec_slow_step es *core.JsString vm.hydro 8103 0 0 592 8 2
-// @hydro-local vm_exec_slow_step emark u32 vm.hydro 8104 0 0 600 4 2
-// @hydro-local vm_exec_slow_step u8b *u8 vm.hydro 8106 0 0 608 8 2
-// @hydro-local vm_exec_slow_step ulen u64 vm.hydro 8106 0 0 616 8 2
-// @hydro-local vm_exec_slow_step edesc core.EvalDesc vm.hydro 8110 0 0 2720 56 2
-// @hydro-local vm_exec_slow_step cfr *core.JsCallFrame vm.hydro 8122 0 0 624 8 2
+// @hydro-local vm_exec_slow_step es *core.JsString vm.hydro 8103 0 0 544 8 2
+// @hydro-local vm_exec_slow_step emark u32 vm.hydro 8104 0 0 552 4 2
+// @hydro-local vm_exec_slow_step u8b *u8 vm.hydro 8106 0 0 560 8 2
+// @hydro-local vm_exec_slow_step ulen u64 vm.hydro 8106 0 0 568 8 2
+// @hydro-local vm_exec_slow_step edesc core.EvalDesc vm.hydro 8110 0 0 2664 56 2
+// @hydro-local vm_exec_slow_step cfr *core.JsCallFrame vm.hydro 8122 0 0 576 8 2
 // @hydro-local vm_exec_slow_step rval u64 vm.hydro 8138 1 4 0 8 6
-// @hydro-local vm_exec_slow_step fr_flags u32 vm.hydro 8142 0 0 632 4 2
-// @hydro-local vm_exec_slow_step fr_this u64 vm.hydro 8143 0 0 640 8 2
-// @hydro-local vm_exec_slow_step fr_env *core.JsEnv vm.hydro 8144 0 0 648 8 2
-// @hydro-local vm_exec_slow_step fr_proto_flags u32 vm.hydro 8145 0 0 656 4 2
-// @hydro-local vm_exec_slow_step kv u64 vm.hydro 8178 0 0 664 8 2
-// @hydro-local vm_exec_slow_step base u64 vm.hydro 8179 0 0 672 8 2
-// @hydro-local vm_exec_slow_step fast_done bool vm.hydro 8180 0 0 680 1 2
+// @hydro-local vm_exec_slow_step fr_flags u32 vm.hydro 8142 0 0 584 4 2
+// @hydro-local vm_exec_slow_step fr_this u64 vm.hydro 8143 0 0 592 8 2
+// @hydro-local vm_exec_slow_step fr_env *core.JsEnv vm.hydro 8144 0 0 600 8 2
+// @hydro-local vm_exec_slow_step fr_proto_flags u32 vm.hydro 8145 0 0 608 4 2
+// @hydro-local vm_exec_slow_step kv u64 vm.hydro 8178 0 0 616 8 2
+// @hydro-local vm_exec_slow_step base u64 vm.hydro 8179 0 0 624 8 2
+// @hydro-local vm_exec_slow_step fast_done bool vm.hydro 8180 0 0 632 1 2
 // @hydro-local vm_exec_slow_step ch *core.JsString vm.hydro 8183 1 4 0 8 6
 // @hydro-local vm_exec_slow_step o *core.JsObject vm.hydro 8188 1 4 0 8 6
-// @hydro-local vm_exec_slow_step iv i32 vm.hydro 8189 0 0 688 4 2
-// @hydro-local vm_exec_slow_step ev u64 vm.hydro 8191 0 0 696 8 2
-// @hydro-local vm_exec_slow_step abd *core.JsArrayBufData vm.hydro 8198 0 0 704 8 2
-// @hydro-local vm_exec_slow_step boff u64 vm.hydro 8201 0 0 712 8 2
-// @hydro-local vm_exec_slow_step boff u64 vm.hydro 8207 0 0 720 8 2
-// @hydro-local vm_exec_slow_step ip *i32 vm.hydro 8209 0 0 728 8 2
-// @hydro-local vm_exec_slow_step emark u32 vm.hydro 8231 0 0 736 4 2
+// @hydro-local vm_exec_slow_step iv i32 vm.hydro 8189 0 0 640 4 2
+// @hydro-local vm_exec_slow_step ev u64 vm.hydro 8191 0 0 648 8 2
+// @hydro-local vm_exec_slow_step abd *core.JsArrayBufData vm.hydro 8198 0 0 656 8 2
+// @hydro-local vm_exec_slow_step boff u64 vm.hydro 8201 0 0 664 8 2
+// @hydro-local vm_exec_slow_step boff u64 vm.hydro 8207 0 0 672 8 2
+// @hydro-local vm_exec_slow_step ip *i32 vm.hydro 8209 0 0 680 8 2
+// @hydro-local vm_exec_slow_step emark u32 vm.hydro 8231 0 0 688 4 2
 // @hydro-local vm_exec_slow_step key u64 vm.hydro 8234 1 4 0 8 6
 // @hydro-local vm_exec_slow_step r u64 vm.hydro 8237 1 4 0 8 6
-// @hydro-local vm_exec_slow_step st bool vm.hydro 8244 0 0 744 1 2
+// @hydro-local vm_exec_slow_step st bool vm.hydro 8244 0 0 696 1 2
 // @hydro-local vm_exec_slow_step val u64 vm.hydro 8245 1 4 0 8 6
-// @hydro-local vm_exec_slow_step kv u64 vm.hydro 8246 0 0 752 8 2
-// @hydro-local vm_exec_slow_step base u64 vm.hydro 8247 0 0 760 8 2
-// @hydro-local vm_exec_slow_step o *core.JsObject vm.hydro 8252 0 0 768 8 2
-// @hydro-local vm_exec_slow_step fast_done bool vm.hydro 8253 0 0 776 1 2
-// @hydro-local vm_exec_slow_step iv i32 vm.hydro 8255 0 0 784 4 2
-// @hydro-local vm_exec_slow_step ta_imm bool vm.hydro 8262 0 0 792 1 2
-// @hydro-local vm_exec_slow_step abd *core.JsArrayBufData vm.hydro 8264 0 0 800 8 2
-// @hydro-local vm_exec_slow_step boff u64 vm.hydro 8270 0 0 808 8 2
-// @hydro-local vm_exec_slow_step boff u64 vm.hydro 8277 0 0 816 8 2
-// @hydro-local vm_exec_slow_step ip *i32 vm.hydro 8279 0 0 824 8 2
-// @hydro-local vm_exec_slow_step emark u32 vm.hydro 8299 0 0 832 4 2
-// @hydro-local vm_exec_slow_step key u64 vm.hydro 8303 0 0 840 8 2
-// @hydro-local vm_exec_slow_step pmark u32 vm.hydro 8313 0 0 848 4 2
-// @hydro-local vm_exec_slow_step key u64 vm.hydro 8317 0 0 856 8 2
-// @hydro-local vm_exec_slow_step po *core.JsObject vm.hydro 8322 0 0 864 8 2
+// @hydro-local vm_exec_slow_step kv u64 vm.hydro 8246 0 0 704 8 2
+// @hydro-local vm_exec_slow_step base u64 vm.hydro 8247 0 0 712 8 2
+// @hydro-local vm_exec_slow_step o *core.JsObject vm.hydro 8252 0 0 720 8 2
+// @hydro-local vm_exec_slow_step fast_done bool vm.hydro 8253 0 0 728 1 2
+// @hydro-local vm_exec_slow_step iv i32 vm.hydro 8255 0 0 736 4 2
+// @hydro-local vm_exec_slow_step ta_imm bool vm.hydro 8262 0 0 744 1 2
+// @hydro-local vm_exec_slow_step abd *core.JsArrayBufData vm.hydro 8264 0 0 752 8 2
+// @hydro-local vm_exec_slow_step boff u64 vm.hydro 8270 0 0 760 8 2
+// @hydro-local vm_exec_slow_step boff u64 vm.hydro 8277 0 0 768 8 2
+// @hydro-local vm_exec_slow_step ip *i32 vm.hydro 8279 0 0 776 8 2
+// @hydro-local vm_exec_slow_step emark u32 vm.hydro 8299 0 0 784 4 2
+// @hydro-local vm_exec_slow_step key u64 vm.hydro 8303 0 0 792 8 2
+// @hydro-local vm_exec_slow_step pmark u32 vm.hydro 8313 0 0 800 4 2
+// @hydro-local vm_exec_slow_step key u64 vm.hydro 8317 0 0 808 8 2
+// @hydro-local vm_exec_slow_step po *core.JsObject vm.hydro 8322 0 0 816 8 2
 // @hydro-local vm_exec_slow_step kc u32 vm.hydro 8334 1 4 0 4 6
-// @hydro-local vm_exec_slow_step ic_idx u16 vm.hydro 8335 0 0 872 2 2
-// @hydro-local vm_exec_slow_step base u64 vm.hydro 8336 0 0 880 8 2
-// @hydro-local vm_exec_slow_step key u64 vm.hydro 8337 0 0 888 8 2
-// @hydro-local vm_exec_slow_step hit bool vm.hydro 8338 0 0 896 1 2
-// @hydro-local vm_exec_slow_step o *core.JsObject vm.hydro 8345 0 0 904 8 2
-// @hydro-local vm_exec_slow_step ic *core.PropIC vm.hydro 8350 0 0 912 8 2
-// @hydro-local vm_exec_slow_step sid u32 vm.hydro 8351 0 0 920 4 2
-// @hydro-local vm_exec_slow_step w u64 vm.hydro 8352 0 0 928 8 0
+// @hydro-local vm_exec_slow_step ic_idx u16 vm.hydro 8335 0 0 824 2 2
+// @hydro-local vm_exec_slow_step base u64 vm.hydro 8336 0 0 832 8 2
+// @hydro-local vm_exec_slow_step key u64 vm.hydro 8337 0 0 840 8 2
+// @hydro-local vm_exec_slow_step hit bool vm.hydro 8338 0 0 848 1 2
+// @hydro-local vm_exec_slow_step o *core.JsObject vm.hydro 8345 0 0 856 8 2
+// @hydro-local vm_exec_slow_step ic *core.PropIC vm.hydro 8350 0 0 864 8 2
+// @hydro-local vm_exec_slow_step sid u32 vm.hydro 8351 0 0 872 4 2
+// @hydro-local vm_exec_slow_step w u64 vm.hydro 8352 0 0 880 8 0
 // @hydro-local vm_exec_slow_step slot u16 vm.hydro 8354 1 4 0 2 6
-// @hydro-local vm_exec_slow_step in_vals *u64 vm.hydro 8363 0 0 936 8 2
-// @hydro-local vm_exec_slow_step r u64 vm.hydro 8376 0 0 944 8 2
-// @hydro-local vm_exec_slow_step o *core.JsObject vm.hydro 8382 0 0 952 8 2
-// @hydro-local vm_exec_slow_step pslot i32 vm.hydro 8384 0 0 960 4 2
-// @hydro-local vm_exec_slow_step is_inline_hit bool vm.hydro 8385 1 4 0 1 6
-// @hydro-local vm_exec_slow_step pe *core.PropEntry vm.hydro 8397 1 4 0 8 6
+// @hydro-local vm_exec_slow_step in_vals *u64 vm.hydro 8363 0 0 888 8 2
+// @hydro-local vm_exec_slow_step r u64 vm.hydro 8376 0 0 896 8 2
+// @hydro-local vm_exec_slow_step o *core.JsObject vm.hydro 8382 0 0 904 8 2
+// @hydro-local vm_exec_slow_step pslot i32 vm.hydro 8384 1 4 0 4 6
+// @hydro-local vm_exec_slow_step is_inline_hit bool vm.hydro 8385 0 0 912 1 2
+// @hydro-local vm_exec_slow_step pe *core.PropEntry vm.hydro 8397 0 0 920 8 2
 // @hydro-local vm_exec_slow_step cid u32 vm.hydro 8402 1 4 0 4 6
 // @hydro-local vm_exec_slow_step o_ok bool vm.hydro 8403 1 4 0 1 6
-// @hydro-local vm_exec_slow_step is_arr_len bool vm.hydro 8404 0 0 968 1 2
-// @hydro-local vm_exec_slow_step is_arr_idx bool vm.hydro 8405 0 0 976 1 2
+// @hydro-local vm_exec_slow_step is_arr_len bool vm.hydro 8404 0 0 928 1 2
+// @hydro-local vm_exec_slow_step is_arr_idx bool vm.hydro 8405 0 0 936 1 2
 // @hydro-local vm_exec_slow_step p *core.JsObject vm.hydro 8407 1 4 0 8 6
-// @hydro-local vm_exec_slow_step can_cache bool vm.hydro 8408 0 0 984 1 2
-// @hydro-local vm_exec_slow_step is_getter bool vm.hydro 8409 0 0 992 1 2
-// @hydro-local vm_exec_slow_step found_val u64 vm.hydro 8410 0 0 1000 8 2
-// @hydro-local vm_exec_slow_step pcid u32 vm.hydro 8412 0 0 1008 4 2
-// @hydro-local vm_exec_slow_step psl i32 vm.hydro 8422 0 0 1016 4 2
-// @hydro-local vm_exec_slow_step pslots *u64 vm.hydro 8424 0 0 1024 8 2
-// @hydro-local vm_exec_slow_step pidx i32 vm.hydro 8429 0 0 1032 4 2
-// @hydro-local vm_exec_slow_step pe *core.PropEntry vm.hydro 8431 0 0 1040 8 2
-// @hydro-local vm_exec_slow_step gobj *core.JsObject vm.hydro 8435 0 0 1048 8 2
-// @hydro-local vm_exec_slow_step gfd *core.JsFuncData vm.hydro 8437 0 0 1056 8 2
-// @hydro-local vm_exec_slow_step gj_rej u32 vm.hydro 8438 0 0 1064 4 2
-// @hydro-local vm_exec_slow_step kc u32 vm.hydro 8471 0 0 1072 4 2
-// @hydro-local vm_exec_slow_step st bool vm.hydro 8472 0 0 1080 1 2
-// @hydro-local vm_exec_slow_step ic_idx u16 vm.hydro 8473 0 0 1088 2 2
+// @hydro-local vm_exec_slow_step can_cache bool vm.hydro 8408 0 0 944 1 2
+// @hydro-local vm_exec_slow_step is_getter bool vm.hydro 8409 0 0 952 1 2
+// @hydro-local vm_exec_slow_step found_val u64 vm.hydro 8410 0 0 960 8 2
+// @hydro-local vm_exec_slow_step pcid u32 vm.hydro 8412 0 0 968 4 2
+// @hydro-local vm_exec_slow_step psl i32 vm.hydro 8422 0 0 976 4 2
+// @hydro-local vm_exec_slow_step pslots *u64 vm.hydro 8424 0 0 984 8 2
+// @hydro-local vm_exec_slow_step pidx i32 vm.hydro 8429 0 0 992 4 2
+// @hydro-local vm_exec_slow_step pe *core.PropEntry vm.hydro 8431 0 0 1000 8 2
+// @hydro-local vm_exec_slow_step gobj *core.JsObject vm.hydro 8435 0 0 1008 8 2
+// @hydro-local vm_exec_slow_step gfd *core.JsFuncData vm.hydro 8437 0 0 1016 8 2
+// @hydro-local vm_exec_slow_step gj_rej u32 vm.hydro 8438 0 0 1024 4 2
+// @hydro-local vm_exec_slow_step kc u32 vm.hydro 8471 0 0 1032 4 2
+// @hydro-local vm_exec_slow_step st bool vm.hydro 8472 0 0 1040 1 2
+// @hydro-local vm_exec_slow_step ic_idx u16 vm.hydro 8473 0 0 1048 2 2
 // @hydro-local vm_exec_slow_step base u64 vm.hydro 8474 1 4 0 8 6
-// @hydro-local vm_exec_slow_step val u64 vm.hydro 8475 0 0 1096 8 2
-// @hydro-local vm_exec_slow_step key u64 vm.hydro 8476 0 0 1104 8 2
-// @hydro-local vm_exec_slow_step ic_st u32 vm.hydro 8482 0 0 1112 4 2
-// @hydro-local vm_exec_slow_step pmark u32 vm.hydro 8486 0 0 1120 4 2
-// @hydro-local vm_exec_slow_step po *core.JsObject vm.hydro 8489 0 0 1128 8 2
+// @hydro-local vm_exec_slow_step val u64 vm.hydro 8475 0 0 1056 8 2
+// @hydro-local vm_exec_slow_step key u64 vm.hydro 8476 0 0 1064 8 2
+// @hydro-local vm_exec_slow_step ic_st u32 vm.hydro 8482 0 0 1072 4 2
+// @hydro-local vm_exec_slow_step pmark u32 vm.hydro 8486 0 0 1080 4 2
+// @hydro-local vm_exec_slow_step po *core.JsObject vm.hydro 8489 0 0 1088 8 2
 // @hydro-local vm_exec_slow_step nc u32 vm.hydro 8503 1 4 0 4 6
-// @hydro-local vm_exec_slow_step ic_idx u16 vm.hydro 8504 0 0 1136 2 2
-// @hydro-local vm_exec_slow_step key u64 vm.hydro 8505 0 0 1144 8 2
-// @hydro-local vm_exec_slow_step name *core.JsString vm.hydro 8506 0 0 1152 8 2
-// @hydro-local vm_exec_slow_step hit bool vm.hydro 8507 0 0 1160 1 2
-// @hydro-local vm_exec_slow_step has_ic bool vm.hydro 8508 0 0 1168 1 2
-// @hydro-local vm_exec_slow_step ic *core.PropIC vm.hydro 8510 0 0 1176 8 2
+// @hydro-local vm_exec_slow_step ic_idx u16 vm.hydro 8504 0 0 1096 2 2
+// @hydro-local vm_exec_slow_step key u64 vm.hydro 8505 0 0 1104 8 2
+// @hydro-local vm_exec_slow_step name *core.JsString vm.hydro 8506 0 0 1112 8 2
+// @hydro-local vm_exec_slow_step hit bool vm.hydro 8507 0 0 1120 1 2
+// @hydro-local vm_exec_slow_step has_ic bool vm.hydro 8508 0 0 1128 1 2
+// @hydro-local vm_exec_slow_step ic *core.PropIC vm.hydro 8510 0 0 1136 8 2
 // @hydro-local vm_exec_slow_step hops_raw u16 vm.hydro 8511 1 4 0 2 6
-// @hydro-local vm_exec_slow_step is_glob bool vm.hydro 8513 0 0 1184 1 2
-// @hydro-local vm_exec_slow_step hops u16 vm.hydro 8514 0 0 1192 2 2
+// @hydro-local vm_exec_slow_step is_glob bool vm.hydro 8513 0 0 1144 1 2
+// @hydro-local vm_exec_slow_step hops u16 vm.hydro 8514 0 0 1152 2 2
 // @hydro-local vm_exec_slow_step cur *core.JsEnv vm.hydro 8515 1 4 0 8 6
-// @hydro-local vm_exec_slow_step ok_walk bool vm.hydro 8516 0 0 1200 1 2
-// @hydro-local vm_exec_slow_step _h u64 vm.hydro 8517 0 0 1208 8 0
-// @hydro-local vm_exec_slow_step gslot u16 vm.hydro 8527 0 0 1216 2 2
-// @hydro-local vm_exec_slow_step go *core.JsObject vm.hydro 8528 0 0 1224 8 2
-// @hydro-local vm_exec_slow_step pe *core.PropEntry vm.hydro 8530 0 0 1232 8 2
-// @hydro-local vm_exec_slow_step slot u32 vm.hydro 8538 0 0 1240 4 2
+// @hydro-local vm_exec_slow_step ok_walk bool vm.hydro 8516 0 0 1160 1 2
+// @hydro-local vm_exec_slow_step _h u64 vm.hydro 8517 0 0 1168 8 0
+// @hydro-local vm_exec_slow_step gslot u16 vm.hydro 8527 0 0 1176 2 2
+// @hydro-local vm_exec_slow_step go *core.JsObject vm.hydro 8528 0 0 1184 8 2
+// @hydro-local vm_exec_slow_step pe *core.PropEntry vm.hydro 8530 0 0 1192 8 2
+// @hydro-local vm_exec_slow_step slot u32 vm.hydro 8538 0 0 1200 4 2
 // @hydro-local vm_exec_slow_step v u64 vm.hydro 8540 1 4 0 8 6
 // @hydro-local vm_exec_slow_step ic_slot u16 vm.hydro 8551 1 4 0 2 6
-// @hydro-local vm_exec_slow_step go *core.JsObject vm.hydro 8552 0 0 1248 8 2
+// @hydro-local vm_exec_slow_step go *core.JsObject vm.hydro 8552 0 0 1208 8 2
 // @hydro-local vm_exec_slow_step pe *core.PropEntry vm.hydro 8554 1 4 0 8 6
 // @hydro-local vm_exec_slow_step is_st bool vm.hydro 8564 1 4 0 1 6
-// @hydro-local vm_exec_slow_step ic_ptr *core.PropIC vm.hydro 8565 0 0 1256 8 2
+// @hydro-local vm_exec_slow_step ic_ptr *core.PropIC vm.hydro 8565 0 0 1216 8 2
 // @hydro-local vm_exec_slow_step r u64 vm.hydro 8569 1 4 0 8 6
-// @hydro-local vm_exec_slow_step gslot i32 vm.hydro 8576 0 0 1264 4 2
+// @hydro-local vm_exec_slow_step gslot i32 vm.hydro 8576 0 0 1224 4 2
 // @hydro-local vm_exec_slow_step ci u32 vm.hydro 8588 1 4 0 4 6
 // @hydro-local vm_exec_slow_step b u64 vm.hydro 8595 1 4 0 8 6
-// @hydro-local vm_exec_slow_step a u64 vm.hydro 8595 0 0 1272 8 2
+// @hydro-local vm_exec_slow_step a u64 vm.hydro 8595 0 0 1232 8 2
 // @hydro-local vm_exec_slow_step b u64 vm.hydro 8598 1 4 0 8 6
-// @hydro-local vm_exec_slow_step a u64 vm.hydro 8598 0 0 1280 8 2
+// @hydro-local vm_exec_slow_step a u64 vm.hydro 8598 0 0 1240 8 2
 // @hydro-local vm_exec_slow_step slot u32 vm.hydro 8601 1 4 0 4 6
 // @hydro-local vm_exec_slow_step slot u32 vm.hydro 8604 1 4 0 4 6
 // @hydro-local vm_exec_slow_step dt u64 vm.hydro 8622 1 4 0 8 6
 // @hydro-local vm_exec_slow_step b u64 vm.hydro 8636 1 4 0 8 6
-// @hydro-local vm_exec_slow_step a u64 vm.hydro 8637 0 0 1288 8 2
+// @hydro-local vm_exec_slow_step a u64 vm.hydro 8637 0 0 1248 8 2
 // @hydro-local vm_exec_slow_step b u64 vm.hydro 8641 1 4 0 8 6
-// @hydro-local vm_exec_slow_step a u64 vm.hydro 8642 0 0 1296 8 2
+// @hydro-local vm_exec_slow_step a u64 vm.hydro 8642 0 0 1256 8 2
 // @hydro-local vm_exec_slow_step c u64 vm.hydro 8647 1 4 0 8 6
-// @hydro-local vm_exec_slow_step b u64 vm.hydro 8648 0 0 1304 8 2
-// @hydro-local vm_exec_slow_step a u64 vm.hydro 8649 0 0 1312 8 2
+// @hydro-local vm_exec_slow_step b u64 vm.hydro 8648 0 0 1264 8 2
+// @hydro-local vm_exec_slow_step a u64 vm.hydro 8649 0 0 1272 8 2
 // @hydro-local vm_exec_slow_step a u64 vm.hydro 8654 1 4 0 8 6
 // @hydro-local vm_exec_slow_step v u64 vm.hydro 8661 1 4 0 8 6
 // @hydro-local vm_exec_slow_step sc u32 vm.hydro 8669 1 4 0 4 6
-// @hydro-local vm_exec_slow_step is_simple_catch bool vm.hydro 8670 0 0 1320 1 2
-// @hydro-local vm_exec_slow_step is_func_body bool vm.hydro 8671 0 0 1328 1 2
+// @hydro-local vm_exec_slow_step is_simple_catch bool vm.hydro 8670 0 0 1280 1 2
+// @hydro-local vm_exec_slow_step is_func_body bool vm.hydro 8671 0 0 1288 1 2
 // @hydro-local vm_exec_slow_step ne *core.JsEnv vm.hydro 8672 1 4 0 8 6
-// @hydro-local vm_exec_slow_step cfr *core.JsCallFrame vm.hydro 8676 0 0 1336 8 2
+// @hydro-local vm_exec_slow_step cfr *core.JsCallFrame vm.hydro 8676 0 0 1296 8 2
 // @hydro-local vm_exec_slow_step ce *core.JsEnv vm.hydro 8686 1 4 0 8 6
 // @hydro-local vm_exec_slow_step wv u64 vm.hydro 8691 1 4 0 8 6
 // @hydro-local vm_exec_slow_step wo *core.JsObject vm.hydro 8692 1 4 0 8 6
-// @hydro-local vm_exec_slow_step wmark u32 vm.hydro 8694 0 0 1344 4 2
-// @hydro-local vm_exec_slow_step ne *core.JsEnv vm.hydro 8696 0 0 1352 8 2
+// @hydro-local vm_exec_slow_step wmark u32 vm.hydro 8694 0 0 1304 4 2
+// @hydro-local vm_exec_slow_step ne *core.JsEnv vm.hydro 8696 0 0 1312 8 2
 // @hydro-local vm_exec_slow_step cfr *core.JsCallFrame vm.hydro 8701 1 4 0 8 6
 // @hydro-local vm_exec_slow_step nc u32 vm.hydro 8707 1 4 0 4 6
-// @hydro-local vm_exec_slow_step flg u8 vm.hydro 8708 0 0 1360 1 2
+// @hydro-local vm_exec_slow_step flg u8 vm.hydro 8708 0 0 1320 1 2
 // @hydro-local vm_exec_slow_step name *core.JsString vm.hydro 8709 1 4 0 8 6
 // @hydro-local vm_exec_slow_step nc u32 vm.hydro 8712 1 4 0 4 6
-// @hydro-local vm_exec_slow_step val u64 vm.hydro 8713 0 0 1368 8 2
+// @hydro-local vm_exec_slow_step val u64 vm.hydro 8713 0 0 1328 8 2
 // @hydro-local vm_exec_slow_step name *core.JsString vm.hydro 8714 1 4 0 8 6
 // @hydro-local vm_exec_slow_step nc u32 vm.hydro 8717 1 4 0 4 6
 // @hydro-local vm_exec_slow_step name *core.JsString vm.hydro 8718 1 4 0 8 6
-// @hydro-local vm_exec_slow_step is_st bool vm.hydro 8719 0 0 1376 1 2
+// @hydro-local vm_exec_slow_step is_st bool vm.hydro 8719 0 0 1336 1 2
 // @hydro-local vm_exec_slow_step r u64 vm.hydro 8720 1 4 0 8 6
-// @hydro-local vm_exec_slow_step nc u32 vm.hydro 8723 0 0 1384 4 2
+// @hydro-local vm_exec_slow_step nc u32 vm.hydro 8723 0 0 1344 4 2
 // @hydro-local vm_exec_slow_step st_byte u8 vm.hydro 8724 1 4 0 1 6
-// @hydro-local vm_exec_slow_step name *core.JsString vm.hydro 8725 0 0 1392 8 2
-// @hydro-local vm_exec_slow_step val u64 vm.hydro 8726 0 0 1400 8 2
+// @hydro-local vm_exec_slow_step name *core.JsString vm.hydro 8725 0 0 1352 8 2
+// @hydro-local vm_exec_slow_step val u64 vm.hydro 8726 0 0 1360 8 2
 // @hydro-local vm_exec_slow_step nc u32 vm.hydro 8733 1 4 0 4 6
-// @hydro-local vm_exec_slow_step st bool vm.hydro 8734 0 0 1408 1 2
-// @hydro-local vm_exec_slow_step name *core.JsString vm.hydro 8735 0 0 1416 8 2
-// @hydro-local vm_exec_slow_step key u64 vm.hydro 8736 0 0 1424 8 2
+// @hydro-local vm_exec_slow_step st bool vm.hydro 8734 0 0 1368 1 2
+// @hydro-local vm_exec_slow_step name *core.JsString vm.hydro 8735 0 0 1376 8 2
+// @hydro-local vm_exec_slow_step key u64 vm.hydro 8736 0 0 1384 8 2
 // @hydro-local vm_exec_slow_step cur *core.JsEnv vm.hydro 8737 1 4 0 8 6
-// @hydro-local vm_exec_slow_step handled bool vm.hydro 8738 0 0 1432 1 2
-// @hydro-local vm_exec_slow_step has_w bool vm.hydro 8741 0 0 1440 1 2
-// @hydro-local vm_exec_slow_step ok_w bool vm.hydro 8741 0 0 1448 1 2
-// @hydro-local vm_exec_slow_step del_w bool vm.hydro 8748 0 0 1456 1 2
-// @hydro-local vm_exec_slow_step ok_dw bool vm.hydro 8748 0 0 1464 1 2
-// @hydro-local vm_exec_slow_step didx i32 vm.hydro 8754 0 0 1472 4 2
+// @hydro-local vm_exec_slow_step handled bool vm.hydro 8738 0 0 1392 1 2
+// @hydro-local vm_exec_slow_step has_w bool vm.hydro 8741 0 0 1400 1 2
+// @hydro-local vm_exec_slow_step ok_w bool vm.hydro 8741 0 0 1408 1 2
+// @hydro-local vm_exec_slow_step del_w bool vm.hydro 8748 0 0 1416 1 2
+// @hydro-local vm_exec_slow_step ok_dw bool vm.hydro 8748 0 0 1424 1 2
+// @hydro-local vm_exec_slow_step didx i32 vm.hydro 8754 0 0 1432 4 2
 // @hydro-local vm_exec_slow_step del bool vm.hydro 8770 1 4 0 1 6
-// @hydro-local vm_exec_slow_step ok bool vm.hydro 8770 0 0 1480 1 2
+// @hydro-local vm_exec_slow_step ok bool vm.hydro 8770 0 0 1440 1 2
 // @hydro-local vm_exec_slow_step idx u32 vm.hydro 8777 1 4 0 4 6
 // @hydro-local vm_exec_slow_step start_i u32 vm.hydro 8784 1 4 0 4 6
-// @hydro-local vm_exec_slow_step cnt u32 vm.hydro 8785 0 0 1488 4 2
-// @hydro-local vm_exec_slow_step rarr *core.JsObject vm.hydro 8787 0 0 1496 8 2
-// @hydro-local vm_exec_slow_step base u64 vm.hydro 8789 0 0 1504 8 2
+// @hydro-local vm_exec_slow_step cnt u32 vm.hydro 8785 0 0 1448 4 2
+// @hydro-local vm_exec_slow_step rarr *core.JsObject vm.hydro 8787 0 0 1456 8 2
+// @hydro-local vm_exec_slow_step base u64 vm.hydro 8789 0 0 1464 8 2
 // @hydro-local vm_exec_slow_step i u64 vm.hydro 8790 1 4 0 8 4
 // @hydro-local vm_exec_slow_step o *core.JsObject vm.hydro 8799 1 4 0 8 6
 // @hydro-local vm_exec_slow_step ilen u32 vm.hydro 8802 1 4 0 4 6
 // @hydro-local vm_exec_slow_step a *core.JsObject vm.hydro 8803 1 4 0 8 6
 // @hydro-local vm_exec_slow_step v u64 vm.hydro 8806 1 4 0 8 6
-// @hydro-local vm_exec_slow_step av u64 vm.hydro 8807 0 0 1512 8 2
-// @hydro-local vm_exec_slow_step arr *core.JsObject vm.hydro 8809 0 0 1520 8 2
-// @hydro-local vm_exec_slow_step amark u32 vm.hydro 8810 0 0 1528 4 2
-// @hydro-local vm_exec_slow_step ik u64 vm.hydro 8812 0 0 1536 8 2
+// @hydro-local vm_exec_slow_step av u64 vm.hydro 8807 0 0 1472 8 2
+// @hydro-local vm_exec_slow_step arr *core.JsObject vm.hydro 8809 0 0 1480 8 2
+// @hydro-local vm_exec_slow_step amark u32 vm.hydro 8810 0 0 1488 4 2
+// @hydro-local vm_exec_slow_step ik u64 vm.hydro 8812 0 0 1496 8 2
 // @hydro-local vm_exec_slow_step arr *core.JsObject vm.hydro 8817 1 4 0 8 6
-// @hydro-local vm_exec_slow_step kc u32 vm.hydro 8820 0 0 1544 4 2
-// @hydro-local vm_exec_slow_step ic_idx u16 vm.hydro 8821 0 0 1552 2 2
+// @hydro-local vm_exec_slow_step kc u32 vm.hydro 8820 0 0 1504 4 2
+// @hydro-local vm_exec_slow_step ic_idx u16 vm.hydro 8821 0 0 1512 2 2
 // @hydro-local vm_exec_slow_step val u64 vm.hydro 8822 1 4 0 8 6
-// @hydro-local vm_exec_slow_step obj_v u64 vm.hydro 8823 0 0 1560 8 2
-// @hydro-local vm_exec_slow_step key_v u64 vm.hydro 8824 0 0 1568 8 2
-// @hydro-local vm_exec_slow_step dmark u32 vm.hydro 8825 0 0 1576 4 2
-// @hydro-local vm_exec_slow_step o *core.JsObject vm.hydro 8832 0 0 1584 8 2
-// @hydro-local vm_exec_slow_step key u64 vm.hydro 8833 0 0 1592 8 2
-// @hydro-local vm_exec_slow_step pk u64 vm.hydro 8837 0 0 1600 8 2
+// @hydro-local vm_exec_slow_step obj_v u64 vm.hydro 8823 0 0 1520 8 2
+// @hydro-local vm_exec_slow_step key_v u64 vm.hydro 8824 0 0 1528 8 2
+// @hydro-local vm_exec_slow_step dmark u32 vm.hydro 8825 0 0 1536 4 2
+// @hydro-local vm_exec_slow_step o *core.JsObject vm.hydro 8832 0 0 1544 8 2
+// @hydro-local vm_exec_slow_step key u64 vm.hydro 8833 0 0 1552 8 2
+// @hydro-local vm_exec_slow_step pk u64 vm.hydro 8837 0 0 1560 8 2
 // @hydro-local vm_exec_slow_step ok bool vm.hydro 8838 1 4 0 1 6
-// @hydro-local vm_exec_slow_step no_exc bool vm.hydro 8838 0 0 1608 1 2
+// @hydro-local vm_exec_slow_step no_exc bool vm.hydro 8838 0 0 1568 1 2
 // @hydro-local vm_exec_slow_step pv u64 vm.hydro 8848 1 4 0 8 6
-// @hydro-local vm_exec_slow_step o *core.JsObject vm.hydro 8849 0 0 1616 8 2
-// @hydro-local vm_exec_slow_step _s1 bool vm.hydro 8851 0 0 1624 1 2
-// @hydro-local vm_exec_slow_step _s2 bool vm.hydro 8851 0 0 1632 1 2
-// @hydro-local vm_exec_slow_step _s1 bool vm.hydro 8853 0 0 1640 1 2
-// @hydro-local vm_exec_slow_step _s2 bool vm.hydro 8853 0 0 1648 1 2
+// @hydro-local vm_exec_slow_step o *core.JsObject vm.hydro 8849 0 0 1576 8 2
+// @hydro-local vm_exec_slow_step _s1 bool vm.hydro 8851 0 0 1584 1 2
+// @hydro-local vm_exec_slow_step _s2 bool vm.hydro 8851 0 0 1592 1 2
+// @hydro-local vm_exec_slow_step _s1 bool vm.hydro 8853 0 0 1600 1 2
+// @hydro-local vm_exec_slow_step _s2 bool vm.hydro 8853 0 0 1608 1 2
 // @hydro-local vm_exec_slow_step v u64 vm.hydro 8856 1 4 0 8 6
 // @hydro-local vm_exec_slow_step s *core.JsString vm.hydro 8857 1 4 0 8 6
 // @hydro-local vm_exec_slow_step key u64 vm.hydro 8860 1 4 0 8 6
-// @hydro-local vm_exec_slow_step st bool vm.hydro 8861 0 0 1656 1 2
-// @hydro-local vm_exec_slow_step kc u32 vm.hydro 8863 0 0 1664 4 2
-// @hydro-local vm_exec_slow_step base u64 vm.hydro 8870 0 0 1672 8 2
+// @hydro-local vm_exec_slow_step st bool vm.hydro 8861 0 0 1616 1 2
+// @hydro-local vm_exec_slow_step kc u32 vm.hydro 8863 0 0 1624 4 2
+// @hydro-local vm_exec_slow_step base u64 vm.hydro 8870 0 0 1632 8 2
 // @hydro-local vm_exec_slow_step del bool vm.hydro 8876 1 4 0 1 6
-// @hydro-local vm_exec_slow_step ok bool vm.hydro 8876 0 0 1680 1 2
+// @hydro-local vm_exec_slow_step ok bool vm.hydro 8876 0 0 1640 1 2
 // @hydro-local vm_exec_slow_step pc u32 vm.hydro 8882 1 4 0 4 6
-// @hydro-local vm_exec_slow_step cproto *core.JsProto vm.hydro 8883 0 0 1688 8 2
+// @hydro-local vm_exec_slow_step cproto *core.JsProto vm.hydro 8883 0 0 1648 8 2
 // @hydro-local vm_exec_slow_step clo *core.JsObject vm.hydro 8884 1 4 0 8 6
-// @hydro-local vm_exec_slow_step ic *core.JsObject vm.hydro 8900 0 0 1696 8 2
-// @hydro-local vm_exec_slow_step cfd *core.JsFuncData vm.hydro 8907 0 0 1704 8 2
-// @hydro-local vm_exec_slow_step nmark u32 vm.hydro 8918 0 0 1712 4 2
-// @hydro-local vm_exec_slow_step nfe_env *core.JsEnv vm.hydro 8920 0 0 1720 8 2
-// @hydro-local vm_exec_slow_step has_super bool vm.hydro 8941 0 0 1728 1 2
-// @hydro-local vm_exec_slow_step ctor_v u64 vm.hydro 8942 0 0 1736 8 2
+// @hydro-local vm_exec_slow_step ic *core.JsObject vm.hydro 8900 0 0 1656 8 2
+// @hydro-local vm_exec_slow_step cfd *core.JsFuncData vm.hydro 8907 0 0 1664 8 2
+// @hydro-local vm_exec_slow_step nmark u32 vm.hydro 8918 0 0 1672 4 2
+// @hydro-local vm_exec_slow_step nfe_env *core.JsEnv vm.hydro 8920 0 0 1680 8 2
+// @hydro-local vm_exec_slow_step has_super bool vm.hydro 8941 0 0 1688 1 2
+// @hydro-local vm_exec_slow_step ctor_v u64 vm.hydro 8942 0 0 1696 8 2
 // @hydro-local vm_exec_slow_step ctor_o *core.JsObject vm.hydro 8943 1 4 0 8 6
-// @hydro-local vm_exec_slow_step cmark u32 vm.hydro 8944 0 0 1744 4 2
-// @hydro-local vm_exec_slow_step proto_v u64 vm.hydro 8946 0 0 1752 8 2
-// @hydro-local vm_exec_slow_step proto_o *core.JsObject vm.hydro 8951 0 0 1760 8 2
-// @hydro-local vm_exec_slow_step sup_v u64 vm.hydro 8953 0 0 1768 8 2
-// @hydro-local vm_exec_slow_step _s1 bool vm.hydro 8956 0 0 1776 1 2
-// @hydro-local vm_exec_slow_step _s2 bool vm.hydro 8956 0 0 1784 1 2
-// @hydro-local vm_exec_slow_step sup_o *core.JsObject vm.hydro 8958 0 0 1792 8 2
-// @hydro-local vm_exec_slow_step _c1 bool vm.hydro 8959 0 0 1800 1 2
-// @hydro-local vm_exec_slow_step _c2 bool vm.hydro 8959 0 0 1808 1 2
-// @hydro-local vm_exec_slow_step sp u64 vm.hydro 8960 0 0 1816 8 2
-// @hydro-local vm_exec_slow_step _p1 bool vm.hydro 8963 0 0 1824 1 2
-// @hydro-local vm_exec_slow_step _p2 bool vm.hydro 8963 0 0 1832 1 2
-// @hydro-local vm_exec_slow_step _p1 bool vm.hydro 8965 0 0 1840 1 2
-// @hydro-local vm_exec_slow_step _p2 bool vm.hydro 8965 0 0 1848 1 2
-// @hydro-local vm_exec_slow_step _dp1 bool vm.hydro 8980 0 0 1856 1 2
-// @hydro-local vm_exec_slow_step _dp2 bool vm.hydro 8980 0 0 1864 1 2
+// @hydro-local vm_exec_slow_step cmark u32 vm.hydro 8944 0 0 1704 4 2
+// @hydro-local vm_exec_slow_step proto_v u64 vm.hydro 8946 0 0 1712 8 2
+// @hydro-local vm_exec_slow_step proto_o *core.JsObject vm.hydro 8951 0 0 1720 8 2
+// @hydro-local vm_exec_slow_step sup_v u64 vm.hydro 8953 0 0 1728 8 2
+// @hydro-local vm_exec_slow_step _s1 bool vm.hydro 8956 0 0 1736 1 2
+// @hydro-local vm_exec_slow_step _s2 bool vm.hydro 8956 0 0 1744 1 2
+// @hydro-local vm_exec_slow_step sup_o *core.JsObject vm.hydro 8958 0 0 1752 8 2
+// @hydro-local vm_exec_slow_step _c1 bool vm.hydro 8959 0 0 1760 1 2
+// @hydro-local vm_exec_slow_step _c2 bool vm.hydro 8959 0 0 1768 1 2
+// @hydro-local vm_exec_slow_step sp u64 vm.hydro 8960 0 0 1776 8 2
+// @hydro-local vm_exec_slow_step _p1 bool vm.hydro 8963 0 0 1784 1 2
+// @hydro-local vm_exec_slow_step _p2 bool vm.hydro 8963 0 0 1792 1 2
+// @hydro-local vm_exec_slow_step _p1 bool vm.hydro 8965 0 0 1800 1 2
+// @hydro-local vm_exec_slow_step _p2 bool vm.hydro 8965 0 0 1808 1 2
+// @hydro-local vm_exec_slow_step _dp1 bool vm.hydro 8980 0 0 1816 1 2
+// @hydro-local vm_exec_slow_step _dp2 bool vm.hydro 8980 0 0 1824 1 2
 // @hydro-local vm_exec_slow_step home_obj *core.JsObject vm.hydro 8996 1 4 0 8 6
-// @hydro-local vm_exec_slow_step sup_base *core.JsObject vm.hydro 9000 0 0 1872 8 2
+// @hydro-local vm_exec_slow_step sup_base *core.JsObject vm.hydro 9000 0 0 1832 8 2
 // @hydro-local vm_exec_slow_step key u64 vm.hydro 9011 1 4 0 8 6
-// @hydro-local vm_exec_slow_step sb_v u64 vm.hydro 9012 0 0 1880 8 2
-// @hydro-local vm_exec_slow_step smark u32 vm.hydro 9017 0 0 1888 4 2
+// @hydro-local vm_exec_slow_step sb_v u64 vm.hydro 9012 0 0 1840 8 2
+// @hydro-local vm_exec_slow_step smark u32 vm.hydro 9017 0 0 1848 4 2
 // @hydro-local vm_exec_slow_step r u64 vm.hydro 9032 1 4 0 8 6
-// @hydro-local vm_exec_slow_step st bool vm.hydro 9038 0 0 1896 1 2
-// @hydro-local vm_exec_slow_step val u64 vm.hydro 9039 0 0 1904 8 2
+// @hydro-local vm_exec_slow_step st bool vm.hydro 9038 0 0 1856 1 2
+// @hydro-local vm_exec_slow_step val u64 vm.hydro 9039 0 0 1864 8 2
 // @hydro-local vm_exec_slow_step key u64 vm.hydro 9040 1 4 0 8 6
-// @hydro-local vm_exec_slow_step sb_v u64 vm.hydro 9041 0 0 1912 8 2
-// @hydro-local vm_exec_slow_step smark u32 vm.hydro 9046 0 0 1920 4 2
+// @hydro-local vm_exec_slow_step sb_v u64 vm.hydro 9041 0 0 1872 8 2
+// @hydro-local vm_exec_slow_step smark u32 vm.hydro 9046 0 0 1880 4 2
 // @hydro-local vm_exec_slow_step ok_s bool vm.hydro 9062 1 4 0 1 6
 // @hydro-local vm_exec_slow_step argc u32 vm.hydro 9070 1 4 0 4 6
-// @hydro-local vm_exec_slow_step base u32 vm.hydro 9071 0 0 1928 4 2
-// @hydro-local vm_exec_slow_step sc_ctor *core.JsObject vm.hydro 9072 0 0 1936 8 2
-// @hydro-local vm_exec_slow_step sc_nt u64 vm.hydro 9072 0 0 1944 8 2
-// @hydro-local vm_exec_slow_step sup_ctor *core.JsObject vm.hydro 9077 0 0 1952 8 2
-// @hydro-local vm_exec_slow_step nt u64 vm.hydro 9082 0 0 1960 8 2
-// @hydro-local vm_exec_slow_step sup_v u64 vm.hydro 9084 0 0 1968 8 2
-// @hydro-local vm_exec_slow_step fast_ok bool vm.hydro 9085 0 0 1976 1 2
-// @hydro-local vm_exec_slow_step sfd *core.JsFuncData vm.hydro 9087 0 0 1984 8 2
-// @hydro-local vm_exec_slow_step p_bases u64 vm.hydro 9093 0 0 1992 8 2
-// @hydro-local vm_exec_slow_step p_af u64 vm.hydro 9094 0 0 2000 8 2
-// @hydro-local vm_exec_slow_step abuf *u64 vm.hydro 9099 0 0 2008 8 2
+// @hydro-local vm_exec_slow_step base u32 vm.hydro 9071 0 0 1888 4 2
+// @hydro-local vm_exec_slow_step sc_ctor *core.JsObject vm.hydro 9072 0 0 1896 8 2
+// @hydro-local vm_exec_slow_step sc_nt u64 vm.hydro 9072 0 0 1904 8 2
+// @hydro-local vm_exec_slow_step sup_ctor *core.JsObject vm.hydro 9077 0 0 1912 8 2
+// @hydro-local vm_exec_slow_step nt u64 vm.hydro 9082 0 0 1920 8 2
+// @hydro-local vm_exec_slow_step sup_v u64 vm.hydro 9084 0 0 1928 8 2
+// @hydro-local vm_exec_slow_step fast_ok bool vm.hydro 9085 0 0 1936 1 2
+// @hydro-local vm_exec_slow_step sfd *core.JsFuncData vm.hydro 9087 0 0 1944 8 2
+// @hydro-local vm_exec_slow_step p_bases u64 vm.hydro 9093 0 0 1952 8 2
+// @hydro-local vm_exec_slow_step p_af u64 vm.hydro 9094 0 0 1960 8 2
+// @hydro-local vm_exec_slow_step abuf *u64 vm.hydro 9099 0 0 1968 8 2
 // @hydro-local vm_exec_slow_step res u64 vm.hydro 9108 1 4 0 8 6
 // @hydro-local vm_exec_slow_step v u64 vm.hydro 9126 1 4 0 8 6
 // @hydro-local vm_exec_slow_step fb u64 vm.hydro 9131 1 4 0 8 6
 // @hydro-local vm_exec_slow_step fb u64 vm.hydro 9140 1 4 0 8 6
-// @hydro-local vm_exec_slow_step ok bool vm.hydro 9140 0 0 2016 1 2
+// @hydro-local vm_exec_slow_step ok bool vm.hydro 9140 0 0 1976 1 2
 // @hydro-local vm_exec_slow_step v u64 vm.hydro 9143 1 4 0 8 6
-// @hydro-local vm_exec_slow_step iv i32 vm.hydro 9148 0 0 2024 4 2
+// @hydro-local vm_exec_slow_step iv i32 vm.hydro 9148 1 4 0 4 6
 // @hydro-local vm_exec_slow_step raw u64 vm.hydro 9159 1 4 0 8 6
 // @hydro-local vm_exec_slow_step v u64 vm.hydro 9163 1 4 0 8 6
 // @hydro-local vm_exec_slow_step raw u64 vm.hydro 9167 1 4 0 8 6
-// @hydro-local vm_exec_slow_step iv i32 vm.hydro 9169 0 0 2032 4 2
-// @hydro-local vm_exec_slow_step fb u64 vm.hydro 9175 0 0 2040 8 2
+// @hydro-local vm_exec_slow_step iv i32 vm.hydro 9169 0 0 1984 4 2
+// @hydro-local vm_exec_slow_step fb u64 vm.hydro 9175 0 0 1992 8 2
 // @hydro-local vm_exec_slow_step v u64 vm.hydro 9181 1 4 0 8 6
 // @hydro-local vm_exec_slow_step fb u64 vm.hydro 9188 1 4 0 8 6
 // @hydro-local vm_exec_slow_step b u64 vm.hydro 9195 1 4 0 8 6
-// @hydro-local vm_exec_slow_step a u64 vm.hydro 9195 0 0 2048 8 2
+// @hydro-local vm_exec_slow_step a u64 vm.hydro 9195 0 0 2000 8 2
 // @hydro-local vm_exec_slow_step eq bool vm.hydro 9196 1 4 0 1 6
-// @hydro-local vm_exec_slow_step ok bool vm.hydro 9196 0 0 2056 1 2
+// @hydro-local vm_exec_slow_step ok bool vm.hydro 9196 0 0 2008 1 2
 // @hydro-local vm_exec_slow_step r_v u64 vm.hydro 9202 1 4 0 8 6
-// @hydro-local vm_exec_slow_step l_v u64 vm.hydro 9202 0 0 2064 8 2
-// @hydro-local vm_exec_slow_step imark u32 vm.hydro 9207 0 0 2072 4 2
-// @hydro-local vm_exec_slow_step key u64 vm.hydro 9210 0 0 2080 8 2
+// @hydro-local vm_exec_slow_step l_v u64 vm.hydro 9202 0 0 2016 8 2
+// @hydro-local vm_exec_slow_step imark u32 vm.hydro 9207 0 0 2024 4 2
+// @hydro-local vm_exec_slow_step key u64 vm.hydro 9210 0 0 2032 8 2
 // @hydro-local vm_exec_slow_step has bool vm.hydro 9213 1 4 0 1 6
-// @hydro-local vm_exec_slow_step ok bool vm.hydro 9213 0 0 2088 1 2
+// @hydro-local vm_exec_slow_step ok bool vm.hydro 9213 0 0 2040 1 2
 // @hydro-local vm_exec_slow_step r_v u64 vm.hydro 9219 1 4 0 8 6
-// @hydro-local vm_exec_slow_step l_v u64 vm.hydro 9219 0 0 2096 8 2
+// @hydro-local vm_exec_slow_step l_v u64 vm.hydro 9219 0 0 2048 8 2
 // @hydro-local vm_exec_slow_step is_inst bool vm.hydro 9220 1 4 0 1 6
-// @hydro-local vm_exec_slow_step ok bool vm.hydro 9220 0 0 2104 1 2
-// @hydro-local vm_exec_slow_step rel i32 vm.hydro 9225 0 0 2112 4 2
+// @hydro-local vm_exec_slow_step ok bool vm.hydro 9220 0 0 2056 1 2
+// @hydro-local vm_exec_slow_step rel i32 vm.hydro 9225 0 0 2064 4 2
 // @hydro-local vm_exec_slow_step v u64 vm.hydro 9226 1 4 0 8 6
-// @hydro-local vm_exec_slow_step rel i32 vm.hydro 9229 0 0 2120 4 2
+// @hydro-local vm_exec_slow_step rel i32 vm.hydro 9229 0 0 2072 4 2
 // @hydro-local vm_exec_slow_step v u64 vm.hydro 9230 1 4 0 8 6
-// @hydro-local vm_exec_slow_step argc u32 vm.hydro 9235 0 0 2128 4 2
-// @hydro-local vm_exec_slow_step base u32 vm.hydro 9236 0 0 2136 4 2
+// @hydro-local vm_exec_slow_step argc u32 vm.hydro 9235 0 0 2080 4 2
+// @hydro-local vm_exec_slow_step base u32 vm.hydro 9236 0 0 2088 4 2
 // @hydro-local vm_exec_slow_step callee u64 vm.hydro 9237 1 4 0 8 6
-// @hydro-local vm_exec_slow_step fast_new bool vm.hydro 9238 0 0 2144 1 2
-// @hydro-local vm_exec_slow_step cfd *core.JsFuncData vm.hydro 9240 0 0 2152 8 2
-// @hydro-local vm_exec_slow_step p_bases u64 vm.hydro 9246 0 0 2160 8 2
-// @hydro-local vm_exec_slow_step p_af u64 vm.hydro 9247 0 0 2168 8 2
-// @hydro-local vm_exec_slow_step abuf *u64 vm.hydro 9252 0 0 2176 8 2
+// @hydro-local vm_exec_slow_step fast_new bool vm.hydro 9238 0 0 2096 1 2
+// @hydro-local vm_exec_slow_step cfd *core.JsFuncData vm.hydro 9240 0 0 2104 8 2
+// @hydro-local vm_exec_slow_step p_bases u64 vm.hydro 9246 0 0 2112 8 2
+// @hydro-local vm_exec_slow_step p_af u64 vm.hydro 9247 0 0 2120 8 2
+// @hydro-local vm_exec_slow_step abuf *u64 vm.hydro 9252 0 0 2128 8 2
 // @hydro-local vm_exec_slow_step r u64 vm.hydro 9261 1 4 0 8 6
 // @hydro-local vm_exec_slow_step c *core.CompletionRec vm.hydro 9271 1 4 0 8 6
-// @hydro-local vm_exec_slow_step off i32 vm.hydro 9278 0 0 2184 4 2
+// @hydro-local vm_exec_slow_step off i32 vm.hydro 9278 1 4 0 4 6
 // @hydro-local vm_exec_slow_step dest u32 vm.hydro 9280 1 4 0 4 6
-// @hydro-local vm_exec_slow_step target_env_depth u32 vm.hydro 9281 0 0 2192 4 2
+// @hydro-local vm_exec_slow_step target_env_depth u32 vm.hydro 9281 0 0 2136 4 2
 // @hydro-local vm_exec_slow_step cp *core.CompletionRec vm.hydro 9290 1 4 0 8 6
-// @hydro-local vm_exec_slow_step c_kind u32 vm.hydro 9291 0 0 2200 4 2
-// @hydro-local vm_exec_slow_step c_tag u32 vm.hydro 9292 0 0 2208 4 2
-// @hydro-local vm_exec_slow_step c_target u32 vm.hydro 9293 0 0 2216 4 2
+// @hydro-local vm_exec_slow_step c_kind u32 vm.hydro 9291 0 0 2144 4 2
+// @hydro-local vm_exec_slow_step c_tag u32 vm.hydro 9292 0 0 2152 4 2
+// @hydro-local vm_exec_slow_step c_target u32 vm.hydro 9293 0 0 2160 4 2
 // @hydro-local vm_exec_slow_step c_val u64 vm.hydro 9294 1 4 0 8 6
-// @hydro-local vm_exec_slow_step fr_flags u32 vm.hydro 9299 0 0 2224 4 2
-// @hydro-local vm_exec_slow_step fr_this u64 vm.hydro 9300 0 0 2232 8 2
-// @hydro-local vm_exec_slow_step fr_proto_flags u32 vm.hydro 9301 0 0 2240 4 2
-// @hydro-local vm_exec_slow_step fr_env *core.JsEnv vm.hydro 9302 0 0 2248 8 2
+// @hydro-local vm_exec_slow_step fr_flags u32 vm.hydro 9299 0 0 2168 4 2
+// @hydro-local vm_exec_slow_step fr_this u64 vm.hydro 9300 0 0 2176 8 2
+// @hydro-local vm_exec_slow_step fr_proto_flags u32 vm.hydro 9301 0 0 2184 4 2
+// @hydro-local vm_exec_slow_step fr_env *core.JsEnv vm.hydro 9302 0 0 2192 8 2
 // @hydro-local vm_exec_slow_step target_env_depth u32 vm.hydro 9339 1 4 0 4 6
-// @hydro-local vm_exec_slow_step kv u64 vm.hydro 9357 0 0 2256 8 2
+// @hydro-local vm_exec_slow_step kv u64 vm.hydro 9357 0 0 2200 8 2
 // @hydro-local vm_exec_slow_step st u32 vm.hydro 9357 1 4 0 4 6
-// @hydro-local vm_exec_slow_step itbl u64 vm.hydro 9368 0 0 2264 8 2
-// @hydro-local vm_exec_slow_step imark u32 vm.hydro 9369 0 0 2272 4 2
+// @hydro-local vm_exec_slow_step itbl u64 vm.hydro 9368 0 0 2208 8 2
+// @hydro-local vm_exec_slow_step imark u32 vm.hydro 9369 0 0 2216 4 2
 // @hydro-local vm_exec_slow_step ifn u64 vm.hydro 9371 1 4 0 8 6
-// @hydro-local vm_exec_slow_step it u64 vm.hydro 9377 0 0 2280 8 2
-// @hydro-local vm_exec_slow_step nfn u64 vm.hydro 9385 0 0 2288 8 2
+// @hydro-local vm_exec_slow_step it u64 vm.hydro 9377 0 0 2224 8 2
+// @hydro-local vm_exec_slow_step nfn u64 vm.hydro 9385 0 0 2232 8 2
 // @hydro-local vm_exec_slow_step rec *core.JsObject vm.hydro 9390 1 4 0 8 6
 // @hydro-local vm_exec_slow_step itbl u64 vm.hydro 9406 1 4 0 8 6
 // @hydro-local vm_exec_slow_step ait u64 vm.hydro 9407 1 4 0 8 6
 // @hydro-local vm_exec_slow_step it u64 vm.hydro 9410 1 4 0 8 6
-// @hydro-local vm_exec_slow_step nfn u64 vm.hydro 9411 0 0 2296 8 2
+// @hydro-local vm_exec_slow_step nfn u64 vm.hydro 9411 0 0 2240 8 2
 // @hydro-local vm_exec_slow_step step u64 vm.hydro 9413 1 4 0 8 6
 // @hydro-local vm_exec_slow_step step u64 vm.hydro 9417 1 4 0 8 6
-// @hydro-local vm_exec_slow_step slots *u64 vm.hydro 9422 0 0 2304 8 2
-// @hydro-local vm_exec_slow_step smark u32 vm.hydro 9431 0 0 2312 4 2
-// @hydro-local vm_exec_slow_step done u64 vm.hydro 9433 0 0 2320 8 2
+// @hydro-local vm_exec_slow_step slots *u64 vm.hydro 9422 0 0 2248 8 2
+// @hydro-local vm_exec_slow_step smark u32 vm.hydro 9431 0 0 2256 4 2
+// @hydro-local vm_exec_slow_step done u64 vm.hydro 9433 0 0 2264 8 2
 // @hydro-local vm_exec_slow_step val u64 vm.hydro 9442 1 4 0 8 6
-// @hydro-local vm_exec_slow_step ac_v u64 vm.hydro 9457 0 0 2328 8 2
+// @hydro-local vm_exec_slow_step ac_v u64 vm.hydro 9457 0 0 2272 8 2
 // @hydro-local vm_exec_slow_step ac_t u32 vm.hydro 9457 1 4 0 4 6
 // @hydro-local vm_exec_slow_step yv u64 vm.hydro 9464 1 4 0 8 6
-// @hydro-local vm_exec_slow_step ys_v u64 vm.hydro 9467 0 0 2336 8 2
+// @hydro-local vm_exec_slow_step ys_v u64 vm.hydro 9467 0 0 2280 8 2
 // @hydro-local vm_exec_slow_step ys_t u32 vm.hydro 9467 1 4 0 4 6
 // @hydro-local vm_exec_slow_step av u64 vm.hydro 9474 1 4 0 8 6
 // @hydro-local vm_exec_slow_step sc u32 vm.hydro 9477 1 4 0 4 6
 // @hydro-local vm_exec_slow_step spec u64 vm.hydro 9478 1 4 0 8 6
 // @hydro-local vm_exec_slow_step ns u64 vm.hydro 9479 1 4 0 8 6
 // @hydro-local vm_exec_slow_step di_v u64 vm.hydro 9486 1 4 0 8 6
-// @hydro-local vm_exec_slow_step di_ok bool vm.hydro 9486 0 0 2344 1 2
+// @hydro-local vm_exec_slow_step di_ok bool vm.hydro 9486 0 0 2288 1 2
 // @hydro-local vm_exec_slow_step nc u32 vm.hydro 9493 1 4 0 4 6
-// @hydro-local vm_exec_slow_step _ u32 vm.hydro 9494 0 0 2352 4 2
+// @hydro-local vm_exec_slow_step _ u32 vm.hydro 9494 0 0 2296 4 2
 // @hydro-local vm_exec_slow_step kv u64 vm.hydro 9498 1 4 0 8 6
 // @hydro-local vm_exec_slow_step key u64 vm.hydro 9502 1 4 0 8 6
 // @hydro-local vm_exec_slow_step nc u32 vm.hydro 9506 1 4 0 4 6
 // @hydro-local vm_exec_slow_step name *core.JsString vm.hydro 9507 1 4 0 8 6
 // @hydro-local vm_exec_slow_step rref u64 vm.hydro 9508 1 4 0 8 6
-// @hydro-local vm_exec_slow_step rok bool vm.hydro 9508 0 0 2360 1 2
+// @hydro-local vm_exec_slow_step rok bool vm.hydro 9508 0 0 2304 1 2
 // @hydro-local vm_exec_slow_step nc u32 vm.hydro 9515 1 4 0 4 6
 // @hydro-local vm_exec_slow_step name *core.JsString vm.hydro 9516 1 4 0 8 6
-// @hydro-local vm_exec_slow_step is_st bool vm.hydro 9517 0 0 2368 1 2
+// @hydro-local vm_exec_slow_step is_st bool vm.hydro 9517 0 0 2312 1 2
 // @hydro-local vm_exec_slow_step rref u64 vm.hydro 9518 1 4 0 8 6
-// @hydro-local vm_exec_slow_step rval u64 vm.hydro 9518 0 0 2376 8 2
-// @hydro-local vm_exec_slow_step tval u64 vm.hydro 9522 0 0 2384 8 2
-// @hydro-local vm_exec_slow_step eval_strict u32 vm.hydro 9530 0 0 2392 4 2
-// @hydro-local vm_exec_slow_step sarr *core.JsObject vm.hydro 9531 0 0 2400 8 2
-// @hydro-local vm_exec_slow_step callee u64 vm.hydro 9532 0 0 2408 8 2
-// @hydro-local vm_exec_slow_step tval u64 vm.hydro 9533 0 0 2416 8 2
-// @hydro-local vm_exec_slow_step cmark u32 vm.hydro 9534 0 0 2424 4 2
-// @hydro-local vm_exec_slow_step is_de bool vm.hydro 9538 0 0 2432 1 2
+// @hydro-local vm_exec_slow_step rval u64 vm.hydro 9518 0 0 2320 8 2
+// @hydro-local vm_exec_slow_step tval u64 vm.hydro 9522 0 0 2328 8 2
+// @hydro-local vm_exec_slow_step eval_strict u32 vm.hydro 9530 0 0 2336 4 2
+// @hydro-local vm_exec_slow_step sarr *core.JsObject vm.hydro 9531 0 0 2344 8 2
+// @hydro-local vm_exec_slow_step callee u64 vm.hydro 9532 0 0 2352 8 2
+// @hydro-local vm_exec_slow_step tval u64 vm.hydro 9533 0 0 2360 8 2
+// @hydro-local vm_exec_slow_step cmark u32 vm.hydro 9534 0 0 2368 4 2
+// @hydro-local vm_exec_slow_step is_de bool vm.hydro 9538 0 0 2376 1 2
 // @hydro-local vm_exec_slow_step efd *core.JsFuncData vm.hydro 9540 1 4 0 8 6
-// @hydro-local vm_exec_slow_step argc u32 vm.hydro 9545 0 0 2440 4 2
-// @hydro-local vm_exec_slow_step r u64 vm.hydro 9546 0 0 2448 8 2
+// @hydro-local vm_exec_slow_step argc u32 vm.hydro 9545 0 0 2384 4 2
+// @hydro-local vm_exec_slow_step r u64 vm.hydro 9546 0 0 2392 8 2
 // @hydro-local vm_exec_slow_step k0 u64 vm.hydro 9551 1 4 0 8 6
 // @hydro-local vm_exec_slow_step a0 u64 vm.hydro 9552 1 4 0 8 6
 // @hydro-local vm_exec_slow_step u8b *u8 vm.hydro 9559 1 4 0 8 6
-// @hydro-local vm_exec_slow_step ulen u64 vm.hydro 9559 0 0 2456 8 2
-// @hydro-local vm_exec_slow_step edesc core.EvalDesc vm.hydro 9563 0 0 2776 56 2
+// @hydro-local vm_exec_slow_step ulen u64 vm.hydro 9559 0 0 2400 8 2
+// @hydro-local vm_exec_slow_step edesc core.EvalDesc vm.hydro 9563 0 0 2720 56 2
 // @hydro-local vm_exec_slow_step cfr *core.JsCallFrame vm.hydro 9575 1 4 0 8 6
-// @hydro-local vm_exec_slow_step abuf *u64 vm.hydro 9584 0 0 2464 8 2
+// @hydro-local vm_exec_slow_step abuf *u64 vm.hydro 9584 0 0 2408 8 2
 // @hydro-local vm_exec_slow_step i u64 vm.hydro 9588 1 4 0 8 4
-// @hydro-local vm_exec_slow_step ik u64 vm.hydro 9589 0 0 2472 8 2
-// @hydro-local vm_exec_slow_step av u64 vm.hydro 9590 0 0 2480 8 2
+// @hydro-local vm_exec_slow_step ik u64 vm.hydro 9589 0 0 2416 8 2
+// @hydro-local vm_exec_slow_step av u64 vm.hydro 9590 0 0 2424 8 2
 // @hydro-local vm_exec_slow_step nc u32 vm.hydro 9607 1 4 0 4 6
 // @hydro-local vm_exec_slow_step name *core.JsString vm.hydro 9608 1 4 0 8 6
-// @hydro-local vm_exec_slow_step is_st bool vm.hydro 9609 0 0 2488 1 2
-// @hydro-local vm_exec_slow_step rref u64 vm.hydro 9610 0 0 2496 8 2
+// @hydro-local vm_exec_slow_step is_st bool vm.hydro 9609 0 0 2432 1 2
+// @hydro-local vm_exec_slow_step rref u64 vm.hydro 9610 0 0 2440 8 2
 // @hydro-local vm_exec_slow_step rval u64 vm.hydro 9610 1 4 0 8 6
 // @hydro-local vm_exec_slow_step nc u32 vm.hydro 9618 1 4 0 4 6
-// @hydro-local vm_exec_slow_step st bool vm.hydro 9619 0 0 2504 1 2
-// @hydro-local vm_exec_slow_step name *core.JsString vm.hydro 9620 0 0 2512 8 2
+// @hydro-local vm_exec_slow_step st bool vm.hydro 9619 0 0 2448 1 2
+// @hydro-local vm_exec_slow_step name *core.JsString vm.hydro 9620 0 0 2456 8 2
 // @hydro-local vm_exec_slow_step val u64 vm.hydro 9621 1 4 0 8 6
-// @hydro-local vm_exec_slow_step wref u64 vm.hydro 9622 0 0 2520 8 2
-// @hydro-local vm_exec_slow_step wmark u32 vm.hydro 9623 0 0 2528 4 2
-// @hydro-local vm_exec_slow_step pfx u8 vm.hydro 9633 0 0 2536 1 2
+// @hydro-local vm_exec_slow_step wref u64 vm.hydro 9622 0 0 2464 8 2
+// @hydro-local vm_exec_slow_step wmark u32 vm.hydro 9623 0 0 2472 4 2
+// @hydro-local vm_exec_slow_step pfx u8 vm.hydro 9633 0 0 2480 1 2
 // @hydro-local vm_exec_slow_step fn_v u64 vm.hydro 9634 1 4 0 8 6
-// @hydro-local vm_exec_slow_step key_v u64 vm.hydro 9635 0 0 2544 8 2
-// @hydro-local vm_exec_slow_step fo *core.JsObject vm.hydro 9637 0 0 2552 8 2
-// @hydro-local vm_exec_slow_step nmark u32 vm.hydro 9639 0 0 2560 4 2
-// @hydro-local vm_exec_slow_step name_key u64 vm.hydro 9645 0 0 2568 8 2
-// @hydro-local vm_exec_slow_step nidx i32 vm.hydro 9647 0 0 2576 4 2
+// @hydro-local vm_exec_slow_step key_v u64 vm.hydro 9635 0 0 2488 8 2
+// @hydro-local vm_exec_slow_step fo *core.JsObject vm.hydro 9637 0 0 2496 8 2
+// @hydro-local vm_exec_slow_step nmark u32 vm.hydro 9639 0 0 2504 4 2
+// @hydro-local vm_exec_slow_step name_key u64 vm.hydro 9645 0 0 2512 8 2
+// @hydro-local vm_exec_slow_step nidx i32 vm.hydro 9647 0 0 2520 4 2
 // @hydro-local vm_exec_slow_step should_set bool vm.hydro 9648 1 4 0 1 6
-// @hydro-local vm_exec_slow_step pe *core.PropEntry vm.hydro 9652 0 0 2584 8 2
+// @hydro-local vm_exec_slow_step pe *core.PropEntry vm.hydro 9652 0 0 2528 8 2
 // @hydro-local vm_exec_slow_step bstr *core.JsString vm.hydro 9658 1 4 0 8 6
-// @hydro-local vm_exec_slow_step sym *core.JsSymbol vm.hydro 9660 0 0 2592 8 2
-// @hydro-local vm_exec_slow_step lb *core.JsString vm.hydro 9664 0 0 2600 8 2
-// @hydro-local vm_exec_slow_step rb *core.JsString vm.hydro 9665 0 0 2608 8 2
-// @hydro-local vm_exec_slow_step t1 *core.JsString vm.hydro 9666 0 0 2616 8 2
-// @hydro-local vm_exec_slow_step cci u32 vm.hydro 9695 0 0 2624 4 2
+// @hydro-local vm_exec_slow_step sym *core.JsSymbol vm.hydro 9660 0 0 2536 8 2
+// @hydro-local vm_exec_slow_step lb *core.JsString vm.hydro 9664 0 0 2544 8 2
+// @hydro-local vm_exec_slow_step rb *core.JsString vm.hydro 9665 0 0 2552 8 2
+// @hydro-local vm_exec_slow_step t1 *core.JsString vm.hydro 9666 0 0 2560 8 2
+// @hydro-local vm_exec_slow_step cci u32 vm.hydro 9695 0 0 2568 4 2
 // @hydro-local vm_exec_slow_step raw_v u64 vm.hydro 9696 1 3 0 8 6
 // @hydro-local vm_exec_slow_step cooked_v u64 vm.hydro 9697 1 1 0 8 6
-// @hydro-local vm_exec_slow_step tmark u32 vm.hydro 9698 0 0 2632 4 2
+// @hydro-local vm_exec_slow_step tmark u32 vm.hydro 9698 0 0 2576 4 2
 // @hydro-local vm_exec_slow_step cooked_o *core.JsObject vm.hydro 9701 1 4 0 8 6
-// @hydro-local vm_exec_slow_step raw_o *core.JsObject vm.hydro 9702 0 0 2640 8 2
-// @hydro-local vm_exec_slow_step rk u64 vm.hydro 9704 0 0 2648 8 2
+// @hydro-local vm_exec_slow_step raw_o *core.JsObject vm.hydro 9702 0 0 2584 8 2
+// @hydro-local vm_exec_slow_step rk u64 vm.hydro 9704 0 0 2592 8 2
 // @loc vm.hydro:7753
 align 4
 vm_exec_slow_step:
@@ -46141,7 +46114,7 @@ vm_exec_slow_step:
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, e2: u64, e3: u64, e4: u64, l1: u64, l2: u64, l4: u64, l11: u64, l12: u64, l14: u64, l15: u64, l16: u64, l17: u64, l18: u64, l19: u64, l20: u64, l21: u64, l25: u64, l27: u64, l28: u64, l29: u64, l32: u64, l33: u64, l34: u64, l35: u64, l38: u64, l39: u64, l40: u64, l41: u64, l45: u64, l46: u64, l49: u64, l50: u64, l51: u64, l52: u64, l53: u64, l54: u64, l55: u64, l56: u64, l59: u64, l60: u64, l61: u64, l62: u64, l63: u64, l64: u64, l65: u64, l66: u64, l67: u64, l68: u64, l69: u64, l70: u64, l71: u64, l73: u64, l74: u64, l75: u64, l76: u64, l78: u64, l79: u64, l80: u64, l81: u64, l82: u64, l83: u64, l84: u64, l86: u64, l88: u64, l89: u64, l90: u64, l91: u64, l92: u64, l93: u64, l95: u64, l99: u64, l100: u64, l103: u64, l104: u64, l105: u64, l106: u64, l108: u64, l110: u64, l111: u64, l112: u64, l113: u64, l114: u64, l115: u64, l116: u64, l119: u64, l120: u64, l121: u64, l122: u64, l123: u64, l124: u64, l125: u64, l128: u64, l130: u64, l131: u64, l132: u64, l133: u64, l134: u64, l135: u64, l136: u64, l137: u64, l138: u64, l139: u64, l140: u64, l141: u64, l142: u64, l143: u64, l144: u64, l146: u64, l147: u64, l148: u64, l149: u64, l150: u64, l151: u64, l152: u64, l153: u64, l155: u64, l156: u64, l157: u64, l158: u64, l163: u64, l164: u64, l166: u64, l167: u64, l168: u64, l169: u64, l170: u64, l171: u64, l172: u64, l173: u64, l174: u64, l175: u64, l176: u64, l177: u64, l178: u64, l179: u64, l181: u64, l182: u64, l183: u64, l184: u64, l185: u64, l187: u64, l188: u64, l189: u64, l190: u64, l191: u64, l192: u64, l194: u64, l195: u64, l197: u64, l198: u64, l199: u64, l200: u64, l201: u64, l202: u64, l205: u64, l208: u64, l210: u64, l213: u64, l215: u64, l220: u64, l222: u64, l224: u64, l225: u64, l229: u64, l230: u64, l232: u64, l236: u64, l237: u64, l240: u64, l243: u64, l247: u64, l249: u64, l251: u64, l252: u64, l254: u64, l255: u64, l256: u64, l258: u64, l259: u64, l260: u64, l261: u64, l262: u64, l263: u64, l265: u64, l268: u64, l269: u64, l270: u64, l276: u64, l277: u64, l278: u64, l279: u64, l281: u64, l282: u64, l284: u64, l285: u64, l286: u64, l287: u64, l288: u64, l289: u64, l291: u64, l293: u64, l294: u64, l295: u64, l296: u64, l297: u64, l301: u64, l302: u64, l303: u64, l305: u64, l307: u64, l309: u64, l310: u64, l311: u64, l312: u64, l313: u64, l314: u64, l316: u64, l317: u64, l318: u64, l319: u64, l320: u64, l321: u64, l322: u64, l323: u64, l324: u64, l325: u64, l326: u64, l327: u64, l328: u64, l329: u64, l330: u64, l331: u64, l333: u64, l335: u64, l336: u64, l338: u64, l339: u64, l341: u64, l342: u64, l345: u64, l346: u64, l347: u64, l348: u64, l349: u64, l350: u64, l351: u64, l352: u64, l353: u64, l354: u64, l355: u64, l360: u64, l362: u64, l366: u64, l367: u64, l371: u64, l373: u64, l375: u64, l376: u64, l377: u64, l379: u64, l381: u64, l383: u64, l384: u64, l386: u64, l388: u64, l389: u64, l391: u64, l392: u64, l393: u64, l394: u64, l395: u64, l398: u64, l400: u64, l402: u64, l403: u64, l404: u64, l406: u64, l407: u64, l408: u64, l409: u64, l411: u64, l413: u64, l414: u64, l416: u64, l417: u64, l422: u64, l425: u64, l426: u64, l427: u64, l429: u64, l432: u64, l439: u64, l441: u64, l447: u64, l450: u64, l452: u64, l453: u64, l454: u64, l455: u64, l456: u64, l457: u64, l458: u64, l459: u64, l461: u64, l462: u64, l466: u64, l469: u64, l471: u64, l472: u64, l475: u64, l476: u64, l479: u64, l480: u64, l482: u64, l483: u64, l484: u64, l486: u64, l487: u64, l488: u64, l489: u64, l490: u64, l492: u64, l494: u64, l495: u64, l496: u64, l497: u64, l498: u64, l501: u64, l503: u64, l504: u64, l98: u8[64], l107: u8[56], l467: u8[56]), outargs 48, align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, e2: u64, e3: u64, e4: u64, l1: u64, l2: u64, l4: u64, l11: u64, l12: u64, l14: u64, l15: u64, l16: u64, l17: u64, l18: u64, l19: u64, l20: u64, l22: u64, l25: u64, l27: u64, l28: u64, l32: u64, l33: u64, l34: u64, l35: u64, l38: u64, l39: u64, l40: u64, l41: u64, l44: u64, l45: u64, l48: u64, l49: u64, l51: u64, l52: u64, l53: u64, l54: u64, l58: u64, l59: u64, l60: u64, l61: u64, l64: u64, l65: u64, l66: u64, l67: u64, l68: u64, l69: u64, l70: u64, l71: u64, l72: u64, l76: u64, l78: u64, l79: u64, l80: u64, l81: u64, l82: u64, l83: u64, l84: u64, l86: u64, l88: u64, l89: u64, l90: u64, l91: u64, l92: u64, l93: u64, l95: u64, l99: u64, l100: u64, l103: u64, l104: u64, l105: u64, l106: u64, l108: u64, l110: u64, l111: u64, l112: u64, l113: u64, l114: u64, l115: u64, l116: u64, l119: u64, l120: u64, l121: u64, l122: u64, l123: u64, l124: u64, l125: u64, l128: u64, l130: u64, l131: u64, l132: u64, l133: u64, l134: u64, l135: u64, l136: u64, l137: u64, l138: u64, l139: u64, l140: u64, l141: u64, l142: u64, l143: u64, l144: u64, l146: u64, l147: u64, l148: u64, l149: u64, l150: u64, l151: u64, l152: u64, l153: u64, l155: u64, l156: u64, l157: u64, l159: u64, l160: u64, l163: u64, l164: u64, l166: u64, l167: u64, l168: u64, l169: u64, l170: u64, l171: u64, l172: u64, l173: u64, l174: u64, l175: u64, l176: u64, l177: u64, l178: u64, l179: u64, l181: u64, l182: u64, l183: u64, l184: u64, l185: u64, l187: u64, l188: u64, l189: u64, l190: u64, l191: u64, l192: u64, l194: u64, l195: u64, l197: u64, l198: u64, l199: u64, l200: u64, l201: u64, l202: u64, l205: u64, l208: u64, l210: u64, l213: u64, l215: u64, l220: u64, l222: u64, l224: u64, l225: u64, l229: u64, l230: u64, l232: u64, l236: u64, l237: u64, l240: u64, l243: u64, l247: u64, l249: u64, l251: u64, l252: u64, l254: u64, l255: u64, l256: u64, l258: u64, l259: u64, l260: u64, l261: u64, l262: u64, l263: u64, l265: u64, l268: u64, l269: u64, l270: u64, l276: u64, l277: u64, l278: u64, l279: u64, l281: u64, l282: u64, l284: u64, l285: u64, l286: u64, l287: u64, l288: u64, l289: u64, l291: u64, l293: u64, l294: u64, l295: u64, l296: u64, l297: u64, l301: u64, l302: u64, l303: u64, l305: u64, l307: u64, l309: u64, l310: u64, l311: u64, l312: u64, l313: u64, l314: u64, l316: u64, l317: u64, l318: u64, l319: u64, l320: u64, l321: u64, l322: u64, l323: u64, l324: u64, l325: u64, l326: u64, l327: u64, l328: u64, l329: u64, l330: u64, l331: u64, l333: u64, l335: u64, l336: u64, l338: u64, l339: u64, l341: u64, l342: u64, l345: u64, l346: u64, l347: u64, l348: u64, l349: u64, l350: u64, l351: u64, l352: u64, l353: u64, l354: u64, l355: u64, l360: u64, l366: u64, l367: u64, l371: u64, l373: u64, l375: u64, l376: u64, l377: u64, l379: u64, l381: u64, l383: u64, l384: u64, l386: u64, l388: u64, l389: u64, l391: u64, l392: u64, l393: u64, l394: u64, l395: u64, l400: u64, l402: u64, l403: u64, l404: u64, l406: u64, l407: u64, l408: u64, l409: u64, l411: u64, l413: u64, l414: u64, l416: u64, l417: u64, l422: u64, l425: u64, l426: u64, l427: u64, l429: u64, l432: u64, l439: u64, l441: u64, l447: u64, l450: u64, l452: u64, l453: u64, l454: u64, l455: u64, l456: u64, l457: u64, l458: u64, l459: u64, l461: u64, l462: u64, l466: u64, l469: u64, l471: u64, l472: u64, l475: u64, l476: u64, l479: u64, l480: u64, l482: u64, l483: u64, l484: u64, l486: u64, l487: u64, l488: u64, l489: u64, l490: u64, l492: u64, l494: u64, l495: u64, l496: u64, l497: u64, l498: u64, l501: u64, l503: u64, l504: u64, l98: u8[64], l107: u8[56], l467: u8[56]), outargs 48, align 16
 			r_s0 := a0
 			t0 := a1
 			t0 = zext8(t0)
@@ -46365,7 +46338,6 @@ vm_exec_slow_step:
 					t1 = mem64[stack + frame.l12]
 					t0 += t1
 					t0 = sext32(t0)
-					t0:32 := t0:32
 					mem32[r_s1 + 48] = t0
 				end
 			else
@@ -46429,13 +46401,13 @@ vm_exec_slow_step:
 						invoke obj.val_rel_lt
 						t0 := r0
 						t0 = sext32(t0)
-						mem64[stack + frame.l21] = t0
-						r_s4 := r1
+						r_s4 := t0
+						mem64[stack + frame.l22] = r1
 						// @loc vm.hydro:7807
-						t0 := r_s4
+						t0 := r1
 						mem64[stack + frame.l18] = t0
 						// @loc vm.hydro:7808
-						t0 = mem64[stack + frame.l21]
+						t0 := r_s4
 						movi @t1, 18446744073709551615
 						if_arch aarch64
 							cmp @t0, @t1
@@ -46477,7 +46449,6 @@ vm_exec_slow_step:
 					t1 = mem64[stack + frame.l12]
 					t0 += t1
 					t0 = sext32(t0)
-					t0:32 := t0:32
 					mem32[r_s4 + 48] = t0
 				_L1445:
 				_L1444:
@@ -46645,14 +46616,14 @@ vm_exec_slow_step:
 			invoke _read_u32
 			t0:32 := r0:32
 			t0 = sext32(t0)
-			mem64[stack + frame.l29] = t0
+			r_s4 := t0
 			t0 = mem32[r_s1 + 48]
 			t0:32 += 4
 			mem32[r_s1 + 48] = t0
 			// @loc vm.hydro:7842
 			t0 := r_s0
 			mem64[stack + frame.e0] = t0
-			a0 = mem64[stack + frame.l29]
+			a0 := r_s4
 			invoke core.val_from_i32
 			t0 := r0
 			a1 := t0
@@ -47035,7 +47006,7 @@ vm_exec_slow_step:
 			t0 += t1
 			t0 = mem64[t0]
 		_L1449:
-			r_s4 := t0
+			mem64[stack + frame.l44] = t0
 			// @loc vm.hydro:7904
 			t0 = mem32[r_s0 + 176]
 			if t0 == 0 then
@@ -47061,7 +47032,7 @@ vm_exec_slow_step:
 			if t0 ~= t1 then
 				goto _L1451
 			end
-			t0 := r_s4
+			t0 = mem64[stack + frame.l44]
 			movi @t1, 18446462598732840960
 			t0 &= t1
 			movi @t1, 18445055223849287680
@@ -47074,28 +47045,27 @@ vm_exec_slow_step:
 			t0 := r0
 			t0 = sext32(t0)
 			mem64[stack + frame.e0] = t0
-			a0 := r_s4
+			a0 = mem64[stack + frame.l44]
 			invoke core.val_as_i32
 			t0 := r0
 			t0 = sext32(t0)
 			t1 := t0
 			t0 = mem64[stack + frame.e0]
 			t0 += t1
-			mem64[stack + frame.l46] = t0
+			r_s4 := t0
 			// @loc vm.hydro:7907
-			movi @t1, 18446744071562067968
-			if t0 <s t1 then
+			movi @t0, 18446744071562067968
+			if r_s4 <s t0 then
 				goto _L1452
 			end
-			t0 = mem64[stack + frame.l46]
-			movi @t1, 2147483647
-			if t0 >s t1 then
+			movi @t0, 2147483647
+			if r_s4 >s t0 then
 				goto _L1452
 			end
 			// @loc vm.hydro:7908
 			t0 := r_s0
 			mem64[stack + frame.e0] = t0
-			t0 = mem64[stack + frame.l46]
+			t0 := r_s4
 			t0 = sext32(t0)
 			a0 := t0
 			invoke core.val_from_i32
@@ -47109,7 +47079,7 @@ vm_exec_slow_step:
 			// @loc vm.hydro:7910
 			t0 := r_s0
 			mem64[stack + frame.e0] = t0
-			a0 = mem64[stack + frame.l46]
+			a0 := r_s4
 			invoke core.val_from_i64
 			t0 := r0
 			a1 := t0
@@ -47122,7 +47092,7 @@ vm_exec_slow_step:
 			// @loc vm.hydro:7913
 			a0 := r_s0
 			a1 = mem64[stack + frame.l45]
-			a2 := r_s4
+			a2 = mem64[stack + frame.l44]
 			invoke _exec_add
 			t0 := r0
 			r_s4 := t0
@@ -47156,7 +47126,7 @@ vm_exec_slow_step:
 			t0 += t1
 			t0 = mem64[t0]
 		_L1455:
-			r_s4 := t0
+			mem64[stack + frame.l48] = t0
 			// @loc vm.hydro:7918
 			t0 = mem32[r_s0 + 176]
 			if t0 == 0 then
@@ -47182,7 +47152,7 @@ vm_exec_slow_step:
 			if t0 ~= t1 then
 				goto _L1457
 			end
-			t0 := r_s4
+			t0 = mem64[stack + frame.l48]
 			movi @t1, 18446462598732840960
 			t0 &= t1
 			movi @t1, 18445055223849287680
@@ -47194,9 +47164,9 @@ vm_exec_slow_step:
 			invoke core.val_as_i32
 			t0 := r0
 			t0 = sext32(t0)
-			mem64[stack + frame.l50] = t0
+			r_s4 := t0
 			// @loc vm.hydro:7921
-			a0 := r_s4
+			a0 = mem64[stack + frame.l48]
 			invoke core.val_as_i32
 			t0 := r0
 			t0 = sext32(t0)
@@ -47205,7 +47175,7 @@ vm_exec_slow_step:
 			t0 = mem64[stack + frame.l1]
 			if t0 == 10 then
 				// @loc vm.hydro:7923
-				t0 = mem64[stack + frame.l50]
+				t0 := r_s4
 				mem64[stack + frame.e0] = t0
 				t0 = mem64[stack + frame.l51]
 				t1 := t0
@@ -47252,7 +47222,7 @@ vm_exec_slow_step:
 				t0 = mem64[stack + frame.l1]
 				if t0 == 11 then
 					// @loc vm.hydro:7930
-					t0 = mem64[stack + frame.l50]
+					t0 := r_s4
 					mem64[stack + frame.e0] = t0
 					t0 = mem64[stack + frame.l51]
 					t1 := t0
@@ -47263,8 +47233,7 @@ vm_exec_slow_step:
 					if t0 ~= 0 then
 						goto _L1461
 					end
-					t0 = mem64[stack + frame.l50]
-					if t0 <s 0 then
+					if r_s4 <s 0 then
 						goto _L1460
 					end
 					t0 = mem64[stack + frame.l51]
@@ -47300,7 +47269,7 @@ vm_exec_slow_step:
 					a0 := r_s0
 					a1 = mem64[stack + frame.l1]
 					a2 = mem64[stack + frame.l49]
-					a3 := r_s4
+					a3 = mem64[stack + frame.l48]
 					invoke _exec_numeric_binop
 					t0 := r0
 					mem64[stack + frame.l54] = t0
@@ -47322,7 +47291,7 @@ vm_exec_slow_step:
 						// @loc vm.hydro:7938
 						t0 := r_s0
 						mem64[stack + frame.e0] = t0
-						t0 = mem64[stack + frame.l50]
+						t0 := r_s4
 						t1 = mem64[stack + frame.l51]
 						t0 &= t1
 						a0 := t0
@@ -47339,7 +47308,7 @@ vm_exec_slow_step:
 							// @loc vm.hydro:7940
 							t0 := r_s0
 							mem64[stack + frame.e0] = t0
-							t0 = mem64[stack + frame.l50]
+							t0 := r_s4
 							t1 = mem64[stack + frame.l51]
 							t0 |= t1
 							a0 := t0
@@ -47356,7 +47325,7 @@ vm_exec_slow_step:
 								// @loc vm.hydro:7942
 								t0 := r_s0
 								mem64[stack + frame.e0] = t0
-								t0 = mem64[stack + frame.l50]
+								t0 := r_s4
 								t1 = mem64[stack + frame.l51]
 								t0 ~= t1
 								a0 := t0
@@ -47373,8 +47342,7 @@ vm_exec_slow_step:
 									// @loc vm.hydro:7944
 									t0 := r_s0
 									mem64[stack + frame.e0] = t0
-									t0 = mem64[stack + frame.l50]
-									t0:32 := t0:32
+									t0:32 := r_s4:32
 									mem64[stack + frame.e1] = t0
 									t0 = mem64[stack + frame.l51]
 									t0:32 := t0:32
@@ -47406,7 +47374,7 @@ vm_exec_slow_step:
 										t0 &= 31
 										t0 = sext32(t0)
 										t1 := t0
-										t0 = mem64[stack + frame.l50]
+										t0 := r_s4
 										t0 = sext32(t0)
 										t1 &= 31
 										if_arch x86
@@ -47427,8 +47395,7 @@ vm_exec_slow_step:
 										t0 = mem64[stack + frame.l1]
 										if t0 == 89 then
 											// @loc vm.hydro:7948
-											t0 = mem64[stack + frame.l50]
-											t0:32 := t0:32
+											t0:32 := r_s4:32
 											mem64[stack + frame.e0] = t0
 											t0 = mem64[stack + frame.l51]
 											t0:32 := t0:32
@@ -47441,14 +47408,14 @@ vm_exec_slow_step:
 											elseif_arch aarch64
 												lsrv @t0:32, @t0:32, @t1:32
 											end
-											mem64[stack + frame.l55] = t0
+											r_s4 := t0
 											// @loc vm.hydro:7949
-											movi @t1, 2147483647
-											if t0 <=u t1 then
+											movi @t0, 2147483647
+											if r_s4 <=u t0 then
 												// @loc vm.hydro:7950
 												t0 := r_s0
 												mem64[stack + frame.e0] = t0
-												t0 = mem64[stack + frame.l55]
+												t0 := r_s4
 												t0 = sext32(t0)
 												a0 := t0
 												invoke core.val_from_i32
@@ -47461,7 +47428,7 @@ vm_exec_slow_step:
 												// @loc vm.hydro:7952
 												t0 := r_s0
 												mem64[stack + frame.e0] = t0
-												t0 = mem64[stack + frame.l55]
+												t0 := r_s4
 												a0 := t0
 												invoke core.val_from_i64
 												t0 := r0
@@ -47475,17 +47442,17 @@ vm_exec_slow_step:
 											a0 := r_s0
 											a1 = mem64[stack + frame.l1]
 											a2 = mem64[stack + frame.l49]
-											a3 := r_s4
+											a3 = mem64[stack + frame.l48]
 											invoke _exec_numeric_binop
 											t0 := r0
-											mem64[stack + frame.l56] = t0
+											r_s4 := t0
 											// @loc vm.hydro:7956
-											movi @t1, 18444773748872577030
-											if t0 == t1 then
+											movi @t0, 18444773748872577030
+											if r_s4 == t0 then
 												r_s2 = 1
 											else
 												a0 := r_s0
-												a1 = mem64[stack + frame.l56]
+												a1 := r_s4
 												invoke _push
 												t0 := r0
 											end
@@ -47503,7 +47470,7 @@ vm_exec_slow_step:
 			a0 := r_s0
 			a1 = mem64[stack + frame.l1]
 			a2 = mem64[stack + frame.l49]
-			a3 := r_s4
+			a3 = mem64[stack + frame.l48]
 			invoke _exec_numeric_binop
 			t0 := r0
 			r_s4 := t0
@@ -47537,7 +47504,7 @@ vm_exec_slow_step:
 			t0 += t1
 			t0 = mem64[t0]
 		_L1464:
-			r_s4 := t0
+			mem64[stack + frame.l58] = t0
 			t0 = mem32[r_s0 + 176]
 			if t0 == 0 then
 				movi @t0, 18444773748872577024
@@ -47562,7 +47529,7 @@ vm_exec_slow_step:
 			if t0 ~= t1 then
 				goto _L1466
 			end
-			t0 := r_s4
+			t0 = mem64[stack + frame.l58]
 			movi @t1, 18446462598732840960
 			t0 &= t1
 			movi @t1, 18445055223849287680
@@ -47576,14 +47543,13 @@ vm_exec_slow_step:
 			t0 = sext32(t0)
 			mem64[stack + frame.l60] = t0
 			// @loc vm.hydro:7966
-			a0 := r_s4
+			a0 = mem64[stack + frame.l58]
 			invoke core.val_as_i32
 			t0 := r0
 			t0 = sext32(t0)
 			mem64[stack + frame.l61] = t0
 			// @loc vm.hydro:7967
-			t0 = 0
-			mem64[stack + frame.l62] = t0
+			r_s4 = 0
 			// @loc vm.hydro:7968
 			t0 = mem64[stack + frame.l1]
 			if t0 == 13 then
@@ -47597,7 +47563,7 @@ vm_exec_slow_step:
 					setl r10b
 					movzx @t0:32, r10b
 				end
-				mem64[stack + frame.l62] = t0
+				r_s4 := t0
 			else
 				// @loc vm.hydro:7969
 				t0 = mem64[stack + frame.l1]
@@ -47612,7 +47578,7 @@ vm_exec_slow_step:
 						setle r10b
 						movzx @t0:32, r10b
 					end
-					mem64[stack + frame.l62] = t0
+					r_s4 := t0
 				else
 					// @loc vm.hydro:7970
 					t0 = mem64[stack + frame.l1]
@@ -47627,7 +47593,7 @@ vm_exec_slow_step:
 							setg r10b
 							movzx @t0:32, r10b
 						end
-						mem64[stack + frame.l62] = t0
+						r_s4 := t0
 					else
 						// @loc vm.hydro:7971
 						t0 = mem64[stack + frame.l60]
@@ -47640,14 +47606,14 @@ vm_exec_slow_step:
 							setge r10b
 							movzx @t0:32, r10b
 						end
-						mem64[stack + frame.l62] = t0
+						r_s4 := t0
 					end
 				end
 			end
 			// @loc vm.hydro:7973
 			t0 := r_s0
 			mem64[stack + frame.e0] = t0
-			a0 = mem64[stack + frame.l62]
+			a0 := r_s4
 			invoke core.val_from_bool
 			t0 := r0
 			a1 := t0
@@ -47657,8 +47623,7 @@ vm_exec_slow_step:
 			goto _L1467
 		_L1466:
 			// @loc vm.hydro:7975
-			t0 = 0
-			mem64[stack + frame.l63] = t0
+			r_s4 = 0
 			// @loc vm.hydro:7976
 			t0 = 1
 			mem64[stack + frame.l64] = t0
@@ -47668,7 +47633,7 @@ vm_exec_slow_step:
 				// @loc vm.hydro:7978
 				a0 := r_s0
 				a1 = mem64[stack + frame.l59]
-				a2 := r_s4
+				a2 = mem64[stack + frame.l58]
 				a3 = 1
 				invoke obj.val_rel_lt
 				t0 := r0
@@ -47676,8 +47641,7 @@ vm_exec_slow_step:
 				mem64[stack + frame.l65] = t0
 				mem64[stack + frame.l66] = r1
 				// @loc vm.hydro:7979
-				t0 = mem64[stack + frame.l65]
-				mem64[stack + frame.l63] = t0
+				r_s4 = mem64[stack + frame.l65]
 				// @loc vm.hydro:7980
 				t0 = mem64[stack + frame.l66]
 				mem64[stack + frame.l64] = t0
@@ -47687,7 +47651,7 @@ vm_exec_slow_step:
 				if t0 == 15 then
 					// @loc vm.hydro:7982
 					a0 := r_s0
-					a1 := r_s4
+					a1 = mem64[stack + frame.l58]
 					a2 = mem64[stack + frame.l59]
 					a3 = 0
 					invoke obj.val_rel_lt
@@ -47696,8 +47660,7 @@ vm_exec_slow_step:
 					mem64[stack + frame.l67] = t0
 					mem64[stack + frame.l68] = r1
 					// @loc vm.hydro:7983
-					t0 = mem64[stack + frame.l67]
-					mem64[stack + frame.l63] = t0
+					r_s4 = mem64[stack + frame.l67]
 					// @loc vm.hydro:7984
 					t0 = mem64[stack + frame.l68]
 					mem64[stack + frame.l64] = t0
@@ -47707,7 +47670,7 @@ vm_exec_slow_step:
 					if t0 == 14 then
 						// @loc vm.hydro:7986
 						a0 := r_s0
-						a1 := r_s4
+						a1 = mem64[stack + frame.l58]
 						a2 = mem64[stack + frame.l59]
 						a3 = 0
 						invoke obj.val_rel_lt
@@ -47722,35 +47685,31 @@ vm_exec_slow_step:
 						t0 = mem64[stack + frame.l69]
 						movi @t1, 18446744073709551615
 						if t0 == t1 then
-							t0 = 1
-							mem64[stack + frame.l63] = t0
+							r_s4 = 1
 						else
-							movi @t0, 18446744073709551615
-							mem64[stack + frame.l63] = t0
+							movi @r_s4, 18446744073709551615
 						end
 					else
 						// @loc vm.hydro:7990
 						a0 := r_s0
 						a1 = mem64[stack + frame.l59]
-						a2 := r_s4
+						a2 = mem64[stack + frame.l58]
 						a3 = 1
 						invoke obj.val_rel_lt
 						t0 := r0
 						t0 = sext32(t0)
 						mem64[stack + frame.l71] = t0
-						r_s4 := r1
+						mem64[stack + frame.l72] = r1
 						// @loc vm.hydro:7991
-						t0 := r_s4
+						t0 := r1
 						mem64[stack + frame.l64] = t0
 						// @loc vm.hydro:7992
 						t0 = mem64[stack + frame.l71]
 						movi @t1, 18446744073709551615
 						if t0 == t1 then
-							t0 = 1
-							mem64[stack + frame.l63] = t0
+							r_s4 = 1
 						else
-							movi @t0, 18446744073709551615
-							mem64[stack + frame.l63] = t0
+							movi @r_s4, 18446744073709551615
 						end
 					end
 				end
@@ -47765,7 +47724,7 @@ vm_exec_slow_step:
 		_L1468:
 			t0 := r_s0
 			mem64[stack + frame.e0] = t0
-			t0 = mem64[stack + frame.l63]
+			t0 := r_s4
 			t1 = 1
 			if_arch aarch64
 				cmp @t0, @t1
@@ -47793,7 +47752,7 @@ vm_exec_slow_step:
 			invoke _read_u32
 			t0:32 := r0:32
 			t0 = sext32(t0)
-			mem64[stack + frame.l73] = t0
+			r_s4 := t0
 			t0 = mem32[r_s1 + 48]
 			t0:32 += 4
 			mem32[r_s1 + 48] = t0
@@ -47822,10 +47781,8 @@ vm_exec_slow_step:
 			end
 			t0 = mem32[r_s1 + 48]
 			t0 = sext32(t0)
-			t1 = mem64[stack + frame.l73]
-			t0 += t1
+			t0 += r_s4
 			t0 = sext32(t0)
-			t0:32 := t0:32
 			mem32[r_s1 + 48] = t0
 		_L1470:
 			goto _L1441
@@ -47837,17 +47794,15 @@ vm_exec_slow_step:
 			invoke _read_u32
 			t0:32 := r0:32
 			t0 = sext32(t0)
-			mem64[stack + frame.l74] = t0
+			r_s4 := t0
 			t0 = mem32[r_s1 + 48]
 			t0:32 += 4
 			mem32[r_s1 + 48] = t0
 			// @loc vm.hydro:8001
 			t0 = mem32[r_s1 + 48]
 			t0 = sext32(t0)
-			t1 = mem64[stack + frame.l74]
-			t0 += t1
+			t0 += r_s4
 			t0 = sext32(t0)
-			t0:32 := t0:32
 			mem32[r_s1 + 48] = t0
 			goto _L1441
 		_L1332:
@@ -47858,7 +47813,7 @@ vm_exec_slow_step:
 			invoke _read_u32
 			t0:32 := r0:32
 			t0 = sext32(t0)
-			mem64[stack + frame.l75] = t0
+			r_s4 := t0
 			t0 = mem32[r_s1 + 48]
 			t0:32 += 4
 			mem32[r_s1 + 48] = t0
@@ -47872,10 +47827,8 @@ vm_exec_slow_step:
 			if t0 ~= 0 then
 				t0 = mem32[r_s1 + 48]
 				t0 = sext32(t0)
-				t1 = mem64[stack + frame.l75]
-				t0 += t1
+				t0 += r_s4
 				t0 = sext32(t0)
-				t0:32 := t0:32
 				mem32[r_s1 + 48] = t0
 			end
 			goto _L1441
@@ -49340,7 +49293,6 @@ vm_exec_slow_step:
 												t0 = sext32(t0)
 												t0 &= 255
 												t0 = sext32(t0)
-												t0 = zext8(t0)
 												t1 = mem64[stack + frame.e0]
 												mem8[t1] = t0
 												// @loc vm.hydro:8273
@@ -49980,10 +49932,10 @@ vm_exec_slow_step:
 				t0 = mem32[t0 + 72]
 				if t0 ~= 0 then
 					// @loc vm.hydro:8384
-					movi @t0, 18446744073709551615
-					mem64[stack + frame.l158] = t0
+					movi @r_s4, 18446744073709551615
 					// @loc vm.hydro:8385
-					r_s4 = 0
+					t0 = 0
+					mem64[stack + frame.l159] = t0
 					// @loc vm.hydro:8386
 					t0 = mem64[stack + frame.l157]
 					t0 = mem16[t0 + 10]
@@ -49999,11 +49951,12 @@ vm_exec_slow_step:
 						invoke core.shape_find_slot
 						t0 := r0
 						t0 = sext32(t0)
-						mem64[stack + frame.l158] = t0
+						r_s4 := t0
 						// @loc vm.hydro:8388
-						if t0 >=s 0 then
+						if r_s4 >=s 0 then
 							// @loc vm.hydro:8389
-							r_s4 = 1
+							t0 = 1
+							mem64[stack + frame.l159] = t0
 						end
 					else
 						// @loc vm.hydro:8392
@@ -50012,10 +49965,11 @@ vm_exec_slow_step:
 						invoke obj.obj_find_own_prop
 						t0 := r0
 						t0 = sext32(t0)
-						mem64[stack + frame.l158] = t0
+						r_s4 := t0
 					end
 					// @loc vm.hydro:8394
-					if r_s4 ~= 0 then
+					t0 = mem64[stack + frame.l159]
+					if t0 ~= 0 then
 						// @loc vm.hydro:8395
 						t0 = mem64[stack + frame.l4]
 						t0 = mem64[t0 + 72]
@@ -50029,7 +49983,7 @@ vm_exec_slow_step:
 						t0 = mem64[stack + frame.l157]
 						t0 = mem32[t0 + 72]
 						a1 := t0
-						t0 = mem64[stack + frame.l158]
+						t0 := r_s4
 						t0 = zext16(t0)
 						t1 = 16384
 						t0 |= t1
@@ -50037,26 +49991,24 @@ vm_exec_slow_step:
 						invoke _ic_insert_own
 					else
 						// @loc vm.hydro:8396
-						t0 = mem64[stack + frame.l158]
-						if t0 <s 0 then
+						if r_s4 <s 0 then
 							goto _L1532
 						end
-						t0 = mem64[stack + frame.l158]
-						t1 = 16384
-						if t0 >=s t1 then
+						t0 = 16384
+						if r_s4 >=s t0 then
 							goto _L1532
 						end
 						// @loc vm.hydro:8397
 						t0 = mem64[stack + frame.l157]
 						t0 = mem64[t0 + 24]
 						mem64[stack + frame.e0] = t0
-						t0 = mem64[stack + frame.l158]
+						t0 := r_s4
 						t0 <<= 5
 						t1 = mem64[stack + frame.e0]
 						t0 += t1
-						r_s4 := t0
+						mem64[stack + frame.l160] = t0
 						// @loc vm.hydro:8398
-						t0 = mem32[r_s4 + 24]
+						t0 = mem32[t0 + 24]
 						t1 = 56
 						t0:32 &= t1:32
 						if t0 == 0 then
@@ -50073,7 +50025,7 @@ vm_exec_slow_step:
 							t0 = mem64[stack + frame.l157]
 							t0 = mem32[t0 + 72]
 							a1 := t0
-							t0 = mem64[stack + frame.l158]
+							t0 := r_s4
 							t0 = zext16(t0)
 							a2 := t0
 							invoke _ic_insert_own
@@ -50081,8 +50033,7 @@ vm_exec_slow_step:
 						goto _L1533
 					_L1532:
 						// @loc vm.hydro:8401
-						t0 = mem64[stack + frame.l158]
-						if t0 <s 0 then
+						if r_s4 <s 0 then
 							// @loc vm.hydro:8402
 							t0 = mem64[stack + frame.l157]
 							t0 = mem32[t0 + 12]
@@ -51341,10 +51292,8 @@ vm_exec_slow_step:
 				t0 <<= 1
 				t1 = mem64[stack + frame.e0]
 				t0 += t1
-				mem64[stack + frame.e0] = t0
+				t1 := t0
 				t0 = mem64[stack + frame.l210]
-				t0 = zext16(t0)
-				t1 = mem64[stack + frame.e0]
 				mem16[t1] = t0
 				// @loc vm.hydro:8579
 				t0 := r_s4
@@ -54542,11 +54491,11 @@ vm_exec_slow_step:
 					invoke obj.f64_to_uint32
 					t0:32 := r0:32
 					t0 = sext32(t0)
-					mem64[stack + frame.l362] = t0
+					r_s4 := t0
 					// @loc vm.hydro:9149
 					t0 := r_s0
 					mem64[stack + frame.e0] = t0
-					t0 = mem64[stack + frame.l362]
+					t0 := r_s4
 					t0 = ~t0
 					t0 = sext32(t0)
 					a0 := t0
@@ -55076,7 +55025,6 @@ vm_exec_slow_step:
 			t1 = mem64[stack + frame.l384]
 			t0 += t1
 			t0 = sext32(t0)
-			t0:32 := t0:32
 			mem32[r_s1 + 48] = t0
 		_L1643:
 			goto _L1441
@@ -55111,7 +55059,6 @@ vm_exec_slow_step:
 			t1 = mem64[stack + frame.l386]
 			t0 += t1
 			t0 = sext32(t0)
-			t0:32 := t0:32
 			mem32[r_s1 + 48] = t0
 		_L1645:
 			goto _L1441
@@ -55385,7 +55332,7 @@ vm_exec_slow_step:
 			invoke _read_u32
 			t0:32 := r0:32
 			t0 = sext32(t0)
-			mem64[stack + frame.l398] = t0
+			r_s4 := t0
 			// @loc vm.hydro:9279
 			t0 = mem32[r_s1 + 48]
 			t0:32 += 4
@@ -55393,7 +55340,7 @@ vm_exec_slow_step:
 			// @loc vm.hydro:9280
 			t0 = mem32[r_s1 + 48]
 			mem64[stack + frame.e0] = t0
-			t0 = mem64[stack + frame.l398]
+			t0 := r_s4
 			t1 := t0
 			t0 = mem64[stack + frame.e0]
 			t0 += t1
@@ -59399,7 +59346,7 @@ _drain_jobs:
 // @hydro-local vm_run_jobs cb u64 vm.hydro 10039 1 4 0 8 6
 // @hydro-local vm_run_jobs tv u64 vm.hydro 10040 0 0 56 8 2
 // @hydro-local vm_run_jobs job_argc u32 vm.hydro 10041 0 0 64 4 2
-// @hydro-local vm_run_jobs args [2]u64 vm.hydro 10042 0 0 192 16 2
+// @hydro-local vm_run_jobs args [2]u64 vm.hydro 10042 0 0 208 16 2
 // @hydro-local vm_run_jobs r u64 vm.hydro 10055 0 0 72 8 2
 // @hydro-local vm_run_jobs direct_done bool vm.hydro 10056 0 0 80 1 2
 // @hydro-local vm_run_jobs tvo *core.JsObject vm.hydro 10058 1 1 0 8 6
@@ -59411,33 +59358,33 @@ _drain_jobs:
 // @hydro-local vm_run_jobs rmark u32 vm.hydro 10066 0 0 104 4 2
 // @hydro-local vm_run_jobs has_aw bool vm.hydro 10102 0 0 112 1 2
 // @hydro-local vm_run_jobs aw_dl u64 vm.hydro 10102 0 0 120 8 2
-// @hydro-local vm_run_jobs best_idx i64 vm.hydro 10108 0 0 128 8 2
-// @hydro-local vm_run_jobs min_fire_ns u64 vm.hydro 10109 1 4 0 8 6
+// @hydro-local vm_run_jobs best_idx i64 vm.hydro 10108 1 4 0 8 6
+// @hydro-local vm_run_jobs min_fire_ns u64 vm.hydro 10109 0 0 128 8 2
 // @hydro-local vm_run_jobs ts *core.TimerState vm.hydro 10110 1 1 0 8 6
 // @hydro-local vm_run_jobs i u64 vm.hydro 10112 1 2 0 8 4
 // @hydro-local vm_run_jobs tm *core.JsTimer vm.hydro 10113 1 3 0 8 6
 // @hydro-local vm_run_jobs now_ns u64 vm.hydro 10134 1 3 0 8 6
 // @hydro-local vm_run_jobs timer_due bool vm.hydro 10135 1 2 0 1 6
 // @hydro-local vm_run_jobs next_dl u64 vm.hydro 10137 1 2 0 8 6
-// @hydro-local vm_run_jobs ah *core.AgentHooks vm.hydro 10141 1 4 0 8 6
-// @hydro-local vm_run_jobs wait_ns u64 vm.hydro 10146 0 0 136 8 2
-// @hydro-local vm_run_jobs ev_rc u64 vm.hydro 10155 1 4 0 8 6
+// @hydro-local vm_run_jobs ah *core.AgentHooks vm.hydro 10141 0 0 136 8 2
+// @hydro-local vm_run_jobs wait_ns u64 vm.hydro 10146 0 0 144 8 2
+// @hydro-local vm_run_jobs ev_rc u64 vm.hydro 10155 0 0 152 8 2
 // @hydro-local vm_run_jobs wait_ns u64 vm.hydro 10172 1 2 0 8 6
 // @hydro-local vm_run_jobs wait_ms_fuel u64 vm.hydro 10180 1 3 0 8 6
 // @hydro-local vm_run_jobs _ u64 vm.hydro 10190 1 3 0 8 6
 // @hydro-local vm_run_jobs wait_ms u64 vm.hydro 10192 1 2 0 8 6
 // @hydro-local vm_run_jobs _ u64 vm.hydro 10193 1 2 0 8 6
 // @hydro-local vm_run_jobs tm *core.JsTimer vm.hydro 10200 1 3 0 8 6
-// @hydro-local vm_run_jobs tid u32 vm.hydro 10201 0 0 144 4 2
-// @hydro-local vm_run_jobs t_cb u64 vm.hydro 10202 0 0 152 8 2
+// @hydro-local vm_run_jobs tid u32 vm.hydro 10201 0 0 160 4 2
+// @hydro-local vm_run_jobs t_cb u64 vm.hydro 10202 0 0 168 8 2
 // @hydro-local vm_run_jobs t_argc u32 vm.hydro 10203 1 4 0 4 6
-// @hydro-local vm_run_jobs t_is_int u32 vm.hydro 10204 0 0 160 4 2
-// @hydro-local vm_run_jobs t_int_ns u64 vm.hydro 10205 0 0 168 8 2
+// @hydro-local vm_run_jobs t_is_int u32 vm.hydro 10204 0 0 176 4 2
+// @hydro-local vm_run_jobs t_int_ns u64 vm.hydro 10205 0 0 184 8 2
 // @hydro-local vm_run_jobs args_copy *u64 vm.hydro 10206 1 2 0 8 6
-// @hydro-local vm_run_jobs tmark u32 vm.hydro 10226 0 0 176 4 2
+// @hydro-local vm_run_jobs tmark u32 vm.hydro 10226 0 0 192 4 2
 // @hydro-local vm_run_jobs j u64 vm.hydro 10229 1 3 0 8 4
 // @hydro-local vm_run_jobs r u64 vm.hydro 10235 1 3 0 8 6
-// @hydro-local vm_run_jobs nesting_now u32 vm.hydro 10236 0 0 184 4 2
+// @hydro-local vm_run_jobs nesting_now u32 vm.hydro 10236 0 0 200 4 2
 // @hydro-local vm_run_jobs i u64 vm.hydro 10259 1 4 0 8 4
 // @hydro-local vm_run_jobs itm *core.JsTimer vm.hydro 10260 1 2 0 8 6
 // @hydro-local vm_run_jobs eff_ns u64 vm.hydro 10262 1 3 0 8 6
@@ -59449,7 +59396,7 @@ vm_run_jobs:
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, e2: u64, e3: u64, l1: u64, l2: u64, l3: u64, l6: u64, l7: u64, l9: u64, l10: u64, l13: u64, l16: u64, l17: u64, l18: u64, l19: u64, l20: u64, l29: u64, l37: u64, l38: u64, l40: u64, l41: u64, l43: u64, l46: u64, l8: u8[16]), outargs 48, align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, e2: u64, e3: u64, l1: u64, l2: u64, l3: u64, l6: u64, l7: u64, l9: u64, l10: u64, l13: u64, l16: u64, l17: u64, l18: u64, l19: u64, l21: u64, l28: u64, l29: u64, l30: u64, l37: u64, l38: u64, l40: u64, l41: u64, l43: u64, l46: u64, l8: u8[16]), outargs 48, align 16
 			r_s0 := a0
 			// @loc vm.hydro:10022
 			t0 = mem32[r_s0 + 192]
@@ -59809,10 +59756,10 @@ vm_run_jobs:
 				goto .L1761
 			end
 			// @loc vm.hydro:10108
-			movi @t0, 18446744073709551615
-			mem64[stack + frame.l20] = t0
+			movi @r_s4, 18446744073709551615
 			// @loc vm.hydro:10109
-			r_s4 = 0
+			t0 = 0
+			mem64[stack + frame.l21] = t0
 			// @loc vm.hydro:10110
 			t0 = mem64[r_s0 + 680]
 			r_s1 := t0
@@ -59848,21 +59795,21 @@ vm_run_jobs:
 			t0 = mem32[r_s3 + 4]
 			if t0 ~= 0 then
 				// @loc vm.hydro:10115
-				t0 = mem64[stack + frame.l20]
-				if t0 <s 0 then
+				if r_s4 <s 0 then
 					goto .L1779
 				end
 				t0 = mem64[r_s3 + 16]
-				if t0 >=u r_s4 then
+				t1 = mem64[stack + frame.l21]
+				if t0 >=u t1 then
 					goto .L1778
 				end
 				.L1779:
 				// @loc vm.hydro:10116
 				t0 := r_s2
-				mem64[stack + frame.l20] = t0
+				r_s4 := t0
 				// @loc vm.hydro:10117
 				t0 = mem64[r_s3 + 16]
-				r_s4 := t0
+				mem64[stack + frame.l21] = t0
 				.L1778:
 			end
 			.L1776:
@@ -59871,8 +59818,7 @@ vm_run_jobs:
 			.L1777:
 			.L1774:
 			// @loc vm.hydro:10122
-			t0 = mem64[stack + frame.l20]
-			if t0 >=s 0 then
+			if r_s4 >=s 0 then
 				goto .L1780
 			end
 			t0 = mem64[stack + frame.l18]
@@ -59920,7 +59866,7 @@ vm_run_jobs:
 			t0 := r0
 			r_s3 := t0
 			// @loc vm.hydro:10135
-			t0 = mem64[stack + frame.l20]
+			t0 := r_s4
 			t1 = 0
 			if_arch aarch64
 				cmp @t0, @t1
@@ -59933,7 +59879,7 @@ vm_run_jobs:
 			if t0 == 0 then
 				goto .L1782
 			end
-			t0 := r_s4
+			t0 = mem64[stack + frame.l21]
 			t1 := r_s3
 			if_arch aarch64
 				cmp @t0, @t1
@@ -59952,41 +59898,42 @@ vm_run_jobs:
 			// @loc vm.hydro:10137
 			r_s2 = mem64[stack + frame.l19]
 			// @loc vm.hydro:10138
-			t0 = mem64[stack + frame.l20]
-			if t0 <s 0 then
+			if r_s4 <s 0 then
 				goto .L1784
 			end
 			t0 = mem64[stack + frame.l18]
 			if t0 == 0 then
 				goto .L1785
 			end
-			if r_s4 >=u r_s2 then
+			t0 = mem64[stack + frame.l21]
+			if t0 >=u r_s2 then
 				goto .L1784
 			end
 			.L1785:
 			// @loc vm.hydro:10139
-			r_s2 := r_s4
+			r_s2 = mem64[stack + frame.l21]
 			.L1784:
 			// @loc vm.hydro:10141
 			t0 = 0
-			r_s4 := t0
+			mem64[stack + frame.l28] = t0
 			// @loc vm.hydro:10142
 			t0 := r_s1
 			if t0 ~= 0 then
 				// @loc vm.hydro:10143
 				t0 = mem64[r_s1 + 112]
-				r_s4 := t0
+				mem64[stack + frame.l28] = t0
 			end
 			// @loc vm.hydro:10145
 			t0 = mem64[stack + frame.l18]
 			if t0 == 0 then
 				goto .L1786
 			end
-			t0 := r_s4
+			t0 = mem64[stack + frame.l28]
 			if t0 == 0 then
 				goto .L1786
 			end
-			t0 = mem64[r_s4 + 64]
+			t0 = mem64[stack + frame.l28]
+			t0 = mem64[t0 + 64]
 			if t0 == 0 then
 				goto .L1786
 			end
@@ -60012,20 +59959,21 @@ vm_run_jobs:
 			t0 = mem64[stack + frame.l29]
 			if t0 >u 0 then
 				// @loc vm.hydro:10155
-				t0 = mem64[r_s4 + 64]
+				t0 = mem64[stack + frame.l28]
+				t0 = mem64[t0 + 64]
 				a0 := t0
-				t0 = mem64[r_s4]
+				t0 = mem64[stack + frame.l28]
+				t0 = mem64[t0]
 				a1 := t0
 				a2 = mem64[stack + frame.l29]
 				invoke rt.call2
 				t0 := r0
-				r_s4 := t0
+				mem64[stack + frame.l30] = t0
 				// @loc vm.hydro:10156
-				if r_s4 ~= 2 then
+				if t0 ~= 2 then
 					goto .L1787
 				end
-				t0 = mem64[stack + frame.l20]
-				if t0 >=s 0 then
+				if r_s4 >=s 0 then
 					goto .L1787
 				end
 				movi @t0, 18446744073709551615
@@ -60190,7 +60138,7 @@ vm_run_jobs:
 			// @loc vm.hydro:10200
 			t0 = mem64[r_s1]
 			mem64[stack + frame.e0] = t0
-			t0 = mem64[stack + frame.l20]
+			t0 := r_s4
 			t1 = 48
 			t0 *= t1
 			t1 = mem64[stack + frame.e0]
@@ -63841,7 +63789,7 @@ _sr_import_value:
 // @hydro-local vm_init heap_bytes u64 vm.hydro 10861 1 2 0 8 7
 // @hydro-local vm_init call_fn u64 vm.hydro 10861 1 3 0 8 7
 // @hydro-local vm_init eval_fn u64 vm.hydro 10861 1 4 0 8 7
-// @hydro-local vm_init rc i32 vm.hydro 10862 0 0 0 4 2
+// @hydro-local vm_init rc i32 vm.hydro 10862 1 1 0 4 6
 // @loc vm.hydro:10861
 align 4
 vm_init:
@@ -63857,7 +63805,7 @@ vm_init:
 		elseif_arch aarch64
 			mov @t0, x4
 		end
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l5: u64), align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, align 16
 			r_s4 := t0
 			r_s0 := a0
 			r_s1 := a1
@@ -63870,12 +63818,11 @@ vm_init:
 			invoke core.core_init
 			t0 := r0
 			t0 = sext32(t0)
-			mem64[stack + frame.l5] = t0
+			r_s1 := t0
 			// @loc vm.hydro:10863
-			if t0 ~= 0 then
+			if r_s1 ~= 0 then
 				// @loc vm.hydro:10864
-				t0 = mem64[stack + frame.l5]
-				r0 := t0
+				r0 := r_s1
 				goto .L1864
 			end
 			// @loc vm.hydro:10866
@@ -63912,7 +63859,7 @@ vm_init:
 // @hydro-local _vm_eval_module ok bool vm.hydro 10906 1 4 0 1 6
 // @hydro-local _vm_eval_module rec *core.JsObject vm.hydro 10916 1 3 0 8 6
 // @hydro-local _vm_eval_module ep *core.JsObject vm.hydro 10937 1 3 0 8 6
-// @hydro-local _vm_eval_module jrc i32 vm.hydro 10953 0 0 40 4 2
+// @hydro-local _vm_eval_module jrc i32 vm.hydro 10953 1 4 0 4 6
 // @hydro-local _vm_eval_module pd *core.JsPromiseData vm.hydro 10971 1 3 0 8 6
 // @loc vm.hydro:10877
 align 4
@@ -63922,7 +63869,7 @@ _vm_eval_module:
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, e2: u64, e3: u64, l2: u64, l10: u64), outargs 48, align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, e2: u64, e3: u64, l2: u64), outargs 48, align 16
 			r_s0 := a0
 			r_s4 := a1
 			mem64[stack + frame.l2] = a2
@@ -64314,9 +64261,9 @@ _vm_eval_module:
 			invoke vm_run_jobs
 			t0 := r0
 			t0 = sext32(t0)
-			mem64[stack + frame.l10] = t0
+			r_s4 := t0
 			// @loc vm.hydro:10954
-			if t0 ~= 0 then
+			if r_s4 ~= 0 then
 				// @loc vm.hydro:10955
 				a0 := r_s0
 				invoke _drain_jobs
@@ -64327,7 +64274,7 @@ _vm_eval_module:
 				// @loc vm.hydro:10957
 				movi @t0, 18444773748872577030
 				mem64[stack + frame.e0] = t0
-				t0 = mem64[stack + frame.l10]
+				t0 := r_s4
 				r1 := t0
 				r0 = mem64[stack + frame.e0]
 				goto .L1865
@@ -65050,7 +64997,7 @@ vm_call_global:
 // @hydro-local vm_eval fr *core.JsCallFrame vm.hydro 11123 1 1 0 8 6
 // @hydro-local vm_eval rval u64 vm.hydro 11142 1 1 0 8 6
 // @hydro-local vm_eval rtag u32 vm.hydro 11142 1 3 0 4 6
-// @hydro-local vm_eval jrc i32 vm.hydro 11160 0 0 56 4 2
+// @hydro-local vm_eval jrc i32 vm.hydro 11160 1 3 0 4 6
 // @loc vm.hydro:11091
 align 4
 vm_eval:
@@ -65066,7 +65013,7 @@ vm_eval:
 		elseif_arch aarch64
 			mov @t0, x4
 		end
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, l5: u64, l6: u64, l10: u64, l12: u64, l13: u64, l18: u64), outargs 48, align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, l5: u64, l6: u64, l10: u64, l12: u64, l13: u64), outargs 48, align 16
 			t0:32 := t0:32
 			r_s3 := t0
 			r_s0 := a0
@@ -65375,9 +65322,9 @@ vm_eval:
 			invoke vm_run_jobs
 			t0 := r0
 			t0 = sext32(t0)
-			mem64[stack + frame.l18] = t0
+			r_s3 := t0
 			// @loc vm.hydro:11161
-			if t0 ~= 0 then
+			if r_s3 ~= 0 then
 				// @loc vm.hydro:11162
 				t0 = mem64[stack + frame.l10]
 				mem32[r_s0 + 192] = t0
@@ -65393,7 +65340,7 @@ vm_eval:
 				// @loc vm.hydro:11166
 				movi @t0, 18444773748872577030
 				mem64[stack + frame.e0] = t0
-				t0 = mem64[stack + frame.l18]
+				t0 := r_s3
 				r1 := t0
 				r0 = mem64[stack + frame.e0]
 				goto .L1892
@@ -65490,7 +65437,6 @@ vm_format_value:
 				end
 				// @loc vm.hydro:11185
 				t0 := r_s1
-				t0 = zext8(t0)
 				mem8[r_s2 + r_s0] = t0
 				// @loc vm.hydro:11186
 				r_s0 += 1
@@ -65508,7 +65454,6 @@ vm_format_value:
 					t0 >>= 6
 					t1 = 192
 					t0:32 |= t1:32
-					t0 = zext8(t0)
 					mem8[r_s2 + r_s0] = t0
 					// @loc vm.hydro:11190
 					t0 := r_s0
@@ -65520,7 +65465,6 @@ vm_format_value:
 					t0:32 &= 63
 					t1 = 128
 					t0:32 |= t1:32
-					t0 = zext8(t0)
 					t1 = mem64[stack + frame.e1]
 					mem8[t1] = t0
 					// @loc vm.hydro:11191
@@ -65537,7 +65481,6 @@ vm_format_value:
 					t0 >>= 12
 					t1 = 224
 					t0:32 |= t1:32
-					t0 = zext8(t0)
 					mem8[r_s2 + r_s0] = t0
 					// @loc vm.hydro:11195
 					t0 := r_s0
@@ -65550,7 +65493,6 @@ vm_format_value:
 					t0:32 &= 63
 					t1 = 128
 					t0:32 |= t1:32
-					t0 = zext8(t0)
 					t1 = mem64[stack + frame.e1]
 					mem8[t1] = t0
 					// @loc vm.hydro:11196
@@ -65563,7 +65505,6 @@ vm_format_value:
 					t0:32 &= 63
 					t1 = 128
 					t0:32 |= t1:32
-					t0 = zext8(t0)
 					t1 = mem64[stack + frame.e1]
 					mem8[t1] = t0
 					// @loc vm.hydro:11197
@@ -66256,50 +66197,52 @@ _hstr_62216:
 	byte "SyntaxError", 0
 end
 // @hydro-provenance v1
-// @hydro-tool ver=0.1.0 commit=dev blake3=e704382df72e62efd6e573efeba5455a8dc8b244fb94ae854d05b5a91a1e6a95 target=portable
-// @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=2451eb3fc53ab55f729734a9a33fd50b942645341aacf5b63b038b20bcc0d334
-// @hydro-input kind=asm path=espresso/builtin_arr.asm ver=1.0.0 blake3=76c37c8d316450e65582f9a8ca7657f6c9e1333e0400c23e90e8d98f295bcf4a
-// @hydro-input kind=asm path=espresso/builtin_bin.asm ver=1.0.0 blake3=a7d1ad7042ef133298f87b0c97d21db379ddda6924777279cbc6b292984cf11a
-// @hydro-input kind=asm path=espresso/builtin_coll.asm ver=1.0.0 blake3=7b5eaa0a9fe7cebc373c4576f0e6eaf7fd39204a2a2b88074d09ea36a1e68c10
-// @hydro-input kind=asm path=espresso/builtin_core.asm ver=1.0.0 blake3=44bedb647dc79db9cd03e641a2ffe3fb1622b9a5e15de20dbcc63e9bf64e97fc
-// @hydro-input kind=asm path=espresso/builtin_intl.asm ver=1.0.0 blake3=37bfff943eed1256fa2a72b304dc180c8e7fa3b8700753128c8b09d55b00b8aa
-// @hydro-input kind=asm path=espresso/builtin_intl_fmt.asm ver=1.0.0 blake3=10811c75ef9e3d775ef15e739e1ccc224f7a48b79303aae5dd7ce8fda721ae05
-// @hydro-input kind=asm path=espresso/builtin_num.asm ver=1.0.0 blake3=9504276d41bd306930ca1ba2861f644def3043bb40bcb6ce74363464bc78750e
-// @hydro-input kind=asm path=espresso/builtin_str.asm ver=1.0.0 blake3=f6dea16aa9dc69183596bc4e0ef93b05aa2829e19aa184346095aaeb8a8f7600
-// @hydro-input kind=asm path=espresso/builtin_temporal_cal.asm ver=1.0.0 blake3=2411d62a0d4b2162f791d00ccfb803aa20ceb01e454bb9d8bfcece4f47cfa5e4
-// @hydro-input kind=asm path=espresso/builtin_temporal_core.asm ver=1.0.0 blake3=4278616175a4407d668cba082b80b86b28c2d7657763f24dc708f963bab9e9ea
-// @hydro-input kind=asm path=espresso/builtin_temporal_zdt.asm ver=1.0.0 blake3=abf6bfc64d488577b1619c0986a38ac3c18e56e2451152bb61d24964487e4b62
-// @hydro-input kind=asm path=espresso/builtin_web.asm ver=1.0.0 blake3=37265d820b0d19ecabf69bcdc208bc338db854c5bc7d7c29abb5c293a264f4d6
-// @hydro-input kind=asm path=espresso/comp.asm ver=1.0.0 blake3=f4e81cdb6119d69dfa6f545132875e4699331455d4b4dbc1e569891e5f8b32c2
-// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=8dd11ec540f0b6d9c95329f24bd31f2ebecc14f6cd374495880a442773c9c17b
-// @hydro-input kind=asm path=espresso/date.asm ver=1.0.0 blake3=a538140bfc4e311be6fb8cb737aa1092499e317165b4f63aad91f2ba1810f959
+// @hydro-tool ver=0.1.0 commit=dev blake3=3a58ef24e544f816dcc339a577226d3e2e6fd3e21d197f2b8363e88d816966e7 target=portable
+// @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=f15e73645ed64c28570c2b66b6cfa5e79ba35564466de23fd51c9e715b59ec1b
+// @hydro-input kind=asm path=espresso/builtin_arr.asm ver=1.0.0 blake3=7ecfd6717f20bc8d8863a63b53452762dfa5f637abe2fea140d8ea36fcacefe7
+// @hydro-input kind=asm path=espresso/builtin_bin.asm ver=1.0.0 blake3=594c91c06e7e874eaf15165b5fbeb3b16c8cf1b47575ab22b6687062c32375ef
+// @hydro-input kind=asm path=espresso/builtin_coll.asm ver=1.0.0 blake3=343b35054d5bf4e259cf9b6a3495844b273deef27583fe3623988315aa17a426
+// @hydro-input kind=asm path=espresso/builtin_core.asm ver=1.0.0 blake3=795630c034e654c7dd0ec7f5081ceb29ab47db3e19e088f124da5ef9270cf8b3
+// @hydro-input kind=asm path=espresso/builtin_intl.asm ver=1.0.0 blake3=0d1f32b2a1fe415aab6a9bd3038f3cdccadbe7fdb9ae5947dadea02dfdfbb63e
+// @hydro-input kind=asm path=espresso/builtin_intl_fmt.asm ver=1.0.0 blake3=bc35bd89c5315fcd5f951a582631e3ddf2491bcc12d07fe0467771b13d3f3d8d
+// @hydro-input kind=asm path=espresso/builtin_num.asm ver=1.0.0 blake3=a6a6b6c6e6982c49d9038288674ce9048f6026ac321dcb2eda215ed9376585d0
+// @hydro-input kind=asm path=espresso/builtin_str.asm ver=1.0.0 blake3=4b3fad3ac6c43206943e880e230e33c7f98159ebcf9198ddb87f3b4c4b665817
+// @hydro-input kind=asm path=espresso/builtin_temporal_cal.asm ver=1.0.0 blake3=6a8f54799df7b8a4cc0b2a6663e10397a238a368f8fffc4a8993de8274733275
+// @hydro-input kind=asm path=espresso/builtin_temporal_core.asm ver=1.0.0 blake3=97e6e8230a7303a8664ef89c6c9eaf0b14b732ce95b4816e9b00cf4987e6564e
+// @hydro-input kind=asm path=espresso/builtin_temporal_zdt.asm ver=1.0.0 blake3=f26a40061f5e8c85d47abaa626bccd3ebf510100c3f32dacf5b8890c9767e92a
+// @hydro-input kind=asm path=espresso/builtin_web.asm ver=1.0.0 blake3=fa4ef34272fcd38edf46304115b79c1429a555ede7bdf3adb513d680d7a9fb78
+// @hydro-input kind=asm path=espresso/comp.asm ver=1.0.0 blake3=db0eceb95fe3ef5b315ca40197d58ebe5ab4c349da9793c3089dd62efc343fca
+// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=8ff56b4f3fa9fa2d09ba8ad08daf737de8baddc80b12e8ef7f51b454b983bf69
+// @hydro-input kind=asm path=espresso/date.asm ver=1.0.0 blake3=863ecb5a6118ea19d95743c19dd851f0365d18245f3c96855e818806f02faa3a
 // @hydro-input kind=asm path=espresso/intl_data.asm ver=1.0.0 blake3=17767925e15925c82defafca958657e2bc36b0bb91f6be9cef617c30f22e519b
-// @hydro-input kind=asm path=espresso/jit.asm ver=1.0.0 blake3=0a74b9dc9282ab2d006884884d532214b71f7b63ed326f42264b2b36b815be13
-// @hydro-input kind=asm path=espresso/jit_t2.asm ver=1.0.0 blake3=620914ccd75cbbb9adc48f6bc74d87626680564a813ce8615fb7580f0a6b1c9d
-// @hydro-input kind=asm path=espresso/lexer.asm ver=1.0.0 blake3=549a820745c80a75250e790cc1cca5e3e17ab06ffd14c62df0db395a3e9dddb6
-// @hydro-input kind=asm path=espresso/obj.asm ver=1.0.0 blake3=c27091972e400174fdfd684785758ddac8044fd2c293bbfd1c42f99a4a3e7746
-// @hydro-input kind=asm path=espresso/parser.asm ver=1.0.0 blake3=d5ea144684e4778a19d2e9039c76168f0ec8179b2bdcf797d021ea2ac3ae9948
-// @hydro-input kind=asm path=espresso/regex.asm ver=1.0.0 blake3=a6c07a8769241a08de99e9ba8c95f3265fcb6bdc00bbaf0f22b5438d46676ce4
-// @hydro-input kind=asm path=espresso/rt.asm ver=1.0.0 blake3=4cb2daf54910da1d82d51051be60308a6ecb4d26b35881802cbb6eb1b49e1abb
-// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=2c078d61c68f800ce76fb8281f83758b39e84e3b09439e66775f23feae4aeb0f
-// @hydro-input kind=asm path=espresso/temporal_cal.asm ver=1.0.0 blake3=10128870f732f05d99415df003a37e37216faffbf727a4eb6cb1093a0a39da95
-// @hydro-input kind=asm path=espresso/unorm.asm ver=1.0.0 blake3=db40cfad3826a4d5b634dddb0cc0a06ac4dfb397e3ab20e616923a6d555aa0ec
-// @hydro-input kind=asm path=espresso/uprops.asm ver=1.0.0 blake3=5301d5112bfee88d03529e77543ffeb554a916b355f983f1b973d80c475487ac
-// @hydro-input kind=asm path=std/arch/cpu.asm ver=1.0.0 blake3=e2f96b74f91092632d74929a7c6d37362a1155814cb44423aa49f5048cf792e6
+// @hydro-input kind=asm path=espresso/jit.asm ver=1.0.0 blake3=fbd3c14ecaee2b734aa0a794b14c7eae11d7e95b4d4424dd66663012b1d0cec0
+// @hydro-input kind=asm path=espresso/jit_t2.asm ver=1.0.0 blake3=117a4ba77c6fd277934622f29481a205832c001bbdd3ec8485901231861b8538
+// @hydro-input kind=asm path=espresso/lexer.asm ver=1.0.0 blake3=189ecb70b10b331d04ae7ae8872ddc70e7db2ddfe1ecd07076e1c7d3fe988277
+// @hydro-input kind=asm path=espresso/obj.asm ver=1.0.0 blake3=5f5ba8cda34f3db61bd0b3365b76e48cf4c9ade5dd8b7bca9f6e063951a42544
+// @hydro-input kind=asm path=espresso/parser.asm ver=1.0.0 blake3=44fce6047949a276ac79fcfdad6e297fc1f3bfc5e2dfe89f38ecbed67374ac7b
+// @hydro-input kind=asm path=espresso/regex.asm ver=1.0.0 blake3=6ab9ba4fd0bdff0b18d9fec2ca813d2fe2b8235f13264565631ec097b2fbefa8
+// @hydro-input kind=asm path=espresso/rt.asm ver=1.0.0 blake3=691d24b4b5d4fde237258e71c6d78f69272a2b9c79c1d9018561f97dc9ecf671
+// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=c695d49fa510376d72ef20728eccd08aebffb3eced3522505bfa837ab89ab9cd
+// @hydro-input kind=asm path=espresso/temporal_cal.asm ver=1.0.0 blake3=185e286e458b1d6e51caa953bc38cd7140b5bfb03c540d7c27839dc1de2585f5
+// @hydro-input kind=asm path=std/arch/cpu.asm ver=1.0.0 blake3=711d68858fc723053fc0b9b9aebff073a81d779bde75819981264e9e84dc57d7
 // @hydro-input kind=asm path=std/arch/dispatch.asm ver=1.0.0 blake3=5e52c40841a74fa719575362e7a5bc8205b16be1238c0efce8a1d330a09fdf62
+// @hydro-input kind=asm path=std/atomic.asm ver=1.0.0 blake3=32230b72f648b0296a7d48170198cae5680eb94bb2bbd0ad0035318f22ec920d
 // @hydro-input kind=asm path=std/enc/codec.asm ver=1.0.0 blake3=fefc1541bf0bb6a1e91c409f8b2c12d64b70e91ec5cc49b89899668b3a62695c
-// @hydro-input kind=asm path=std/fmt_float.asm ver=1.0.0 blake3=8042697b58ad273cf06625f996fb4850c51b6133685aad3e72cc2bad539e3488
+// @hydro-input kind=asm path=std/fmt_float.asm ver=1.0.0 blake3=2b19f21796768dc2b4f7faadbc31bcbe71780c3447155610fc99af7378605c03
 // @hydro-input kind=asm path=std/hash/xxhash.asm ver=1.0.0 blake3=11f48fdc91dac6d193e7054631e299fb627aca1e9dfc3ec5518f49bb3ac1a315
-// @hydro-input kind=asm path=std/math/f16.asm ver=1.0.0 blake3=3af433b50f1538d2df2719412c423bdef0d0fbabe0fa62d6b10f7b9c65dff9b3
-// @hydro-input kind=asm path=std/math/f64_bits.asm ver=1.0.0 blake3=68906101a9837d13835a955c0d5c460b5a3500f70147502cb0dc6879bec129ad
-// @hydro-input kind=asm path=std/math/float64.asm ver=1.0.0 blake3=49fa3d7bd6488ed9df8b2ce6c99968c867ccd0e7420eacc17045f9cabb08ba54
-// @hydro-input kind=asm path=std/math/ops.asm ver=1.0.0 blake3=a7af4e5ce58a6841e5e280fe98bf36e92974640e0ea4351a04d789c5d5927a76
+// @hydro-input kind=asm path=std/math/f16.asm ver=1.0.0 blake3=8709c75fe6a8e271441973fd26ac43b20407763054160d80f60855f4736357c0
+// @hydro-input kind=asm path=std/math/f64_bits.asm ver=1.0.0 blake3=075415dd388caa00f0dc0f200b48f6faa99294a3422b8007877319cef464099d
+// @hydro-input kind=asm path=std/math/float64.asm ver=1.0.0 blake3=157362031564c263410e824d49d6a0f003ee96688811a618846200cf83c8debf
+// @hydro-input kind=asm path=std/math/ops.asm ver=1.0.0 blake3=c5f3d5144c95ba59fc6a3eb762d5285685be1c3f74f3e17108675a0b0ddd9b64
 // @hydro-input kind=asm path=std/mem.asm ver=1.0.0 blake3=fd1f6813a4ebc53f61a3d3b344443c6f9a4699fafd712cd1757ffbb641b735e3
-// @hydro-input kind=asm path=std/mem_simd.asm ver=1.0.0 blake3=5a82bf84b14c900aecec743e46b8a9cf58a0318cb3b6fdd513a0432d87a2f337
+// @hydro-input kind=asm path=std/mem_simd.asm ver=1.0.0 blake3=2106466fe1f81f4e590e7d8aef63834a4ce2239f931fb3f0ee6bd8d456ae5976
 // @hydro-input kind=asm path=std/regex.asm ver=1.0.0 blake3=bcfbbb23012f1802b65fa3a9d975bea9787c0b59ae1338b73d6e30eb6ac46fb5
 // @hydro-input kind=asm path=std/regex/compile.asm ver=1.0.0 blake3=eb613e62f11cd2051781dc0fd2807a5b610c04981a6cb8c988a3b7d1c8f6afb3
 // @hydro-input kind=asm path=std/regex/exec.asm ver=1.0.0 blake3=317e4d0684e1a86ed48adcd79cfbf625b57425a67ce48d2b0b687d80fb2337f3
 // @hydro-input kind=asm path=std/regex/types.asm ver=1.0.0 blake3=d6045fdf649b9569ea6f1241a94c81b5b508e318a9a3d6c3841afba7e558bf75
-// @hydro-input kind=asm path=std/scan.asm ver=1.0.0 blake3=d0f8a949371ca8801df1ef57c83b6909804bb6a20af8ff8fbd45a0f0cc568267
+// @hydro-input kind=asm path=std/scan.asm ver=1.0.0 blake3=d0e5036b765aad2a6d67d99221813a36ceb1e6c11c07b70ca31f8ef6f4810624
+// @hydro-input kind=asm path=std/unicode/case.asm ver=1.0.0 blake3=c3bba5998a804ce3385283613e73802507d24c703dedce2841d7e3a330a4c545
+// @hydro-input kind=asm path=std/unicode/norm.asm ver=1.0.0 blake3=9605617d7a2e03277a90645cc982b028e29e84e20c0b294682346379853e5e0d
+// @hydro-input kind=asm path=std/unicode/props.asm ver=1.0.0 blake3=ed6ac8daa1285d62c9aef17245617c2a67beb71e75abbf2ec4fb9b63c4c04d60
 // @hydro-input kind=hydro path=vm.hydro ver=1.0.0 blake3=a475626c3e11afc446086276cf0b2abc8c000feed42db7002ba924f6b9d908ac
 // @hydro-provenance-end

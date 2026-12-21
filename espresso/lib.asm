@@ -80,8 +80,9 @@ import "espresso/jit_t2.asm" as jitt2
 import "espresso/jit.asm" as jit
 import "espresso/jit_tramp.asm" as jtramp
 import "espresso/vm_fast.asm" as vmf
-import "espresso/uprops.asm" as uprops
-import "espresso/unorm.asm" as unorm
+import "std/unicode/props.asm" as uprops
+import "std/unicode/case.asm" as ucase
+import "std/unicode/norm.asm" as unorm
 import "espresso/intl_data.asm" as idata
 
 ESPRESSO_VM_SIZE            = 768
@@ -166,6 +167,7 @@ region rodata
 	emit stdre.rodata
 	emit scan.rodata
 	emit uprops.rodata
+	emit ucase.rodata
 	emit unorm.rodata
 	emit idata.rodata
 end
@@ -602,6 +604,7 @@ end
 	emit xxh.text
 	emit codec.text
 	emit uprops.text
+	emit ucase.text
 	emit unorm.text
 	emit idata.text
 end

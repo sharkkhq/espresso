@@ -8,7 +8,7 @@ module_version 1, 0, 0
 
 import "espresso/core.asm" as core
 import "espresso/str.asm" as jstr
-import "espresso/uprops.asm" as uprops
+import "std/unicode/props.asm" as uprops
 import "std/mem.asm" as mem
 import "std/scan.asm" as scan
 import "std/mem_simd.asm" as smem
@@ -521,7 +521,7 @@ function _uprop_blob_has_cp(blob: *const u8, blen: u32, cp: u32): bool
 end
 
 function _is_unicode_id_start(cp: u32): bool
-	local blob, blen = uprops.uprop_lookup("ID_Start", 8)
+	local blob, blen = uprops.lookup("ID_Start", 8)
 	if (blob as u64) == 0 then
 		return false
 	end
@@ -529,7 +529,7 @@ function _is_unicode_id_start(cp: u32): bool
 end
 
 function _is_unicode_id_cont(cp: u32): bool
-	local blob, blen = uprops.uprop_lookup("ID_Continue", 11)
+	local blob, blen = uprops.lookup("ID_Continue", 11)
 	if (blob as u64) == 0 then
 		return false
 	end
@@ -1011,9 +1011,9 @@ function _parse_escape_char(rc: *ReCompiler, in_class: bool): (u32, u32)
 			end
 			name_buf[i] = ch as u8
 		end
-		local blob, blen = uprops.uprop_lookup(&name_buf[0], nlen)
+		local blob, blen = uprops.lookup(&name_buf[0], nlen)
 		if (blob as u64) == 0 then
-			local sblob, slen = uprops.uprop_str_lookup(&name_buf[0], nlen)
+			local sblob, slen = uprops.lookup_strings(&name_buf[0], nlen)
 			if (sblob as u64) ~= 0 then
 				// Properties of strings are ONLY valid with \p{...} in /v mode!
 				if (rc.flags & RE_FLAG_V) == 0 or c == 0x50 then
@@ -1468,7 +1468,7 @@ function _vset_add_str_blob(vm: *core.VmState, cc: *CharClass, blob: *const u8, 
 	local has_ranges = (tagged_len & 0x80000000) ~= 0
 	local blen = tagged_len & 0x7FFFFFFF
 	if has_ranges then
-		local rblob, rlen = uprops.uprop_basic_emoji_ranges()
+		local rblob, rlen = uprops.basic_emoji_ranges()
 		if not _add_unicode_prop_to_cc(vm, cc, rblob, rlen, false) then return false end
 		if fold then
 			if not _vset_fold_ranges(vm, cc) then return false end
@@ -6038,7 +6038,7 @@ export function regex_compile_jit_x64(vm: *core.VmState, re: *JsRegExpData): u64
 
 	local rx_u64, map_sz = rt.call3_ret2(pub_fn, jctx, jb.code as u64, jb.len as u64)
 	core.raw_free(vm, jb.code)
-	if rx_u64 == 0 or map_sz == 0 then
+	if rx_u64 == 0 then
 		re.jit_state = 2
 		return 0
 	end

@@ -4119,7 +4119,7 @@ export function try_compile_fn_x64(vm: *core.VmState, pr: *core.JsProto): bool
 
 	local rx_u64, map_sz = rt.call3_ret2(jt.publish_jit_fn, jt.jit_ctx, tb.code as u64, tb.len as u64)
 	core.raw_free(vm, tb.code)
-	if rx_u64 == 0 or map_sz == 0 then
+	if rx_u64 == 0 then
 		return false
 	end
 
